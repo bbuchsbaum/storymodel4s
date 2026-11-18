@@ -1441,3 +1441,18 @@ chronology policy. The result supports independent source or recall accounts
 and explicitly selected situations. Historical flow record import, supplied
 feature-change and location views remain open.
 [Runnable trajectory](trajectory.md) · [JVM comparison](../evidence/trajectory/RERUN.md)
+
+### Segment summaries in lexical recall alignment
+
+The v4 source projection binds a summary catalog to a particular account snapshot and
+checks every entry against the segments in that projection. A description can change
+without changing the segment's identity. The scorer indexes its selected wording alongside
+the segment's support and participant names. Rivals and the three reasons for a missing
+summary remain inspectable. The catalog can be reused across participants.
+
+In a pinned JVM comparison, a query for the selected description had distance 0.5 and
+a query for its rival had distance 1.0. Each missing-summary case kept distance 0.0 for
+the exact support token. The Python test compares all twelve distances through the public
+local-evidence workflow. This covers consumption of supplied summaries. Automatic summary
+derivation and historical Scala summary-record import remain open.
+[Python example](local-evidence.md#segment-summaries) · [JVM comparison](../evidence/segment-summaries/RERUN.md)

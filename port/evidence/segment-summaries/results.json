@@ -1,0 +1,37 @@
+{
+  "schema": "storymodel4s/segment-summary-jvm/v1",
+  "rows": [
+    {
+      "case": "stated",
+      "accepted": "violetmarker",
+      "gap": null,
+      "supportDistance": 0.5,
+      "winnerDistance": 0.5,
+      "rivalDistance": 1.0
+    },
+    {
+      "case": "not-proposed",
+      "accepted": null,
+      "gap": "not-proposed",
+      "supportDistance": 0.0,
+      "winnerDistance": 1.0,
+      "rivalDistance": 1.0
+    },
+    {
+      "case": "not-accepted",
+      "accepted": null,
+      "gap": "not-accepted",
+      "supportDistance": 0.0,
+      "winnerDistance": 1.0,
+      "rivalDistance": 1.0
+    },
+    {
+      "case": "not-emitted",
+      "accepted": null,
+      "gap": "not-emitted",
+      "supportDistance": 0.0,
+      "winnerDistance": 1.0,
+      "rivalDistance": 1.0
+    }
+  ]
+}

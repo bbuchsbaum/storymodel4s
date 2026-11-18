@@ -1,18 +1,16 @@
 """Evidence-backed, graded narrative memberships across a checked primary hierarchy."""
 
 from collections import defaultdict
-from typing import Annotated, Literal, Self
+from typing import Literal, Self
 
-from pydantic import (
-    AfterValidator,
-    Field,
-    FiniteFloat,
-    field_validator,
-    model_validator,
-)
+from pydantic import field_validator, model_validator
 
 from ._base import Digest, Identified, Model, Name, _validate_instance
 from .chronology import EpistemicStatus
+from .claim_basis import CalibratedClaim as CalibratedClaim
+from .claim_basis import ClaimCredence as ClaimCredence
+from .claim_basis import RawClaimScore as RawClaimScore
+from .claim_basis import _UnitInterval, canonical_premises, validate_claim_basis
 from .hierarchy import HierarchySpec, build_hierarchy
 from .model import AnySupport, acyclic
 from .rich_account import (
@@ -24,39 +22,6 @@ from .rich_account import (
 from .serialization import digest
 
 type ThreadKind = Literal["goal-arc", "entity-thread", "location-thread", "theme"]
-# Equal signed zeroes must hash to the same claim identity.
-type _Score = Annotated[FiniteFloat, AfterValidator(lambda v: v if v else 0.0)]
-type _UnitInterval = Annotated[_Score, Field(ge=0, le=1)]
-
-
-class RawClaimScore(Model):
-    """A finite measurement with the identity of its scorer."""
-
-    value: _Score
-    scorer: Name
-
-
-class CalibratedClaim(Model):
-    """A producer-reported probability under a named calibration model."""
-
-    probability: _UnitInterval
-    model: Name
-
-
-class ClaimCredence(Model):
-    """Record unmeasured, raw, calibrated and rule-determined judgments explicitly."""
-
-    raw: RawClaimScore | None = None
-    calibrated: CalibratedClaim | None = None
-    determining_rule: Name | None = None
-
-    @model_validator(mode="after")
-    def valid_basis(self) -> Self:
-        if self.calibrated is not None and (self.raw is None or self.determining_rule is not None):
-            raise ValueError(
-                "a calibrated claim requires a raw score and excludes a determining rule"
-            )
-        return self
 
 
 class ThreadMembership(Identified):
@@ -78,24 +43,19 @@ class ThreadMembership(Identified):
     @field_validator("premises")
     @classmethod
     def order_premises(cls, premises: tuple[str, ...]) -> tuple[str, ...]:
-        return tuple(sorted(set(premises)))
+        return canonical_premises(premises)
 
     @model_validator(mode="after")
     def attributed(self) -> Self:
+        validate_claim_basis(
+            status=self.status,
+            evidence=self.evidence,
+            premises=self.premises,
+            adjudicator=self.adjudicator,
+            subject="membership",
+        )
         if self.member == self.parent:
             raise ValueError("a segment cannot be its own auxiliary member")
-        if self.status == "surface-explicit" and not self.evidence:
-            raise ValueError("explicit membership requires direct evidence")
-        if (
-            self.status
-            in ("linguistically-entailed", "world-knowledge-inferred", "structurally-derived")
-            and not self.premises
-        ):
-            raise ValueError("inferred membership requires upstream claims")
-        if not self.evidence and not self.premises:
-            raise ValueError("membership requires evidence or upstream claims")
-        if (self.status == "human-adjudicated") != (self.adjudicator is not None):
-            raise ValueError("only human-adjudicated memberships name an adjudicator")
         return self
 
 

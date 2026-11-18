@@ -42,6 +42,7 @@ from .model import (
 from .proposition import chart_content_key, compare_charts
 from .refinement import RefinementPolicy, RefinementResult, UnitRelation, refine_sequence
 from .rich_account import RichAccount, SupportedAccount, require_text_account
+from .segment_summaries import StatedSummary
 from .sequence import (
     External,
     Facet,
@@ -983,6 +984,7 @@ def _prepare_account_content(
             leaves[anchor] = tuple(sorted(found))
         return leaves[anchor]
 
+    summaries = projection.policy.summaries
     for segment_id, segment_supports in anchor_supports.items():
         if segment_id in source_situations:
             continue
@@ -996,6 +998,9 @@ def _prepare_account_content(
         lemmas = stem_set(_text(segment_supports, source_docs)) | frozenset(
             token for _, names in participants for name in names for token in stem_set(name)
         )
+        summary = summaries.entries.get(segment_id) if summaries is not None else None
+        if isinstance(summary, StatedSummary):
+            lemmas |= stem_set(summary.text)
         targets[segment_id] = _Content(None, participants, "narrated", "unknown", "unknown", lemmas)
     recall_units = {u.id: u for u in recall.units if u.kind == "recall"}
     recall_situations = {s.id: s for s in recall._situations()}

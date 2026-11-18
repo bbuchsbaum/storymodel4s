@@ -51,9 +51,49 @@ Unit-local text remains part of lexical evidence when a selected sketch covers o
 Source events/states are situation targets; rows/scenes are segment targets. Declared
 `projection.memberships` connects source situations to rows; existing segment parents retain
 their hierarchy. Segment participants are aggregated from actual situation descendants, and
-segment lemmas include their own support and participant names. A segment has no invented
+segment lemmas include their own support, participant names and any accepted summary in a
+v4 source projection. A segment has no invented
 predicate, polarity, modality or chart. Text position is used only by the separately declared
 [transition projection](source-transitions.md), never the content cost.
+
+### Segment summaries
+
+Use a summary when a source segment has an evidence-backed description. The catalog
+belongs to the source, so it can be reused across independent recalls. Its keys can name
+observed units or the segment IDs returned by `build_hierarchy`. The following example
+assumes a source row and a recall unit. Replace the description and citation with the
+accepted wording and evidence for that row.
+
+```python
+from storymodel import LocalEvidenceSpec, RecallSelection, infer_accounts
+from storymodel.segment_summaries import SegmentSummaries, StatedSummary
+from storymodel.source_transitions import SourceProjectionPolicy
+
+row = next(unit for unit in source.units if unit.kind == "row")
+description = StatedSummary(
+    text="amber",
+    status="hypothesized",
+    evidence=(row.support,),
+    origin="example-review",
+    procedure="read-source-row",
+)
+catalog = SegmentSummaries.for_account(source, {row.id: description})
+projection = SourceProjectionPolicy(recipe="account-source-layers/v4", summaries=catalog)
+spec = LocalEvidenceSpec(
+    projection=projection, units=(RecallSelection(unit=recall.units[0].id),)
+)
+result = infer_accounts(source, recall, spec)
+```
+
+With source text `quartz` and recall text `amber`, the accepted description yields a
+lexical distance of 0.5. The two sets share one of their two distinct stems. Rival
+descriptions stay in the receipt and contribute no terms. A supplied semantic table
+continues to supply its own distances.
+
+Record a known gap with `SummaryGap(reason="not-proposed")`, `"not-accepted"` or
+`"not-emitted"`. Omit a catalog entry when the summary process is unknown. All four
+cases preserve the segment and its searchable source support. Changing the description
+changes the scoring specification and leaves the segment ID intact.
 
 The shared lexical implementation carries Scala's simple code-point lowercasing, Unicode
 letter/digit tokenization, possessive removal, 90 stopwords, 126 irregular forms, Porter

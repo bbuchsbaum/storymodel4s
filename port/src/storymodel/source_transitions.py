@@ -10,11 +10,18 @@ import math
 from collections import defaultdict
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
+from pydantic import (
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from .hierarchy import HierarchySpec, build_hierarchy
 from .model import Digest, Model, Name, Support, _validate_instance, contained_in, text_evidence
 from .rich_account import RichAccount, SupportedAccount, require_text_account
+from .segment_summaries import SegmentSummaries
 from .sequence import (
     Finite,
     Probability,
@@ -71,10 +78,24 @@ class SemanticLink(Model):
 class SourceProjectionPolicy(Model):
     """Declare scoring coordinates and primary containment instead of inferring either silently."""
 
+    model_config = ConfigDict(
+        json_schema_extra={
+            "if": {
+                "required": ["recipe"],
+                "properties": {"recipe": {"const": "account-source-layers/v4"}},
+            },
+            "then": {"required": ["summaries"], "properties": {"summaries": {"type": "object"}}},
+            "else": {"not": {"required": ["summaries"]}},
+        }
+    )
     recipe: Literal[
-        "account-source-layers/v1", "account-source-layers/v2", "account-source-layers/v3"
+        "account-source-layers/v1",
+        "account-source-layers/v2",
+        "account-source-layers/v3",
+        "account-source-layers/v4",
     ] = "account-source-layers/v1"
     hierarchy: HierarchySpec | None = None
+    summaries: SegmentSummaries | None = None
     scoring_documents: tuple[Name, ...] = ()
     # Each situation has at most one declared primary row parent. Row/scene parents
     # already live in the account. Generic situation part_of is deliberately not read.
@@ -83,7 +104,12 @@ class SourceProjectionPolicy(Model):
     semantic_links: tuple[SemanticLink, ...] = ()
 
     @model_validator(mode="after")
-    def hierarchy_contract(self) -> Self:
+    def recipe_contract(self) -> Self:
+        if self.recipe == "account-source-layers/v4":
+            if self.summaries is None:
+                raise ValueError("source projection v4 requires a segment summary catalog")
+        elif "summaries" in self.model_fields_set or self.summaries is not None:
+            raise ValueError("summaries field requires source projection v4")
         if self.recipe == "account-source-layers/v1":
             if "hierarchy" in self.model_fields_set or self.hierarchy is not None:
                 raise ValueError("hierarchy field requires source projection v2")
@@ -100,6 +126,8 @@ class SourceProjectionPolicy(Model):
         data: dict[str, Any] = handler(self)
         if self.recipe == "account-source-layers/v1":
             data.pop("hierarchy", None)
+        if self.recipe != "account-source-layers/v4":
+            data.pop("summaries", None)
         return data
 
 
@@ -128,6 +156,7 @@ class SourceProjection(Model):
         "storymodel.source-projection/v1",
         "storymodel.source-projection/v2",
         "storymodel.source-projection/v3",
+        "storymodel.source-projection/v4",
     ] = "storymodel.source-projection/v1"
     account_sha256: Digest
     policy: SourceProjectionPolicy
@@ -233,8 +262,11 @@ def _project_source_and_supports(
         SourceProjectionPolicy, SourceProjectionPolicy() if policy is None else policy
     )
     temporal_claims = checked.temporal_relations if isinstance(checked, RichAccount) else ()
-    if temporal_claims and selected.recipe != "account-source-layers/v3":
-        raise ValueError("temporal claims require source projection v3")
+    if temporal_claims and selected.recipe in (
+        "account-source-layers/v1",
+        "account-source-layers/v2",
+    ):
+        raise ValueError("temporal claims require source projection v3 or later")
     docs = {d.id: d for d in checked.documents}
     if len(set(selected.scoring_documents)) != len(selected.scoring_documents) or any(
         d not in docs for d in selected.scoring_documents
@@ -286,6 +318,11 @@ def _project_source_and_supports(
         parents = {n.anchor: n.parent for n in hierarchy.nodes}
         levels = {n.anchor: n.level for n in hierarchy.nodes}
         supports = {n.anchor: text_evidence(n.evidence) for n in hierarchy.nodes}
+    account_sha256 = digest(checked.model_dump(mode="json"))
+    if selected.summaries is not None:
+        selected.summaries._check_projection(
+            checked, account_sha256, parents.keys() - situations.keys()
+        )
     nodes = []
     for anchor in sorted(parents):
         support = supports[anchor]
@@ -337,7 +374,7 @@ def _project_source_and_supports(
             add("causal", relation.source, relation.target)
         elif relation.kind == "references":
             add("reference", relation.source, relation.target)
-    if selected.recipe == "account-source-layers/v3":
+    if temporal_claims:
         # Structural precedence includes all admitted epistemic statuses equally, as in
         # Scala's WorldTime view. These unit weights are not confidence/probabilities.
         before.update(
@@ -379,13 +416,15 @@ def _project_source_and_supports(
         add("semantic", link.source, link.target, link.weight)
     result = SourceProjection(
         schema_version=(
-            "storymodel.source-projection/v3"
+            "storymodel.source-projection/v4"
+            if selected.recipe == "account-source-layers/v4"
+            else "storymodel.source-projection/v3"
             if selected.recipe == "account-source-layers/v3"
             else "storymodel.source-projection/v2"
             if selected.hierarchy is not None
             else "storymodel.source-projection/v1"
         ),
-        account_sha256=digest(checked.model_dump(mode="json")),
+        account_sha256=account_sha256,
         policy=selected,
         nodes=tuple(nodes),
         edges=tuple(

@@ -149,6 +149,69 @@
   },
   "rows_result": {
     "$defs": {
+      "CalibratedClaim": {
+        "additionalProperties": false,
+        "description": "A producer-reported probability under a named calibration model.",
+        "properties": {
+          "probability": {
+            "$ref": "#/$defs/_UnitInterval"
+          },
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "probability",
+          "model"
+        ],
+        "title": "CalibratedClaim",
+        "type": "object"
+      },
+      "ClaimCredence": {
+        "additionalProperties": false,
+        "description": "Record unmeasured, raw, calibrated and rule-determined judgments explicitly.",
+        "properties": {
+          "raw": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RawClaimScore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "calibrated": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CalibratedClaim"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "determining_rule": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Determining Rule"
+          }
+        },
+        "title": "ClaimCredence",
+        "type": "object"
+      },
       "FillTarget": {
         "additionalProperties": false,
         "description": "A requested leaf for one recall unit and assigned group, without invented mass.",
@@ -306,6 +369,58 @@
           "account_sha256"
         ],
         "title": "HierarchySpec",
+        "type": "object"
+      },
+      "PlaybackSupport": {
+        "additionalProperties": false,
+        "description": "Canonical interval union plus explicit points on one complete media-source identity.",
+        "properties": {
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "intervals": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/TickInterval"
+            },
+            "title": "Intervals",
+            "type": "array"
+          },
+          "points": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "PlaybackSupport",
+        "type": "object"
+      },
+      "RawClaimScore": {
+        "additionalProperties": false,
+        "description": "A finite measurement with the identity of its scorer.",
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/_Score"
+          },
+          "scorer": {
+            "minLength": 1,
+            "title": "Scorer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "scorer"
+        ],
+        "title": "RawClaimScore",
         "type": "object"
       },
       "ReconstructionDecision": {
@@ -571,6 +686,59 @@
         },
         "title": "ReconstructionSpec",
         "type": "object"
+      },
+      "SegmentSummaries": {
+        "additionalProperties": false,
+        "description": "Bind a sparse summary catalog to the exact account that supports its claims.",
+        "properties": {
+          "schema_version": {
+            "const": "storymodel.segment-summaries/v1",
+            "default": "storymodel.segment-summaries/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "account_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Account Sha256",
+            "type": "string"
+          },
+          "entries": {
+            "additionalProperties": {
+              "$ref": "#/$defs/SegmentSummary"
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "title": "Entries",
+            "type": "object"
+          }
+        },
+        "required": [
+          "account_sha256",
+          "entries"
+        ],
+        "title": "SegmentSummaries",
+        "type": "object"
+      },
+      "SegmentSummary": {
+        "discriminator": {
+          "mapping": {
+            "stated": "#/$defs/StatedSummary",
+            "unsummarized": "#/$defs/SummaryGap"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/StatedSummary"
+          },
+          {
+            "$ref": "#/$defs/SummaryGap"
+          }
+        ],
+        "required": [
+          "kind"
+        ]
       },
       "SemanticLink": {
         "additionalProperties": false,
@@ -848,7 +1016,8 @@
             "enum": [
               "storymodel.source-projection/v1",
               "storymodel.source-projection/v2",
-              "storymodel.source-projection/v3"
+              "storymodel.source-projection/v3",
+              "storymodel.source-projection/v4"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -888,13 +1057,31 @@
       "SourceProjectionPolicy": {
         "additionalProperties": false,
         "description": "Declare scoring coordinates and primary containment instead of inferring either silently.",
+        "else": {
+          "not": {
+            "required": [
+              "summaries"
+            ]
+          }
+        },
+        "if": {
+          "properties": {
+            "recipe": {
+              "const": "account-source-layers/v4"
+            }
+          },
+          "required": [
+            "recipe"
+          ]
+        },
         "properties": {
           "recipe": {
             "default": "account-source-layers/v1",
             "enum": [
               "account-source-layers/v1",
               "account-source-layers/v2",
-              "account-source-layers/v3"
+              "account-source-layers/v3",
+              "account-source-layers/v4"
             ],
             "title": "Recipe",
             "type": "string"
@@ -903,6 +1090,17 @@
             "anyOf": [
               {
                 "$ref": "#/$defs/HierarchySpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "summaries": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SegmentSummaries"
               },
               {
                 "type": "null"
@@ -945,8 +1143,243 @@
             "type": "array"
           }
         },
+        "then": {
+          "properties": {
+            "summaries": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "summaries"
+          ]
+        },
         "title": "SourceProjectionPolicy",
         "type": "object"
+      },
+      "Span": {
+        "additionalProperties": false,
+        "description": "Half-open canonical UTF-16 support, never ordinary Python character indices.",
+        "properties": {
+          "start": {
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "minimum": 0,
+            "title": "End",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Span",
+        "type": "object"
+      },
+      "StatedSummary": {
+        "additionalProperties": false,
+        "description": "One selected segment description with its evidence, provenance, and rival readings.",
+        "properties": {
+          "kind": {
+            "const": "stated",
+            "default": "stated",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "$ref": "#/$defs/SummaryText"
+          },
+          "status": {
+            "enum": [
+              "surface-explicit",
+              "linguistically-entailed",
+              "world-knowledge-inferred",
+              "structurally-derived",
+              "hypothesized",
+              "human-adjudicated"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "evidence": {
+            "default": [],
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Support"
+                },
+                {
+                  "$ref": "#/$defs/PlaybackSupport"
+                }
+              ]
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "premises": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Premises",
+            "type": "array"
+          },
+          "origin": {
+            "minLength": 1,
+            "title": "Origin",
+            "type": "string"
+          },
+          "procedure": {
+            "minLength": 1,
+            "title": "Procedure",
+            "type": "string"
+          },
+          "adjudicator": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Adjudicator"
+          },
+          "credence": {
+            "$ref": "#/$defs/ClaimCredence",
+            "default": {
+              "raw": null,
+              "calibrated": null,
+              "determining_rule": null
+            }
+          },
+          "alternatives": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/SummaryAlternative"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          }
+        },
+        "required": [
+          "text",
+          "status",
+          "origin",
+          "procedure"
+        ],
+        "title": "StatedSummary",
+        "type": "object"
+      },
+      "SummaryAlternative": {
+        "additionalProperties": false,
+        "description": "A rival segment description remains inspectable after one summary is selected.",
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/SummaryText"
+          },
+          "credence": {
+            "$ref": "#/$defs/ClaimCredence",
+            "default": {
+              "raw": null,
+              "calibrated": null,
+              "determining_rule": null
+            }
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SummaryAlternative",
+        "type": "object"
+      },
+      "SummaryGap": {
+        "additionalProperties": false,
+        "description": "A typed derivation-state explains why a segment has no stated summary.",
+        "properties": {
+          "kind": {
+            "const": "unsummarized",
+            "default": "unsummarized",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "not-proposed",
+              "not-accepted",
+              "not-emitted"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "SummaryGap",
+        "type": "object"
+      },
+      "SummaryText": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "Support": {
+        "additionalProperties": false,
+        "description": "Discontinuous evidence in exactly one named document.",
+        "properties": {
+          "document": {
+            "minLength": 1,
+            "title": "Document",
+            "type": "string"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/$defs/Span"
+            },
+            "minItems": 1,
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document",
+          "spans"
+        ],
+        "title": "Support",
+        "type": "object"
+      },
+      "TickInterval": {
+        "additionalProperties": false,
+        "description": "A positive half-open native interval; integer strings survive JSON without rounding.",
+        "properties": {
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "TickInterval",
+        "type": "object"
+      },
+      "_Score": {
+        "type": "number"
+      },
+      "_UnitInterval": {
+        "$ref": "#/$defs/_Score",
+        "ge": 0,
+        "le": 1
       }
     },
     "additionalProperties": false,
@@ -1052,6 +1485,26 @@
         "title": "AccountInferenceResult",
         "type": "object"
       },
+      "CalibratedClaim": {
+        "additionalProperties": false,
+        "description": "A producer-reported probability under a named calibration model.",
+        "properties": {
+          "probability": {
+            "$ref": "#/$defs/_UnitInterval"
+          },
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "probability",
+          "model"
+        ],
+        "title": "CalibratedClaim",
+        "type": "object"
+      },
       "ChartGate": {
         "enum": [
           "role-reversal",
@@ -1155,6 +1608,49 @@
           "missing_reason"
         ],
         "title": "ChartReduction",
+        "type": "object"
+      },
+      "ClaimCredence": {
+        "additionalProperties": false,
+        "description": "Record unmeasured, raw, calibrated and rule-determined judgments explicitly.",
+        "properties": {
+          "raw": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RawClaimScore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "calibrated": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CalibratedClaim"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "determining_rule": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Determining Rule"
+          }
+        },
+        "title": "ClaimCredence",
         "type": "object"
       },
       "ComparedMember": {
@@ -1830,6 +2326,38 @@
         "title": "Nomination",
         "type": "object"
       },
+      "PlaybackSupport": {
+        "additionalProperties": false,
+        "description": "Canonical interval union plus explicit points on one complete media-source identity.",
+        "properties": {
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "intervals": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/TickInterval"
+            },
+            "title": "Intervals",
+            "type": "array"
+          },
+          "points": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "PlaybackSupport",
+        "type": "object"
+      },
       "PosteriorRow": {
         "additionalProperties": false,
         "description": "Posterior over all declared states of one unit, including zero mass.",
@@ -1853,6 +2381,26 @@
           "mass"
         ],
         "title": "PosteriorRow",
+        "type": "object"
+      },
+      "RawClaimScore": {
+        "additionalProperties": false,
+        "description": "A finite measurement with the identity of its scorer.",
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/_Score"
+          },
+          "scorer": {
+            "minLength": 1,
+            "title": "Scorer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "scorer"
+        ],
+        "title": "RawClaimScore",
         "type": "object"
       },
       "ReconstructionDecision": {
@@ -2298,6 +2846,59 @@
         "title": "RoleExchange",
         "type": "object"
       },
+      "SegmentSummaries": {
+        "additionalProperties": false,
+        "description": "Bind a sparse summary catalog to the exact account that supports its claims.",
+        "properties": {
+          "schema_version": {
+            "const": "storymodel.segment-summaries/v1",
+            "default": "storymodel.segment-summaries/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "account_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Account Sha256",
+            "type": "string"
+          },
+          "entries": {
+            "additionalProperties": {
+              "$ref": "#/$defs/SegmentSummary"
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "title": "Entries",
+            "type": "object"
+          }
+        },
+        "required": [
+          "account_sha256",
+          "entries"
+        ],
+        "title": "SegmentSummaries",
+        "type": "object"
+      },
+      "SegmentSummary": {
+        "discriminator": {
+          "mapping": {
+            "stated": "#/$defs/StatedSummary",
+            "unsummarized": "#/$defs/SummaryGap"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/StatedSummary"
+          },
+          {
+            "$ref": "#/$defs/SummaryGap"
+          }
+        ],
+        "required": [
+          "kind"
+        ]
+      },
       "SemanticLink": {
         "additionalProperties": false,
         "description": "An explicitly supplied similarity sidecar, not identity or calibrated probability.",
@@ -2741,7 +3342,8 @@
             "enum": [
               "storymodel.source-projection/v1",
               "storymodel.source-projection/v2",
-              "storymodel.source-projection/v3"
+              "storymodel.source-projection/v3",
+              "storymodel.source-projection/v4"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -2781,13 +3383,31 @@
       "SourceProjectionPolicy": {
         "additionalProperties": false,
         "description": "Declare scoring coordinates and primary containment instead of inferring either silently.",
+        "else": {
+          "not": {
+            "required": [
+              "summaries"
+            ]
+          }
+        },
+        "if": {
+          "properties": {
+            "recipe": {
+              "const": "account-source-layers/v4"
+            }
+          },
+          "required": [
+            "recipe"
+          ]
+        },
         "properties": {
           "recipe": {
             "default": "account-source-layers/v1",
             "enum": [
               "account-source-layers/v1",
               "account-source-layers/v2",
-              "account-source-layers/v3"
+              "account-source-layers/v3",
+              "account-source-layers/v4"
             ],
             "title": "Recipe",
             "type": "string"
@@ -2796,6 +3416,17 @@
             "anyOf": [
               {
                 "$ref": "#/$defs/HierarchySpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "summaries": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SegmentSummaries"
               },
               {
                 "type": "null"
@@ -2837,6 +3468,16 @@
             "title": "Semantic Links",
             "type": "array"
           }
+        },
+        "then": {
+          "properties": {
+            "summaries": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "summaries"
+          ]
         },
         "title": "SourceProjectionPolicy",
         "type": "object"
@@ -2891,6 +3532,28 @@
         "title": "SourceSequenceResult",
         "type": "object"
       },
+      "Span": {
+        "additionalProperties": false,
+        "description": "Half-open canonical UTF-16 support, never ordinary Python character indices.",
+        "properties": {
+          "start": {
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "minimum": 0,
+            "title": "End",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Span",
+        "type": "object"
+      },
       "StateCost": {
         "additionalProperties": false,
         "description": "Finite energy for a declared state; negative energies are permitted explicitly.",
@@ -2931,6 +3594,104 @@
           "probability"
         ],
         "title": "StateMass",
+        "type": "object"
+      },
+      "StatedSummary": {
+        "additionalProperties": false,
+        "description": "One selected segment description with its evidence, provenance, and rival readings.",
+        "properties": {
+          "kind": {
+            "const": "stated",
+            "default": "stated",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "$ref": "#/$defs/SummaryText"
+          },
+          "status": {
+            "enum": [
+              "surface-explicit",
+              "linguistically-entailed",
+              "world-knowledge-inferred",
+              "structurally-derived",
+              "hypothesized",
+              "human-adjudicated"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "evidence": {
+            "default": [],
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Support"
+                },
+                {
+                  "$ref": "#/$defs/PlaybackSupport"
+                }
+              ]
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "premises": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Premises",
+            "type": "array"
+          },
+          "origin": {
+            "minLength": 1,
+            "title": "Origin",
+            "type": "string"
+          },
+          "procedure": {
+            "minLength": 1,
+            "title": "Procedure",
+            "type": "string"
+          },
+          "adjudicator": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Adjudicator"
+          },
+          "credence": {
+            "$ref": "#/$defs/ClaimCredence",
+            "default": {
+              "raw": null,
+              "calibrated": null,
+              "determining_rule": null
+            }
+          },
+          "alternatives": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/SummaryAlternative"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          }
+        },
+        "required": [
+          "text",
+          "status",
+          "origin",
+          "procedure"
+        ],
+        "title": "StatedSummary",
         "type": "object"
       },
       "StructuralEstimate": {
@@ -2975,6 +3736,103 @@
           "missing_reason"
         ],
         "title": "StructuralEstimate",
+        "type": "object"
+      },
+      "SummaryAlternative": {
+        "additionalProperties": false,
+        "description": "A rival segment description remains inspectable after one summary is selected.",
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/SummaryText"
+          },
+          "credence": {
+            "$ref": "#/$defs/ClaimCredence",
+            "default": {
+              "raw": null,
+              "calibrated": null,
+              "determining_rule": null
+            }
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SummaryAlternative",
+        "type": "object"
+      },
+      "SummaryGap": {
+        "additionalProperties": false,
+        "description": "A typed derivation-state explains why a segment has no stated summary.",
+        "properties": {
+          "kind": {
+            "const": "unsummarized",
+            "default": "unsummarized",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "not-proposed",
+              "not-accepted",
+              "not-emitted"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "SummaryGap",
+        "type": "object"
+      },
+      "SummaryText": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "Support": {
+        "additionalProperties": false,
+        "description": "Discontinuous evidence in exactly one named document.",
+        "properties": {
+          "document": {
+            "minLength": 1,
+            "title": "Document",
+            "type": "string"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/$defs/Span"
+            },
+            "minItems": 1,
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document",
+          "spans"
+        ],
+        "title": "Support",
+        "type": "object"
+      },
+      "TickInterval": {
+        "additionalProperties": false,
+        "description": "A positive half-open native interval; integer strings survive JSON without rounding.",
+        "properties": {
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "TickInterval",
         "type": "object"
       },
       "TransitionDiagnostic": {
@@ -3058,6 +3916,14 @@
         ],
         "title": "TransitionEdge",
         "type": "object"
+      },
+      "_Score": {
+        "type": "number"
+      },
+      "_UnitInterval": {
+        "$ref": "#/$defs/_Score",
+        "ge": 0,
+        "le": 1
       },
       "_UnitScore": {
         "maximum": 1,
