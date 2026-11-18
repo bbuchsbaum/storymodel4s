@@ -1,0 +1,23 @@
+{
+  "referenceSha": "f36bbe13687f60a6bd68536959f54827b5b70fa0",
+  "member": "wog:sit:we-fought",
+  "auxiliary": [
+    {
+      "kind": "Theme",
+      "parent": "wog:seg:sc2c-journey-battle",
+      "weight": 0.5,
+      "status": "Hypothesized",
+      "credenceRaw": 0.5
+    }
+  ],
+  "primaryParent": "wog:seg:sc3b-recounting",
+  "primary": {
+    "kind": "PrimarySegmentation",
+    "parent": "wog:seg:sc3b-recounting",
+    "weight": 1.0,
+    "status": "HumanAdjudicated",
+    "credenceRaw": 1.0
+  },
+  "primaryParentCount": 1,
+  "hasExtraPrimaryParent": false
+}

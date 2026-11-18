@@ -581,7 +581,7 @@ Acceptance witnesses: independent expected tree/query results, native gaps/point
 occurrence/label stability, incomplete and invalid forests, saved artifact forgery refusal,
 generated segment nomination/scoring and independently calculated hierarchy transition weights.
 Preserve v1 projection replay; qualify installed API/CLI through one source and two recalls.
-Auxiliary membership, boundary beliefs, summary/credence semantics, native numerical consumers
+Historical boundary beliefs, segment summaries, remaining credence semantics, native numerical consumers
 and full relation vocabulary remain owed; none is excluded by this slice.
 
 ## P2/P4 retained story-world chronology
@@ -1414,3 +1414,15 @@ propagating to finer levels, withholding, singleton and empty texts, attachment
 to source and recall occurrences, and replay. Historical calibrated Scala belief
 import and evaluation against independently annotated event boundaries remain open.
 [Runnable hierarchy workflow](hierarchy.md#select-a-hierarchy-from-sentence-boundary-scores)
+
+### Overlapping narrative memberships
+
+A goal arc, entity thread, location thread, or theme can cross primary scene
+boundaries. The Python index resolves its actual endpoints and exposes direct
+evidence in both directions for source and recall accounts. Distinct readings
+retain their origin, epistemic status, membership grade and separate credence.
+The primary hierarchy continues to determine ancestry and source projection.
+The pinned JVM witness reads an actual fixture theme through Scala's hierarchy
+queries. Full historical claim codec import remains open.
+[Thread workflow](hierarchy.md#trace-overlapping-narrative-threads) ·
+[JVM comparison](../evidence/hierarchy-threads/RERUN.md)

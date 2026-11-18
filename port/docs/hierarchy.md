@@ -114,8 +114,8 @@ Scala references: `story/hierarchy.scala`, `ContainmentEdge`/`NarrativeMember` i
 `story/relations.scala`, and the hierarchy checks/tests in `StoryValidator` and `ValidatorSuite`.
 Python preserves primary membership, root reachability, single parents, cycle refusal and
 queries. It deliberately checks exact text unions instead of the Scala validator's text hull.
-Working auxiliary memberships, boundary beliefs, summaries and their evidence/credence policies
-remain owed, alongside richer relation families and native numerical consumers. This primary
+Auxiliary memberships and scored sentence boundaries are covered below. Historical
+boundary belief import and segment summaries remain open. This primary
 hierarchy slice is not full P2–P6 parity or a scientific segmentation-accuracy claim.
 
 Verification is recorded in [hierarchy.json](../evidence/hierarchy.json): source `b229cbddd`,
@@ -197,4 +197,67 @@ selection even when the members cite only part of the text.
 ```sh
 storymodel segment-boundaries account.json request.json --output segments.json
 storymodel verify-segment-boundaries account.json request.json segments.json
+```
+
+## Trace overlapping narrative threads
+
+A situation can recur as a theme in a later scene while belonging to an earlier
+scene in the primary tree. The member can be a situation or a segment. Its thread
+parent must resolve to a segment in the same checked hierarchy. The four
+membership kinds are `goal-arc`, `entity-thread`, `location-thread`, and `theme`.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.hierarchy import HierarchyGroup, HierarchyRef, build_hierarchy, prepare_hierarchy
+from storymodel.hierarchy_threads import (
+    ClaimCredence, RawClaimScore, ThreadIndex, ThreadMembership, ThreadRequest,
+)
+from storymodel.model import Document, Span, Support, Unit
+
+doc = Document.create("thread-example", "source", "AA BB")
+left, right = (Unit(kind="row", support=Support(document=doc.id, spans=(Span(start=a, end=b),)))
+               for a, b in ((0, 2), (3, 5)))
+account = make_account((doc,), units=(left, right), export_permission="allowed")
+def ref(kind, key):
+    return HierarchyRef(kind=kind, key=key)
+
+spec = prepare_hierarchy(account, (
+    HierarchyGroup(key="early", kind="scene", members=(ref("anchor", left.id),)),
+    HierarchyGroup(key="late", kind="scene", members=(ref("anchor", right.id),)),
+    HierarchyGroup(key="story", kind="story", members=(ref("group", "early"), ref("group", "late"))),
+))
+scenes = build_hierarchy(account, spec).groups
+claim = ThreadMembership(
+    member=left.id, parent=scenes["late"], kind="theme", weight=0.5,
+    status="hypothesized", evidence=(left.support, right.support),
+    origin="reader-a", procedure="theme-coding-v1",
+    credence=ClaimCredence(raw=RawClaimScore(value=2.3, scorer="coding-scale")),
+)
+request = ThreadRequest(hierarchy=spec, memberships=(claim,))
+index = ThreadIndex(account, request)
+occurrence = index.query(left.id)
+assert occurrence.primary_parent == scenes["early"]
+assert index.query(scenes["late"], kind="theme").as_parent == occurrence.as_member
+assert occurrence.as_member[0].claim.weight == 0.5
+```
+
+Use `result.hierarchy.spec` from the sentence segmentation workflow to attach
+threads to its selected groups. A lookup returns direct claims in declaration
+order and exposes the member's primary parent. Querying a theme never propagates
+it to all primary descendants. Different assessors can assign different
+weights to the same membership. A recorded zero remains inspectable. The
+weights can sum to more than one across overlapping threads.
+
+Each claim records its origin, procedure and epistemic status. Explicit claims
+cite exact text spans or playback evidence. Inferred claims name existing
+premises. Calibrated credence records a raw score, its scorer, a probability and
+its calibration model. Rule-determined credence names its rule. Leaving credence
+empty records that the producer supplied no confidence judgment. Replay checks the
+declared claims and coordinates against the account. The substantive reading of
+a theme is still the assessor's judgment.
+
+```sh
+storymodel build-threads account.json request.json --output threads.json
+storymodel query-threads account.json request.json ANCHOR --kind theme --output theme.json
+storymodel verify-threads account.json request.json threads.json
 ```

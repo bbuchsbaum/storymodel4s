@@ -859,6 +859,20 @@ def main(argv: list[str] | None = None) -> int:
                 hierarchy.add_argument("result")
         if name != "verify-hierarchy":
             hierarchy.add_argument("--output")
+    for name in ("build-threads", "verify-threads", "query-threads"):
+        threads = commands.add_parser(name, help="construct or inspect checked narrative threads")
+        threads.add_argument("account")
+        threads.add_argument("spec")
+        threads.add_argument("--expected-sha256")
+        if name == "verify-threads":
+            threads.add_argument("result")
+        elif name == "query-threads":
+            threads.add_argument("anchor")
+            threads.add_argument(
+                "--kind", choices=("goal-arc", "entity-thread", "location-thread", "theme")
+            )
+        if name != "verify-threads":
+            threads.add_argument("--output")
     for name in ("build-source-sequence", "verify-source-sequence"):
         source_sequence = commands.add_parser(
             name, help="derive or verify source graph transitions"
@@ -1948,6 +1962,32 @@ def main(argv: list[str] | None = None) -> int:
                         ),
                     )
                     emit({"valid": True, "account_sha256": hierarchy_verified.account_sha256}, None)
+        elif args.command in ("build-threads", "verify-threads", "query-threads"):
+            from .hierarchy_threads import ThreadIndex, ThreadRequest
+
+            threads_account = read_supported_account(
+                Path(args.account), expected_sha256=args.expected_sha256
+            )
+            if args.command != "verify-threads" and threads_account.export_permission != "allowed":
+                raise PermissionError("producer denies thread export")
+            thread_request = ThreadRequest.model_validate_json(
+                canonical(strict_json(Path(args.spec).read_bytes()))
+            )
+            thread_index = ThreadIndex(threads_account, thread_request)
+            if args.command == "build-threads":
+                emit(thread_index.result.model_dump(mode="json"), args.output)
+            elif args.command == "query-threads":
+                emit(
+                    thread_index.query(args.anchor, kind=args.kind).model_dump(mode="json"),
+                    args.output,
+                )
+            else:
+                saved_payload = strict_json(Path(args.result).read_bytes())
+                if canonical(saved_payload) != canonical(
+                    thread_index.result.model_dump(mode="json")
+                ):
+                    raise ValueError("thread result differs from account or specification")
+                emit({"valid": True, "account_sha256": thread_index.result.account_sha256}, None)
         elif args.command == "group-source-rows":
             scene_account = read_supported_account(
                 Path(args.account), expected_sha256=args.expected_sha256
