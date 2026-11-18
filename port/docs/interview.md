@@ -137,3 +137,27 @@ Each strand has its own denominator. An empty array means the response was check
 **English lexical scan.** `scan_interview_cues` applies the English expressions retained from Scala to every selected response. It keeps the exact spans of all matches, including several source kinds on the same response. The pinned JVM extractor returned hearsay alone for a response matching hearsay, photo and direct-memory expressions. Python retains all three and counts the response once. A cue must be a complete word or phrase within one response on the original transcript. The method identifier `english-cues/v1` and its three source kinds travel with the result. Its rates describe matched expressions: a mention of a picture can match even if the participant never used the picture to recall the event. Use supplied coding for an adjudicated interpretation. The scan and supplied profiles can cover different populations if an annotator left responses unchecked.
 
 `profile_interview_experience` and `verify_interview_experience` rebuild participant ownership and check every citation. For a recorded lexical scan they also regenerate the matches. CLI export requires the protocol and readings to allow it. [Pinned Scala comparison](../evidence/interview-phenomenology/RERUN.md)
+
+## Induce episode membership
+
+Given a participant's transcript and supplied unit readings, `induce_episodes` answers two questions. Which responses appear to describe the same episode? Which episode best fits the interview cue? The seed is the episode the participant initially appears to describe. A later episode can outrank it as the target.
+
+Run this example against the synthetic interview prepared above, with the package installed. Use a fresh output directory.
+
+```sh
+interview=data/interview-example
+episodes=data/interview-episode-example
+python examples/interview_induction.py "$interview" "$episodes"
+storymodel induce-interview-episodes "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$episodes/readings.json" --output "$episodes/replayed.json"
+storymodel verify-interview-episodes "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$episodes/readings.json" "$episodes/episodes.json"
+```
+
+Supply a discourse function for every response, using `not-assessed` when appropriate. Lemmas and participant, place and time identifiers come from the supplied proposition reading. Participant identifiers must resolve consistently across responses. Match features are case-sensitive. Transcript cues use English lexical rules. The algorithm checks the transcript digest, participant selection and segmentation against the saved readings. The output preserves each unit ID for lookup in the prepared interview.
+
+An explicit other-episode marker opens a new cluster. From a digression, an explicit return takes precedence. Otherwise, a shared participant, place or time, or sufficient Jaccard overlap of lemma sets (default 0.15), establishes continuity with an earlier member. A match with both groups keeps both proposed placements and cites one witness from each. This unit contributes to neither group's subsequent continuity comparisons. Losing contact with both opens an unattached cluster. A discourse connective such as *then* alone does not signal a return. Submitted summaries can carry episode content. Source-monitoring, habitual and general-knowledge responses retain their classifications outside the episodic clusters.
+
+The target ranking adds the cluster's share of episodic responses, the fraction of distinct cue words matched, a place/time anchor bonus of 0.2 and a seed bonus of 0.15. Prominence counts firmly assigned members in its numerator and includes ambiguous episodic responses in the denominator. Cue matching uses words longer than three Unicode characters from the cue and nominated event, looking for their first five characters at the start of a supplied lemma. Each candidate exposes these score components. Scores express a heuristic ordering. Equal leaders share first place and `target` is null. When there are no candidates, `leaders` is empty and `target` is also null. Lower-scoring candidates within the open alternative margin (default 0.25) appear in `alternatives`.
+
+This version produces unit-level hypotheses. The detail scorer still takes separately supplied addresses and count masses. Semantic-distance continuity and automatic detail routing are open work. [Scala comparison](../evidence/interview-induction/RERUN.md)

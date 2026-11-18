@@ -1207,3 +1207,7 @@ Bound structural readings now produce situation-level anchoring, integration, fr
 ### P5 interview phenomenology and participant reports
 
 The transcript workflow produces a first-person cue rate, a source-cue rate and per-kind response counts. Missing coding is specific to each strand. Reliving, vividness and confidence reports retain their scale, source and availability status. The English scan records every supported match on selected responses. The JVM comparison exercises repeated statements, overlapping source kinds, an explicitly unknown source, a zero reliving rating and a rating with no assessed responses. Import of arbitrary Scala estimate/credence metadata, automatic detail and episode induction, and pseudonymized interchange remain open. [Experience profile](interview.md#profile-experiential-evidence) · [JVM comparison](../evidence/interview-phenomenology/RERUN.md)
+
+### Interview episode induction from unit readings
+
+The Python API and CLI cluster participant responses and rank candidate target episodes using supplied discourse and proposition readings. Each ambiguous response retains both candidate clusters and the earlier units supporting them. Exact target-score ties retain all leaders. The remaining induction work includes optional semantic-distance continuity, episode models enriched with detail atoms, detail-address distributions, specificity and repetition. [Workflow](interview.md#induce-episode-membership) · [Scala witness](../evidence/interview-induction/RERUN.md)

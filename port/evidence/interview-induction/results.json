@@ -1,0 +1,380 @@
+{
+  "schema": "storymodel4s/interview-induction-jvm-witness/v1",
+  "referenceSha": "637121645af2a0623b7e4531506e4935aae8c8c9",
+  "cases": [
+    {
+      "name": "continuity-stay",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "T0.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "target"
+          ],
+          "participantLabels": [
+            "P0"
+          ],
+          "locations": [
+            "L0"
+          ],
+          "times": [
+            "K0"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "text": "Another time D1.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "digression"
+          ],
+          "participantLabels": [
+            "P1"
+          ],
+          "locations": [
+            "L1"
+          ],
+          "times": [
+            "K1"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "text": "U2.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "stay"
+          ],
+          "participantLabels": [
+            "P2"
+          ],
+          "locations": [
+            "L1"
+          ],
+          "times": [
+            "K2"
+          ]
+        }
+      ],
+      "output": {
+        "placements": [
+          {
+            "ordinal": 0,
+            "cluster": 0,
+            "placementBasis": "Seed"
+          },
+          {
+            "ordinal": 1,
+            "cluster": 1,
+            "placementBasis": "OtherEpisodeMarker"
+          },
+          {
+            "ordinal": 2,
+            "cluster": 1,
+            "placementBasis": "ContinuityStay"
+          }
+        ],
+        "selectedCluster": 0,
+        "alternativeClusters": []
+      }
+    },
+    {
+      "name": "continuity-return",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "T0.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "target"
+          ],
+          "participantLabels": [
+            "P0"
+          ],
+          "locations": [
+            "L0"
+          ],
+          "times": [
+            "K0"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "text": "Another time D1.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "digression"
+          ],
+          "participantLabels": [
+            "P1"
+          ],
+          "locations": [
+            "L1"
+          ],
+          "times": [
+            "K1"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "text": "U2.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "return"
+          ],
+          "participantLabels": [
+            "P2"
+          ],
+          "locations": [
+            "L0"
+          ],
+          "times": [
+            "K2"
+          ]
+        }
+      ],
+      "output": {
+        "placements": [
+          {
+            "ordinal": 0,
+            "cluster": 0,
+            "placementBasis": "Seed"
+          },
+          {
+            "ordinal": 1,
+            "cluster": 1,
+            "placementBasis": "OtherEpisodeMarker"
+          },
+          {
+            "ordinal": 2,
+            "cluster": 0,
+            "placementBasis": "ContinuityReturn"
+          }
+        ],
+        "selectedCluster": 0,
+        "alternativeClusters": []
+      }
+    },
+    {
+      "name": "unattached",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "T0.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "target"
+          ],
+          "participantLabels": [
+            "P0"
+          ],
+          "locations": [
+            "L0"
+          ],
+          "times": [
+            "K0"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "text": "Another time D1.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "digression"
+          ],
+          "participantLabels": [
+            "P1"
+          ],
+          "locations": [
+            "L1"
+          ],
+          "times": [
+            "K1"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "text": "U2.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "unattached"
+          ],
+          "participantLabels": [
+            "P2"
+          ],
+          "locations": [
+            "L2"
+          ],
+          "times": [
+            "K2"
+          ]
+        }
+      ],
+      "output": {
+        "placements": [
+          {
+            "ordinal": 0,
+            "cluster": 0,
+            "placementBasis": "Seed"
+          },
+          {
+            "ordinal": 1,
+            "cluster": 1,
+            "placementBasis": "OtherEpisodeMarker"
+          },
+          {
+            "ordinal": 2,
+            "cluster": 2,
+            "placementBasis": "Unattached"
+          }
+        ],
+        "selectedCluster": 0,
+        "alternativeClusters": []
+      }
+    },
+    {
+      "name": "ambiguous",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "T0.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "target"
+          ],
+          "participantLabels": [
+            "P0"
+          ],
+          "locations": [
+            "L0"
+          ],
+          "times": [
+            "K0"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "text": "Another time D1.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "digression"
+          ],
+          "participantLabels": [
+            "P1"
+          ],
+          "locations": [
+            "L1"
+          ],
+          "times": [
+            "K1"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "text": "U2.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "ambiguous"
+          ],
+          "participantLabels": [
+            "P2"
+          ],
+          "locations": [
+            "L0",
+            "L1"
+          ],
+          "times": [
+            "K2"
+          ]
+        }
+      ],
+      "output": {
+        "placements": [
+          {
+            "ordinal": 0,
+            "cluster": 0,
+            "placementBasis": "Seed"
+          },
+          {
+            "ordinal": 1,
+            "cluster": 1,
+            "placementBasis": "OtherEpisodeMarker"
+          },
+          {
+            "ordinal": 2,
+            "cluster": 1,
+            "placementBasis": "Ambiguous"
+          }
+        ],
+        "selectedCluster": 0,
+        "alternativeClusters": []
+      }
+    },
+    {
+      "name": "top-nonseed-exact-tie",
+      "cue": "absent-cue",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "Another time C1.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "candidate-one"
+          ],
+          "participantLabels": [
+            "P1"
+          ],
+          "locations": [
+            "L1"
+          ],
+          "times": [
+            "K1"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "text": "Another time C2.",
+          "discourseFunction": "EpisodicAssertion",
+          "lemmas": [
+            "candidate-two"
+          ],
+          "participantLabels": [
+            "P2"
+          ],
+          "locations": [
+            "L2"
+          ],
+          "times": [
+            "K2"
+          ]
+        }
+      ],
+      "output": {
+        "placements": [
+          {
+            "ordinal": 0,
+            "cluster": 1,
+            "placementBasis": "OtherEpisodeMarker"
+          },
+          {
+            "ordinal": 1,
+            "cluster": 2,
+            "placementBasis": "OtherEpisodeMarker"
+          }
+        ],
+        "selectedCluster": 1,
+        "alternativeClusters": [
+          {
+            "cluster": 2,
+            "score": 0.7
+          }
+        ]
+      }
+    }
+  ]
+}

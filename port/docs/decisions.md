@@ -507,3 +507,7 @@ Select individual details by their target address share before building the spar
 ## Interview phenomenology (v1, provisional)
 
 Attach first-person cues and source statements directly to evidenced responses. Copying a response-level cue to every detail tied the availability of language measurements to the detail extractor. Give each cue strand its own observed denominator and carry the searched source vocabulary. Record every matching English phrase because a response can mention several sources. Preserve an explicit reliving, vividness or confidence rating on its reported scale, independently of language cues. [Workflow and definitions](interview.md#profile-experiential-evidence)
+
+## Interview episode ranking (v1, provisional)
+
+Expose every cluster tied for first on the stated scoring rule. Scala's numeric cluster ID breaks equal scores in favor of the earlier cluster, so swapping equally supported episodes can change which one receives the target address. Python uses encounter order to display tied candidates and assigns a unique target only when the score distinguishes one. It compares ranking components as rational numbers before rounding scores for display. Continuity requires at least one shared feature even at a configured threshold of zero. [Workflow](interview.md#induce-episode-membership)

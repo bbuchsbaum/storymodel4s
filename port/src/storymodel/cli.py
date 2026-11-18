@@ -944,6 +944,8 @@ def main(argv: list[str] | None = None) -> int:
         "scan-interview-cues": "locate English first-person and source cues in participant speech",
         "profile-interview-experience": "measure response-level cues and retain reported ratings",
         "verify-interview-experience": "verify a saved interview experience profile",
+        "induce-interview-episodes": "cluster participant responses and rank target episodes",
+        "verify-interview-episodes": "verify saved episode placements and target rankings",
     }
     for name, help_text in interview_commands.items():
         interview = commands.add_parser(name, help=help_text)
@@ -953,7 +955,12 @@ def main(argv: list[str] | None = None) -> int:
         interview.add_argument("--boundary", choices=("turn", "transcript"), default="turn")
         if name == "prepare-interview":
             interview.add_argument("--account-only", action="store_true")
-        if name in ("profile-interview-experience", "verify-interview-experience"):
+        if name in (
+            "profile-interview-experience",
+            "verify-interview-experience",
+            "induce-interview-episodes",
+            "verify-interview-episodes",
+        ):
             interview.add_argument("readings", type=Path)
         if name.startswith("verify-"):
             interview.add_argument("result", type=Path)
@@ -1113,6 +1120,31 @@ def main(argv: list[str] | None = None) -> int:
                         protocol, transcript, args.participant, cues, boundary=args.boundary
                     )
                     emit(experience.model_dump(mode="json"), args.output)
+            elif args.command in ("induce-interview-episodes", "verify-interview-episodes"):
+                from .interview_induction import EpisodeReadings, induce_episodes
+
+                readings = EpisodeReadings.model_validate_json(
+                    canonical(strict_json(args.readings.read_bytes()))
+                )
+                if readings.export_permission != "allowed":
+                    raise PermissionError("episode readings deny export")
+                episodes = induce_episodes(
+                    protocol,
+                    transcript,
+                    args.participant,
+                    readings,
+                    boundary=args.boundary,
+                )
+                if args.command == "verify-interview-episodes":
+                    if canonical(strict_json(args.result.read_bytes())) != canonical(
+                        episodes.model_dump(mode="json")
+                    ):
+                        raise ValueError(
+                            "saved interview episodes differ from the recomputed induction"
+                        )
+                    emit({"valid": True, "interview_sha256": episodes.interview_sha256}, None)
+                else:
+                    emit(episodes.model_dump(mode="json"), args.output)
             elif args.command == "verify-interview":
                 checked_interview = verify_interview(
                     protocol,
