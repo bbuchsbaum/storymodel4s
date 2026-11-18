@@ -1246,3 +1246,19 @@ An opt-in English predicate rule projects sensory and mental content from a grap
 ### Embedded mental propositions in interview charts
 
 Response charts from offline parser replay now feed embedded-proposition counts, mental-state profiles and traditional thought/emotion scores. Projection retains the chart-local holder and its utterance evidence. Desire and intention have distinct structural readings. The method covers positive focus predicates with grounded complements. Nested attitudes, unresolved holders and ungrounded content retain explicit outcomes. [Chart workflow](interview.md#score-beliefs-desires-intentions-and-memories-in-response-charts)
+
+### Sliding lexical feature windows on source and recall documents
+
+Scala's `SurfaceSequence.windows`, `TokenTracks.measure` and `Windowed.apply` feed
+the executable `docs-site/examples/WindowFeatures.scala` workflow. The Python API and CLI
+now produce a replayable account-bound track with actual token observations, UTF-16 ranges,
+coverage and sliding reductions. Exact integer accumulation preserves finite window means
+after a large preceding sample and distinguishes a genuinely unrepresentable result.
+The [JVM witness](../evidence/surface-windows/RERUN.md) covers five synthetic recipes
+including a measured zero, missing lexical entries and punctuation-only support. A local
+Python 3.12 run on 16,000 tokens produced 12,000 slope windows in 0.305 s at width 4 and
+0.296 s at width 4,096. Peak process RSS across both runs was 113.4 MiB. The input
+repeated `AA _ BB CC ` 4,000 times and used whole-document type frequency at step 1.
+These timings cover account validation, tokenization, reduction and in-memory results.
+Sentence and narrative-unit bases, supplied weights and smoothing kernels remain open.
+[Python workflow](feature-workflow.md#sliding-windows-over-a-document)

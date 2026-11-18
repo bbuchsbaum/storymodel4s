@@ -113,3 +113,50 @@ annotation text stays the same.
 The Scala reference is `corpus-intake/.../FriendsIntake.scala`. Workbook parsing, full
 workbook qualification and participant-data admission are separate pieces of the corpus
 workflow. Raw study data is unnecessary for the synthetic exercise.
+
+## Sliding windows over a document
+
+Use `surface_windows` to ask how a lexical feature changes over the words of a source
+edition or recall transcript. Select the document by its account ID. The same function
+computes both the raw token track and its window summaries.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.feature_windows import Lexicon
+from storymodel.model import Document
+from storymodel.surface_windows import SurfaceWindowSpec, surface_windows
+
+doc = Document.create("window-control", "recall", "AA . BB AA")
+account = make_account((doc,), export_permission="allowed")
+spec = SurfaceWindowSpec(
+    document=doc.id, measure="lexicon",
+    lexicon=Lexicon(name="control", units="rating", entries={"aa": 0.0}),
+    width=2, step=1, min_coverage=0.5,
+)
+track = surface_windows(account, spec)
+for row in track.windows:
+    print(row.support.slice(doc.text), row.observed, row.eligible, row.value)
+```
+
+The first window covers `AA . BB`. One of its two eligible words has a rating, so the
+mean is 0.0. Increasing the coverage threshold to 0.75 withholds that mean. The
+second window covers `BB AA`; the third contains only the last `AA`. Punctuation inside
+a lexical window remains part of its UTF-16 text support.
+
+- **Axis.** Width and step count lexical occurrences by default. Set `basis="all-tokens"`
+  to count punctuation too. All three measures use lexical tokens as their eligible
+  population. `length` counts Unicode code points, `type-frequency` counts a normalized
+  form across this document, and `lexicon` reads the supplied table.
+- **Edges.** `keep-partial` emits shortened trailing windows, `drop-partial` omits them,
+  and `pad` reports the number of absent positions. Only actual occurrences enter coverage.
+  Half-open token indices select the corresponding raw observations in `track.samples`.
+- **Reduction.** Choose `sum`, `mean`, `maximum`, population `variance`, or least-squares
+  `slope` per surface token position. Missing observations retain their positions.
+  `observed` and `eligible` give the coverage denominator explicitly. A window can be
+  `ineligible`, `all-missing`, `below-coverage`, or have too few positions for slope.
+  `fail_on_missing=True` rejects a derivation if any emitted window contains an eligible
+  missing value. An unrepresentable scalar has a distinct status.
+- **Replay.** Save the account and recipe with `account.model_dump_json()` and
+  `spec.model_dump_json()`. Run `storymodel surface-windows account.json spec.json --output track.json`,
+  then `storymodel verify-surface-windows account.json spec.json track.json`. The track
+  includes the exact recipe, account digest, token spans, measurements and window results.

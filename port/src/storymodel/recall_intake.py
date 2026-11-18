@@ -15,7 +15,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from .model import Document, Model, Span, _validate_instance, canonical
+from .model import Document, Model, Span, _utf16_offsets, _validate_instance, canonical
 
 RECIPE = (
     "recall-intake/v1;canonicalization=story-source/v1;surface=surface-analyzer/v1;"
@@ -397,9 +397,7 @@ def _prepared_fields(key: str, raw_text: str) -> dict[str, object]:
     document = Document.create(key, "recall", text)
     char_units = _clause_spans(text)
     # One linear coordinate map; repeated prefix encodes would be quadratic on long recall.
-    offsets = [0]
-    for character in text:
-        offsets.append(offsets[-1] + (2 if ord(character) > 0xFFFF else 1))
+    offsets = _utf16_offsets(text)
     occurrences = tuple(
         RecallOccurrence(
             u=index + 1, text=text[start:end], support=Span(start=offsets[start], end=offsets[end])

@@ -30,6 +30,14 @@ from .serialization import digest as digest
 from .serialization import strict_json
 
 
+def _utf16_offsets(text: str, origin: int = 0) -> list[int]:
+    """Map Python character boundaries to UTF-16 offsets, optionally inside a larger document."""
+    offsets = [origin]
+    for character in text:
+        offsets.append(offsets[-1] + (2 if ord(character) > 0xFFFF else 1))
+    return offsets
+
+
 class Span(Model):
     """Half-open canonical UTF-16 support, never ordinary Python character indices."""
 

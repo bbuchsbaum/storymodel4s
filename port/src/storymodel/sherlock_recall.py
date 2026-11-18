@@ -12,7 +12,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from ._coordinates import fraction_text
-from .model import Digest, Model, Name, Span, _validate_instance
+from .model import Digest, Model, Name, Span, _utf16_offsets, _validate_instance
 from .recall_intake import (
     PreparedRecall,
     _token_spans,
@@ -144,9 +144,7 @@ def _fields(key: str, source_id: str, raw_text: str, lineage_text: str) -> dict[
             offset = end + 1
         records.append(SherlockRecallRecord(number=number, cells=row, joined_span=span))
     text = prepared.canonical_text
-    offsets = [0]
-    for character in text:
-        offsets.append(offsets[-1] + (2 if ord(character) > 0xFFFF else 1))
+    offsets = _utf16_offsets(text)
     lexical: list[SherlockRecallWord] = []
     unit_index = 0
     for start, end in _token_spans(text, (0, len(text))):

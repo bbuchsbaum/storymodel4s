@@ -1,0 +1,334 @@
+{
+  "schema": "storymodel4s/surface-windows-jvm-witness/v1",
+  "referenceSha": "6c9f157119e00bf4d7bd743232fb7002ee7eccaf",
+  "source": "Go go ٢,١ _1 _.",
+  "lexiconInput": {
+    "go": 0.0,
+    "_1": 2.0
+  },
+  "tokens": [
+    {
+      "index": 0,
+      "text": "Go",
+      "lexical": true,
+      "lexicon": {
+        "state": "Observed",
+        "value": 0.0
+      }
+    },
+    {
+      "index": 1,
+      "text": "go",
+      "lexical": true,
+      "lexicon": {
+        "state": "Observed",
+        "value": 0.0
+      }
+    },
+    {
+      "index": 2,
+      "text": "٢,١",
+      "lexical": true,
+      "lexicon": {
+        "state": "Missing",
+        "reason": "NotInLexicon"
+      }
+    },
+    {
+      "index": 3,
+      "text": "_1",
+      "lexical": true,
+      "lexicon": {
+        "state": "Observed",
+        "value": 2.0
+      }
+    },
+    {
+      "index": 4,
+      "text": "_",
+      "lexical": false,
+      "lexicon": {
+        "state": "Ineligible"
+      }
+    },
+    {
+      "index": 5,
+      "text": ".",
+      "lexical": false,
+      "lexicon": {
+        "state": "Ineligible"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "id": "lexical-min-coverage",
+      "plan": {
+        "basis": "LexicalTokens",
+        "width": 2,
+        "step": 1,
+        "edgePolicy": "DropPartial"
+      },
+      "reducer": "Mean",
+      "missingPolicy": {
+        "RequireMinCoverage": 1.0
+      },
+      "eligibility": "LexicalTokens",
+      "windows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 2
+          },
+          "lexicalTokenCount": 2,
+          "complete": true,
+          "padding": 0,
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 0.0
+          }
+        },
+        {
+          "ordinal": 1,
+          "tokenRange": {
+            "start": 1,
+            "endExclusive": 3
+          },
+          "lexicalTokenCount": 2,
+          "complete": true,
+          "padding": 0,
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "Excluded"
+          }
+        },
+        {
+          "ordinal": 2,
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 4
+          },
+          "lexicalTokenCount": 2,
+          "complete": true,
+          "padding": 0,
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "Excluded"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lexical-sum-keep-partial",
+      "plan": {
+        "basis": "LexicalTokens",
+        "width": 3,
+        "step": 2,
+        "edgePolicy": "KeepPartial"
+      },
+      "reducer": "Sum",
+      "missingPolicy": "IgnoreMissing",
+      "eligibility": "LexicalTokens",
+      "windows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 3
+          },
+          "lexicalTokenCount": 3,
+          "complete": true,
+          "padding": 0,
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 0.0
+          }
+        },
+        {
+          "ordinal": 1,
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 4
+          },
+          "lexicalTokenCount": 2,
+          "complete": false,
+          "padding": 0,
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "lexical-mean-pad",
+      "plan": {
+        "basis": "LexicalTokens",
+        "width": 3,
+        "step": 2,
+        "edgePolicy": "Pad"
+      },
+      "reducer": "Mean",
+      "missingPolicy": "IgnoreMissing",
+      "eligibility": "LexicalTokens",
+      "windows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 3
+          },
+          "lexicalTokenCount": 3,
+          "complete": true,
+          "padding": 0,
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 0.0
+          }
+        },
+        {
+          "ordinal": 1,
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 4
+          },
+          "lexicalTokenCount": 2,
+          "complete": false,
+          "padding": 1,
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "lexical-mean-drop",
+      "plan": {
+        "basis": "LexicalTokens",
+        "width": 3,
+        "step": 2,
+        "edgePolicy": "DropPartial"
+      },
+      "reducer": "Mean",
+      "missingPolicy": "IgnoreMissing",
+      "eligibility": "LexicalTokens",
+      "windows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 3
+          },
+          "lexicalTokenCount": 3,
+          "complete": true,
+          "padding": 0,
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "all-tokens-mean-keep",
+      "plan": {
+        "basis": "AllTokens",
+        "width": 3,
+        "step": 2,
+        "edgePolicy": "KeepPartial"
+      },
+      "reducer": "Mean",
+      "missingPolicy": "IgnoreMissing",
+      "eligibility": "AllTokens",
+      "windows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 3
+          },
+          "lexicalTokenCount": 3,
+          "complete": true,
+          "padding": 0,
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 0.0
+          }
+        },
+        {
+          "ordinal": 1,
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 5
+          },
+          "lexicalTokenCount": 2,
+          "complete": true,
+          "padding": 0,
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.0
+          }
+        },
+        {
+          "ordinal": 2,
+          "tokenRange": {
+            "start": 4,
+            "endExclusive": 6
+          },
+          "lexicalTokenCount": 0,
+          "complete": false,
+          "padding": 0,
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Ineligible"
+          }
+        }
+      ]
+    }
+  ]
+}

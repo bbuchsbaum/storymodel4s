@@ -8,6 +8,7 @@ from ._base import Digest, Model, Name, _validate_instance
 from .accounts import make_account
 from .interview_protocol import InterviewProtocol, InterviewTurn, Phase, _walk_contexts
 from .model import Account, Document, Recipe, Span, Support, Unit
+from .model import _utf16_offsets as _utf16_offsets
 from .recall_intake import RECIPE, _clause_spans, story_source_canonicalize
 from .serialization import canonical, digest, strict_json
 
@@ -62,13 +63,6 @@ class _Region(NamedTuple):
     start: int
     end: int
     turn: InterviewTurn | None
-
-
-def _utf16_offsets(text: str) -> list[int]:
-    offsets = [0]
-    for char in text:
-        offsets.append(offsets[-1] + (2 if ord(char) > 0xFFFF else 1))
-    return offsets
 
 
 def _regions(protocol: InterviewProtocol, offsets: list[int]) -> list[_Region]:

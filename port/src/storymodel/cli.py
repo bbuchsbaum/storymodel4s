@@ -407,6 +407,16 @@ def main(argv: list[str] | None = None) -> int:
         if name.startswith("verify-"):
             features.add_argument("result")
         features.add_argument("--output")
+    for name in ("surface-windows", "verify-surface-windows"):
+        surface = commands.add_parser(
+            name, help="measure sliding lexical windows on one account document"
+        )
+        surface.add_argument("account")
+        surface.add_argument("spec")
+        surface.add_argument("--account-sha256")
+        if name == "verify-surface-windows":
+            surface.add_argument("result")
+        surface.add_argument("--output")
     for command, help_text in (
         ("timed-recall", "measure mapped recall details on a declared recording clock"),
         ("verify-timed-recall", "recompute a saved timed recall result"),
@@ -2326,6 +2336,30 @@ def main(argv: list[str] | None = None) -> int:
                 )
             else:
                 emit(feature_result, args.output)
+        elif args.command in ("surface-windows", "verify-surface-windows"):
+            from .surface_windows import SurfaceWindowSpec, surface_windows
+
+            surface_account = read_supported_account(
+                Path(args.account), expected_sha256=args.account_sha256
+            )
+            exporting = args.command == "surface-windows"
+            if exporting and surface_account.export_permission != "allowed":
+                raise PermissionError("producer denies surface window export")
+            surface_spec = SurfaceWindowSpec.model_validate_json(
+                canonical(strict_json(Path(args.spec).read_bytes()))
+            )
+            surface_result = surface_windows(surface_account, surface_spec)
+            surface_payload = surface_result.model_dump(mode="json")
+            if exporting:
+                emit(surface_payload, args.output)
+            else:
+                if canonical(strict_json(Path(args.result).read_bytes())) != canonical(
+                    surface_payload
+                ):
+                    raise ValueError(
+                        "surface windows differ from the replayed account and specification"
+                    )
+                emit({"valid": True, "account_sha256": surface_result.account_sha256}, args.output)
         elif args.command in ("source-concentration", "verify-source-concentration"):
             concentration_query = ConcentrationQuery.model_validate_json(
                 canonical(strict_json(Path(args.query).read_bytes()))

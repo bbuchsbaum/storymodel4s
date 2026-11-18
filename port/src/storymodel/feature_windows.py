@@ -11,7 +11,7 @@ from pydantic import Field, FiniteFloat, field_validator
 from ._base import Digest, Identified, Model, Name, _validate_instance
 from ._lexical import lower
 from .analysis_workflow import replay_analysis_file
-from .model import Span
+from .model import Span, _utf16_offsets
 from .playback import TickInterval
 from .prepared_construction import PreparedConstruction
 from .recall_clock import RecordingQuery, TimedDetail, _timed_replay
@@ -210,9 +210,7 @@ def _scene_features(
         scene_words = []
         for row in prepared.rows[scene.first_row - 1 : scene.last_row]:
             text = raw[2 * row.span.start : 2 * row.span.end].decode("utf-16-le")
-            offsets = [row.span.start]
-            for ch in text:
-                offsets.append(offsets[-1] + (2 if ord(ch) > 0xFFFF else 1))
+            offsets = _utf16_offsets(text, origin=row.span.start)
             spans = _token_spans(text, (0, len(text)))
             ledger = LexicalLedger([text[begin:end] for begin, end in spans])
             for (begin, end), token in zip(spans, ledger.tokens, strict=True):
