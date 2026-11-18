@@ -14,9 +14,13 @@ from pydantic import (
 from ._base import Digest, Identified, Model, Name, _validate_instance
 from .chronology import EpistemicStatus
 from .hierarchy import HierarchySpec, build_hierarchy
-from .model import AnySupport, _utf16_offsets, acyclic
-from .playback import PlaybackSupport, validate_playback
-from .rich_account import RichAccount, SupportedAccount, validate_supported_account
+from .model import AnySupport, acyclic
+from .rich_account import (
+    RichAccount,
+    SupportedAccount,
+    _validate_citations,
+    validate_supported_account,
+)
 from .serialization import digest
 
 type ThreadKind = Literal["goal-arc", "entity-thread", "location-thread", "theme"]
@@ -132,30 +136,6 @@ class ThreadQuery(Model):
     as_parent: tuple[ThreadEntry, ...]
 
 
-def _check_evidence(account: SupportedAccount, claims: tuple[ThreadMembership, ...]) -> None:
-    documents = {d.id: d for d in account.documents}
-    media = {m.id: m for m in account._media_sources()}
-    offsets: dict[str, set[int]] = {}
-    for claim in claims:
-        for support in claim.evidence:
-            if isinstance(support, PlaybackSupport):
-                source = media.get(support.source)
-                if source is None:
-                    raise ValueError("membership cites a foreign playback source")
-                validate_playback(source, support)
-            else:
-                document = documents.get(support.document)
-                if document is None:
-                    raise ValueError("membership cites a foreign document")
-                if document.id not in offsets:
-                    offsets[document.id] = set(_utf16_offsets(document.text))
-                axis = offsets[document.id]
-                if any(s.start not in axis or s.end not in axis for s in support.spans):
-                    raise ValueError(
-                        "membership citation is outside the document or splits a UTF-16 character"
-                    )
-
-
 class ThreadIndex:
     """Resolve the tree once and index direct auxiliary evidence by member and by parent."""
 
@@ -172,7 +152,9 @@ class ThreadIndex:
         if isinstance(account, RichAccount):
             upstream.update(r.id for r in account.temporal_relations)
             upstream.update(c.id for c in account.circumstances)
-        _check_evidence(account, claims)
+        _validate_citations(
+            account, (support for c in claims for support in c.evidence), hierarchy.side
+        )
         entries = []
         self._members: dict[str, list[ThreadEntry]] = defaultdict(list)
         self._parents: dict[str, list[ThreadEntry]] = defaultdict(list)

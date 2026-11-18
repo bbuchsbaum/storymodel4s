@@ -1,5 +1,6 @@
 """Explicit rich account versions share graph checks while legacy wire records stay readable."""
 
+from collections.abc import Iterable
 from typing import Any, ClassVar, Literal, Self, overload
 
 from pydantic import SerializerFunctionWrapHandler, model_serializer, model_validator
@@ -7,6 +8,7 @@ from pydantic import SerializerFunctionWrapHandler, model_serializer, model_vali
 from .chronology import TemporalClaim, validate_temporal_claims
 from .model import (
     Account,
+    AnySupport,
     Document,
     Event,
     Evidence,
@@ -15,8 +17,10 @@ from .model import (
     Name,
     Participation,
     Recipe,
+    Side,
     State,
     _AccountFields,
+    _utf16_offsets,
     _validate_instance,
     contained_in,
     indexed,
@@ -131,6 +135,32 @@ def validate_rich_account(value: RichAccount | str | bytes) -> RichAccount:
 
 
 SupportedAccount = Account | RichAccount
+
+
+def _validate_citations(
+    account: SupportedAccount, supports: Iterable[AnySupport], side: Side
+) -> None:
+    """Validate additional claim citations on an already checked account and designated side."""
+    documents = {d.id: d for d in account.documents}
+    media = {m.id: m for m in account._media_sources()}
+    offsets: dict[str, set[int]] = {}
+    for support in supports:
+        if isinstance(support, PlaybackSupport):
+            source = media.get(support.source)
+            if source is None or source.side != side:
+                raise ValueError("claim cites a foreign playback source")
+            validate_playback(source, support)
+        else:
+            document = documents.get(support.document)
+            if document is None or document.side != side:
+                raise ValueError("claim cites a foreign document")
+            if document.id not in offsets:
+                offsets[document.id] = set(_utf16_offsets(document.text))
+            axis = offsets[document.id]
+            if any(s.start not in axis or s.end not in axis for s in support.spans):
+                raise ValueError(
+                    "claim citation is outside the document or splits a UTF-16 character"
+                )
 
 
 def validate_supported_account(value: SupportedAccount | str | bytes) -> SupportedAccount:

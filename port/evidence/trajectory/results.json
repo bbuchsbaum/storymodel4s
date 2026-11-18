@@ -1,0 +1,27 @@
+{
+  "schema": "storymodel4s/discourse-trajectory-jvm-witness/v1",
+  "referenceSha": "491b3a1fff88a4bb9f5f951d1f328490ef47018a",
+  "case": "expanded-cast-jaccard",
+  "from": "wog:sit:ym2-enters-canoe",
+  "to": "wog:sit:ym1-goes-home",
+  "jaccard": 0.25,
+  "turnover": {
+    "kind": "observed",
+    "value": 0.75
+  },
+  "incompleteCastTurnover": {
+    "kind": "missing",
+    "reason": "InputUnresolved"
+  },
+  "reverseTemporal": {
+    "from": "wog:sit:let-us-go-home",
+    "to": "wog:sit:reported-shot",
+    "worldTimeContext": "wog:ctx:speech-warriors-3",
+    "transition": "JumpBackward(None)",
+    "contextChange": false
+  },
+  "boundaryOwnDestinationSentence": "story:e4b036101a7a:s30",
+  "boundaryOwnDestinationSentenceIncluded": true,
+  "boundaryFrom": "wog:sit:carry-into-canoe",
+  "boundaryTo": "wog:sit:warriors-say-go-home"
+}

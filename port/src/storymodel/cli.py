@@ -413,6 +413,7 @@ def main(argv: list[str] | None = None) -> int:
         ("narrative-windows", "reduce features over narrative neighbors"),
         ("feature-lineage", "trace computed scalar measurements to their inputs"),
         ("boundary-scores", "score adjacent sentence gaps and audit feature use"),
+        ("discourse-trajectory", "measure a declared discourse trajectory over account units"),
         ("segment-boundaries", "select nested event segments from scored sentence gaps"),
     ):
         for verb in (name, "verify-" + name):
@@ -2393,6 +2394,8 @@ def main(argv: list[str] | None = None) -> int:
             "verify-feature-lineage",
             "boundary-scores",
             "verify-boundary-scores",
+            "discourse-trajectory",
+            "verify-discourse-trajectory",
             "segment-boundaries",
             "verify-segment-boundaries",
         ):
@@ -2411,6 +2414,7 @@ def main(argv: list[str] | None = None) -> int:
                 "surface-windows": "surface window",
                 "feature-lineage": "feature lineage",
                 "boundary-scores": "boundary score",
+                "discourse-trajectory": "discourse trajectory",
                 "segment-boundaries": "segment partition",
             }[workflow]
             if exporting and surface_account.export_permission != "allowed":
@@ -2432,6 +2436,15 @@ def main(argv: list[str] | None = None) -> int:
                 boundaries = boundary_scores(surface_account, boundary_request)
                 surface_payload = boundaries.model_dump(mode="json")
                 surface_account_sha = boundaries.account_sha256
+            elif workflow == "discourse-trajectory":
+                from .trajectory import TrajectoryRequest, discourse_trajectory
+
+                trajectory_request = TrajectoryRequest.model_validate_json(
+                    canonical(surface_recipe)
+                )
+                trajectory = discourse_trajectory(surface_account, trajectory_request)
+                surface_payload = trajectory.model_dump(mode="json")
+                surface_account_sha = trajectory.account_sha256
             elif workflow == "feature-lineage":
                 from .feature_lineage import FeatureLineageRequest, feature_lineage
 

@@ -613,7 +613,7 @@ a temporal premise excludes dependent conclusions transitively rather than upgra
 epistemic strength. Linguistic/world-knowledge judgments remain attributed declarations.
 
 Remaining: richer causal/referential/entity relations, calibrated credence, automatic temporal
-proposal generation, measured clock maps, temporal trajectory classifiers and native numerical
+proposal generation, remaining measured clock maps, imported trajectory views and native numerical
 mapping/assessment. Native tables/queries are real consumers, but do not establish those later
 capabilities. [Contract](chronology.md).
 
@@ -1426,3 +1426,18 @@ The pinned JVM witness reads an actual fixture theme through Scala's hierarchy
 queries. Full historical claim codec import remains open.
 [Thread workflow](hierarchy.md#trace-overlapping-narrative-threads) ·
 [JVM comparison](../evidence/hierarchy-threads/RERUN.md)
+
+### Discourse trajectory
+
+The Python trajectory derives adjacent situation steps on canonical text and
+edition playback axes. It preserves expanded-cast Jaccard turnover, nearest
+common context, directional temporal claims, unresolved outcomes and exact
+support. Cast completeness must be declared. Scored gap attachment uses the
+actual sentence division between occurrences. A pinned JVM case included the gap
+after a mid-sentence destination. Python excludes that later gap. Both workflows
+produced 0.75 turnover on the expanded-cast comparison. Python retains the temporal
+claim IDs that license a transition and applies the existing premise-aware
+chronology policy. The result supports independent source or recall accounts
+and explicitly selected situations. Historical flow record import, supplied
+feature-change and location views remain open.
+[Runnable trajectory](trajectory.md) · [JVM comparison](../evidence/trajectory/RERUN.md)
