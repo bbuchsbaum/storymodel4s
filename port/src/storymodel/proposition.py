@@ -173,7 +173,7 @@ class LiteralValue(Model):
     def symbol(cls, value: str) -> LiteralValue:
         return cls(tag="symbol", value=value)
 
-    @field_validator("value", mode="before")
+    @field_validator("value", mode="before", json_schema_input_type=str)
     @classmethod
     def parse_json_decimal(cls, value: object, info: ValidationInfo) -> object:
         if info.data.get("tag") == "number" and info.mode == "json":

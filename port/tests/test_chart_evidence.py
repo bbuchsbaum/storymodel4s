@@ -8,6 +8,7 @@ from test_local_evidence import one_pair, rich, segmented_source
 
 from storymodel.chart_evidence import (
     AccountCharts,
+    ChartAlignment,
     ChartEvidence,
     ChartObservation,
     project_situation_charts,
@@ -147,9 +148,16 @@ def test_projection_receipts_reject_foreign_escaped_or_modified_observations():
             s.model_copy(update={"observations": (changed(owner="another-occurrence"),)}),
             "unknown source",
         ),
-        (s.model_copy(update={"observations": (changed(support=(unit.support,)),)}), "escapes"),
         (
-            s.model_copy(update={"observations": (changed(chart=_chart("forged")),)}),
+            s.model_copy(
+                update={"observations": (changed(support=(unit.support,), alignments=()),)}
+            ),
+            "escapes",
+        ),
+        (
+            s.model_copy(
+                update={"observations": (changed(chart=_chart("forged"), alignments=()),)}
+            ),
             "generated chart differs",
         ),
     ]:
@@ -331,3 +339,125 @@ def test_strict_segment_measurements_distinguish_charts_on_their_members():
         rows[0].id: 0.2,
         rows[1].id: 0.8,
     }
+
+
+def test_grounded_projection_preserves_cited_roles_and_does_not_borrow_entity_mentions():
+    from test_local_evidence import support
+
+    source = rich(
+        "source",
+        "A Q A",
+        (),
+        (
+            ("p", 0, 1, "positive", "asserted", (("agent", "A"),)),
+            ("p", 4, 5, "positive", "asserted", ()),
+        ),
+    )
+    from storymodel.model import Participation
+    from storymodel.rich_account import validate_rich_account
+
+    original, other = source.states
+    entity = source.entities[0]
+    right = support(source.documents[0], 4, 5)
+    repeated = type(other).model_validate(
+        {
+            **other.model_dump(exclude={"id"}),
+            "participants": (Participation(entity=entity.id, role="agent", evidence=(right,)),),
+        }
+    )
+    source = validate_rich_account(source.model_copy(update={"states": (original, repeated)}))
+    first, second = project_situation_charts(source).observations
+    assert first.supports_for(entity.id) == entity.evidence
+    assert second.supports_for(entity.id) == ()
+    assert second.supports_for(second.chart.relations[0]) == (right,)
+    assert second.supports_for("predicate") == (right,)
+
+
+def test_external_alignment_checks_discontinuous_utf16_evidence_at_consumption():
+    from test_local_evidence import support
+
+    from storymodel.model import Span, Support
+    from storymodel.proposition import NodeTarget, PropositionRelation, RoleAssignment, SourceRole
+
+    graph = PropositionChart(
+        focus="p", concepts={n: Concept(lemma=n, kind=ConceptKind.PREDICATE) for n in ("p", "q")}
+    )
+    source = rich("source", "X😀Z", (), (("p", 0, 4, "positive", "asserted", ()),))
+    _, recall, _, unit, _ = one_pair()
+    state = source.states[0]
+    inventory = _inventory(source, [(state.id, graph)])
+    obs = inventory.observations[0]
+    doc = source.documents[0]
+    parts = Support(document=doc.id, spans=(Span(start=0, end=1), Span(start=3, end=4)))
+
+    def aligned(target, s):
+        return ChartObservation.model_validate(
+            {
+                **obs.model_dump(exclude={"id"}),
+                "alignments": (ChartAlignment(target=target, support=s),),
+            }
+        )
+
+    valid = aligned(("q", "p"), parts)
+    assert valid.supports_for("q") == valid.supports_for("p") == (parts,)
+    assert valid.alignments[0].target == ("p", "q") and valid.id != obs.id
+    for target, error in [
+        (("missing",), "unknown concept"),
+        (
+            PropositionRelation(
+                from_id="p",
+                role=RoleAssignment(source=SourceRole.named("role")),
+                to=NodeTarget(id="q"),
+            ),
+            "absent from chart",
+        ),
+    ]:
+        with pytest.raises(ValueError, match=error):
+            aligned(target, parts)
+
+    def price(record):
+        q = _request(
+            unit,
+            (state.id,),
+            inventory.model_copy(update={"observations": (record,)}),
+            _inventory(recall, [(unit.id, graph)]),
+        )
+        return derive_local_evidence(source, recall, q).cells[0]
+
+    assert price(valid).terms == price(obs).terms
+    with pytest.raises(ValueError, match="surrogate pair"):
+        price(aligned(("p",), support(doc, 1, 2)))
+    with pytest.raises(ValueError, match="surrogate pair"):
+        price(
+            ChartObservation.model_validate(
+                {**obs.model_dump(exclude={"id"}), "support": (support(doc, 1, 2),)}
+            )
+        )
+    with pytest.raises(ValueError, match="escapes"):
+        ChartObservation.model_validate(
+            {**valid.model_dump(exclude={"id"}), "support": (support(doc, 0, 1),)}
+        )
+
+
+def test_saved_v1_projection_replays_after_adding_element_evidence():
+    from runpy import run_path
+
+    control = run_path(str(Path(__file__).resolve().parents[1] / "examples/account_inference.py"))[
+        "control"
+    ]
+    source = control("source", "AA PP BB\nAA QQ BB")
+    current = project_situation_charts(source)
+    old = ChartObservation.model_validate(
+        {
+            **current.observations[0].model_dump(exclude={"id", "alignments"}),
+            "producer": "storymodel.accepted-situation-chart/v1",
+            "receipt_sha256": "c51f1fb97ea0243670e6a649ef20f42589eea8a1c692e69d4fe635620ba3c380",
+            "id": "chart-observation:"
+            "92cb575ef78b09684d992f2d89ce66c2c9ae0d8680169d7d48765a1f0eeae7dc",
+        }
+    )
+    inventory = AccountCharts(account_sha256=current.account_sha256, observations=(old,))
+    restored = inventory.lookup(source, old.id)
+    assert restored.chart == current.observations[0].chart
+    assert "alignments" not in restored.model_dump(mode="json")
+    assert restored.supports_for("predicate") == ()

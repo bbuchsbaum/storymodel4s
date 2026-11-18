@@ -30,9 +30,40 @@ def run(output: Path) -> None:
     inference = infer_accounts(source, recall, spec)
     reference_spec = LocalReferenceSpec(evidence=spec, level=0)
     reference = local_reference(source, recall, reference_spec)
+    assert spec.charts is not None
+    reversed_cell = next(
+        c
+        for c in inference.evidence.cells
+        if c.unit == recall.units[1].id and c.target == source.states[0].id
+    )
+    assert reversed_cell.chart is not None
+    compared = reversed_cell.chart.compared[0]
+    assert "role-reversal" in compared.excluded_by
+    assert reversed_cell.chart.recall_observation is not None
+    pair = (
+        spec.charts.source.lookup(source, compared.observation),
+        spec.charts.recall.lookup(recall, reversed_cell.chart.recall_observation),
+    )
     output.mkdir(parents=True, exist_ok=False)
     export_supported_account(output / "source.json", source)
     export_supported_account(output / "recall.json", recall)
+    publish_json(
+        output / "role-evidence.json",
+        [
+            {
+                "observation": obs.id,
+                "owner": obs.owner,
+                "roles": [
+                    {
+                        "relation": edge.model_dump(mode="json"),
+                        "support": [s.model_dump(mode="json") for s in obs.supports_for(edge)],
+                    }
+                    for edge in obs.chart.relations
+                ],
+            }
+            for obs in pair
+        ],
+    )
     for name, artifact in (
         ("spec", spec),
         ("evidence", inference.evidence),

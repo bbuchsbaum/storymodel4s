@@ -22,3 +22,18 @@ Open `evidence.json` and inspect a cell's `chart.compared`. Each entry names the
 The structural score weights concept agreement by 0.45, argument agreement by 0.40 and one minus the partiality penalty by 0.15. Distance is one minus this score. A polarity conflict can exclude a superficially identical event at distance zero. The inherited formula gives two empty charts a distance of 0.85. An absent chart instead has a missing reason and contributes no measured distance.
 
 Sequence inference preserves Scala's historical ordered matching. The strict local reference uses exact integer argument assignment and keeps equally good head readings. When readings imply different joint gate sets, pricing raises `AmbiguousChartGates` with the affected occurrence and alternatives. Recorded measurements use an ID-independent chart content key. Key construction refuses excessive unresolved symmetry rather than allowing different graphs to share a measurement. Neither comparison requires an external model. [Scala fixture and rerun instructions](../evidence/chart-pricing/README.md)
+
+## Tracing a disagreement to text
+
+The example writes `role-evidence.json` for the role-reversal cell. Use the source and recall observation IDs in that cell's receipt to look up the two charts, then ask either chart for the supports of a concept or a relation.
+
+```python
+member = cell.chart.compared[0]
+observation = spec.charts.source.lookup(source, member.observation)
+relation = observation.chart.relations[0]
+for support in observation.supports_for(relation):
+    document = next(d for d in source.documents if d.id == support.document)
+    print([span.slice(document.text) for span in support.spans])
+```
+
+Projection recipe v2 carries over the situation evidence for the predicate and the participation evidence for each role. An entity or context gets its own alignment only where its accepted evidence is contained in this occurrence. A role can therefore have support while the entity lacks a local mention. A whole-row citation stays a whole-row citation. Discontinuous supports retain their original UTF-16 intervals. Lookups recheck the account revision, graph targets and text boundaries. Supplied alignments can cite one structural relation or a set of concepts. Adding an alignment changes the observation identity but leaves the chart content available to the scorer unchanged. Saved projections using recipe v1 still replay.

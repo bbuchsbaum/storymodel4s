@@ -3,10 +3,10 @@
 from typing import Annotated, Literal, Self
 from urllib.parse import quote
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ._base import Digest, Identified, Model, Name
-from .model import AnyContext, Event, State, Support, contained_in, text_evidence
+from .model import AnyContext, Entity, Event, State, Support, contained_in, text_evidence
 from .proposition import (
     CompatibilityReport,
     Concept,
@@ -26,6 +26,24 @@ from .sequence import Facet, Probability
 from .serialization import digest
 
 
+class ChartAlignment(Model):
+    """One attested span set can support several concepts or one structural relation."""
+
+    target: Annotated[tuple[Name, ...], Field(min_length=1)] | PropositionRelation
+    support: Support
+
+    @field_validator("target")
+    @classmethod
+    def sort_concepts(
+        cls, target: tuple[str, ...] | PropositionRelation
+    ) -> tuple[str, ...] | PropositionRelation:
+        if isinstance(target, tuple):
+            if len(set(target)) != len(target):
+                raise ValueError("duplicate aligned concept")
+            return tuple(sorted(target))
+        return target
+
+
 class ChartObservation(Identified):
     """A producer's chart, source spans, and receipt stay attached to the original occurrence."""
 
@@ -35,6 +53,38 @@ class ChartObservation(Identified):
     producer: Name
     receipt_sha256: Digest
     chart: PropositionChart
+    alignments: tuple[ChartAlignment, ...] = Field(default=(), exclude_if=lambda value: not value)
+
+    @model_validator(mode="after")
+    def check_alignments(self) -> Self:
+        relations = set(self.chart.relations)
+        if len(set(self.alignments)) != len(self.alignments):
+            raise ValueError("duplicate chart alignment")
+        for item in self.alignments:
+            if isinstance(item.target, tuple):
+                if any(concept not in self.chart.concepts for concept in item.target):
+                    raise ValueError("alignment references an unknown concept")
+            elif item.target not in relations:
+                raise ValueError("aligned relation is absent from chart")
+            if not contained_in(item.support, self.support):
+                raise ValueError("alignment support escapes the chart observation")
+        return self
+
+    def supports_for(self, target: str | PropositionRelation) -> tuple[Support, ...]:
+        """Return the cited spans for this chart element, preserving discontinuities."""
+        if isinstance(target, str):
+            if target not in self.chart.concepts:
+                raise ValueError("unknown chart concept")
+            return tuple(
+                dict.fromkeys(
+                    item.support
+                    for item in self.alignments
+                    if isinstance(item.target, tuple) and target in item.target
+                )
+            )
+        if target not in self.chart.relations:
+            raise ValueError("unknown chart relation")
+        return tuple(item.support for item in self.alignments if item.target == target)
 
 
 class AccountCharts(Model):
@@ -49,6 +99,17 @@ class AccountCharts(Model):
             raise ValueError("two chart observations claim the same occurrence")
         return self
 
+    def lookup(self, account: SupportedAccount, observation_id: str) -> ChartObservation:
+        """Resolve a scoring receipt to an observation checked against its original account."""
+        account = require_text_account(account)
+        if not account.documents:
+            raise ValueError("chart lookup requires an account with text")
+        records = AccountCharts.model_validate(self)._bind(account, account.documents[0].side)
+        for record in records.values():
+            if record.id == observation_id:
+                return record
+        raise ValueError("unknown chart observation ID")
+
     def _bind(
         self, account: SupportedAccount, side: Literal["source", "recall"]
     ) -> dict[str, ChartObservation]:
@@ -59,20 +120,29 @@ class AccountCharts(Model):
         owners = {s.id: s.evidence for s in account._situations()}
         if side == "recall":
             owners.update({u.id: (u.support,) for u in account.units if u.kind == "recall"})
+        documents = {d.id: d for d in account.documents}
+        checked_supports: set[Support] = set()
         for obs in self.observations:
             if obs.owner not in owners:
                 raise ValueError(f"unknown {side} chart occurrence")
             if not all(contained_in(s, owners[obs.owner]) for s in obs.support):
                 raise ValueError(f"{side} chart support escapes its occurrence")
-        generated = [r for r in self.observations if r.producer == _PROJECTION]
+            for support in (*obs.support, *(a.support for a in obs.alignments)):
+                if support not in checked_supports:
+                    for span in support.spans:
+                        span.slice(documents[support.document].text)
+                    checked_supports.add(support)
+        generated = [
+            r for r in self.observations if r.producer in (_PROJECTION, _LEGACY_PROJECTION)
+        ]
         if generated:
             situations = {s.id: s for s in account._situations()}
             contexts = {c.id: c for c in account.contexts}
-            labels = {e.id: e.label for e in account.entities}
+            entities = {e.id: e for e in account.entities}
             for record in generated:
                 situation = situations.get(record.owner)
                 if situation is None or record != _project(
-                    situation, contexts, labels, self.account_sha256
+                    situation, contexts, entities, self.account_sha256, recipe=record.producer
                 ):
                     raise ValueError("generated chart differs from the accepted situation")
         return {r.owner: r for r in self.observations}
@@ -125,7 +195,8 @@ class AmbiguousChartGates(ValueError):
         )
 
 
-_PROJECTION = "storymodel.accepted-situation-chart/v1"
+_LEGACY_PROJECTION = "storymodel.accepted-situation-chart/v1"
+_PROJECTION = "storymodel.accepted-situation-chart/v2"
 _CONTEXT_KINDS = {
     "reported": EmbeddingKind.SPEECH,
     "believed": EmbeddingKind.BELIEF,
@@ -146,14 +217,30 @@ def _lexeme(text: str) -> str:
 def _project(
     situation: Event | State,
     contexts: dict[str, AnyContext],
-    labels: dict[str, str],
+    entities: dict[str, Entity],
     account_sha256: str,
+    *,
+    recipe: str = _PROJECTION,
 ) -> ChartObservation:
     head = "predicate"
     concepts = {head: Concept(kind=ConceptKind.PREDICATE, lemma=_lexeme(situation.predicate))}
+    alignments: list[ChartAlignment] = []
+
+    def ground(
+        target: tuple[str, ...] | PropositionRelation, evidence: tuple[Support, ...]
+    ) -> None:
+        if recipe == _PROJECTION:
+            for support in evidence:
+                if contained_in(support, situation.evidence):
+                    alignments.append(ChartAlignment(target=target, support=support))
+
+    ground((head,), text_evidence(situation.evidence))
     relations = []
     for p in situation.participants:
-        concepts[p.entity] = Concept(kind=ConceptKind.ENTITY, lemma=_lexeme(labels[p.entity]))
+        concepts[p.entity] = Concept(
+            kind=ConceptKind.ENTITY, lemma=_lexeme(entities[p.entity].label)
+        )
+        ground((p.entity,), text_evidence(entities[p.entity].evidence))
         relations.append(
             PropositionRelation(
                 from_id=head,
@@ -166,10 +253,12 @@ def _project(
                 to=NodeTarget(id=p.entity),
             )
         )
+        ground(relations[-1], text_evidence(p.evidence))
     embedded = []
     current, content = contexts[situation.context], head
     while current.kind != "narrated":
         concepts[current.id] = Concept(kind=ConceptKind.SPECIAL, lemma=current.kind)
+        ground((current.id,), text_evidence(current.evidence))
         embedded.append(
             EmbeddedProposition(
                 container=current.id, kind=_CONTEXT_KINDS[current.kind], content=content
@@ -187,11 +276,12 @@ def _project(
     return ChartObservation(
         owner=situation.id,
         support=text_evidence(situation.evidence),
-        producer=_PROJECTION,
+        producer=recipe,
         receipt_sha256=digest(
-            {"recipe": _PROJECTION, "account": account_sha256, "situation": situation.id}
+            {"recipe": recipe, "account": account_sha256, "situation": situation.id}
         ),
         chart=chart,
+        alignments=tuple(dict.fromkeys(alignments)),
     )
 
 
@@ -202,10 +292,10 @@ def project_situation_charts(account: SupportedAccount) -> AccountCharts:
         raise ValueError("chart projection requires one independent account side")
     account_sha256 = digest(checked.model_dump(mode="json"))
     contexts = {c.id: c for c in checked.contexts}
-    labels = {e.id: e.label for e in checked.entities}
+    entities = {e.id: e for e in checked.entities}
     return AccountCharts(
         account_sha256=account_sha256,
         observations=tuple(
-            _project(s, contexts, labels, account_sha256) for s in checked._situations()
+            _project(s, contexts, entities, account_sha256) for s in checked._situations()
         ),
     )
