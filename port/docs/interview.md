@@ -214,3 +214,42 @@ An accepted match needs one of three kinds of support.
 - A verbatim repeated response can identify the detail at the same relative span when the supplied participant, place and time features, phase and probe context also agree.
 
 The search prefers these matches over surface-only candidates, then chooses the most recent qualifying earlier response. Multiple indistinguishable occurrences in that response retain their IDs and leave the detail unresolved. A surface-only match between different utterances is reported as `possible` and keeps its ordinary address. A unique link receives the standard 0.90 repetition share and 0.10 unresolved. With the ignore-repetitions policy, only the repetition share is excluded. The method estimates repetitions under these rules. Human agreement and recall accuracy have yet to be measured. [Scala comparison](../evidence/interview-repetition/RERUN.md)
+
+## Project a recall graph into interview details
+
+Use an existing participant recall graph to generate the detail account, count weights and structural readings together. Each generated detail retains the exact transcript spans of the event, role, circumstance or relation that supplied it. The projection also identifies graph facts that could not be counted. Start from the synthetic interview and episode readings created above. Run from `port/` with the package installed.
+
+```sh
+interview=data/interview-example
+episodes=data/interview-episode-example
+projection=data/interview-graph-example
+mkdir -p "$projection"
+python examples/interview_projection.py "$interview" "$projection/graph.json"
+
+storymodel project-interview-details "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$projection/graph.json" --output "$projection/full.json"
+storymodel verify-interview-projection "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$projection/graph.json" "$projection/full.json"
+for part in account weights structure; do
+  storymodel project-interview-details "$interview/protocol.json" "$interview/transcript.txt" P \
+    "$projection/graph.json" --part "$part" --output "$projection/$part.json"
+done
+storymodel route-interview-details "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$projection/account.json" "$episodes/readings.json" --detail-weights "$projection/weights.json" \
+  --output "$projection/scores.json"
+```
+
+In the example, the first response supplies one event, agent, place and time. The second response has no graph claims. Both have a `search-limited` inventory because this method only examines the supplied evidence. The four projected occurrences each receive one count before address routing. An unrepresented response contributes no invented statement detail. This inventory does not measure how many facts the participant actually recalled.
+
+In Python, call `project_interview_details(protocol, raw, participant, graph, unit_readings=...)`. The result's `account` and `weights` feed `route_interview_details`. Pass any resulting hypothesis's assessments, the same account, and `structure` to `profile_interview_structure`. The CLI option `--unit-readings` accepts the existing bound episode readings for both projection and verification. It can locate supplied place and time labels without a predicate. A label requires a unique, case-sensitive, whole-token phrase in that participant response. The output records an unavailable structural interpretation when there is no linked situation.
+
+The structural projection uses these rules.
+
+| Supplied graph fact | Projected detail and scoring facet |
+|---|---|
+| Event or state | An event contributes an event detail. A state contributes an attribute with the other facet and retains its context, polarity and modality on the linked state. |
+| Participant role | A location contributes a place detail. Each other role contributes a participant detail with the event facet. Its receipt identifies the entity and role. |
+| Time or manner circumstance | A time contributes a temporal detail with the time facet. Manner contributes an attribute with the other facet. |
+| Causal or temporal relation | A directly represented cause contributes a relational detail with the event facet. An ordering contributes a relational detail with the time facet. The structural reading points to the original directed claim. For typed chronology, only determinate surface-explicit or human-adjudicated claims with evidence qualify. |
+
+Start from the graph revision before detail admission. Projection refuses an already populated detail account and preserves completed empty inventories. A graph fact's complete evidence must fit inside one response. A child role or time anchor with local support can still qualify when its parent situation spans responses. Distinct claims that would produce an identical detail ID (same response, kind and quoted spans) are individually identified as `indistinguishable` and withheld from scoring. A supplied unit label already represented by a graph anchor with the same kind and label cannot add a second count. Export requires the protocol, graph and optional unit-readings grants. [JVM comparison](../evidence/interview-projection/RERUN.md)

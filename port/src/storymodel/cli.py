@@ -153,6 +153,7 @@ from .rich_account import (
     situation_table,
     upgrade_assessment_account,
     validate_rich_account,
+    validate_supported_account,
 )
 from .rich_construction import prepare_rich_construction
 from .rich_workflow import RichRecording, import_rich, read_rich_request, replay_rich, rich_prompt
@@ -966,6 +967,40 @@ def main(argv: list[str] | None = None) -> int:
             interview.add_argument("result", type=Path)
         else:
             interview.add_argument("--output")
+    projection_commands = ("project-interview-details", "verify-interview-projection")
+    for name in projection_commands:
+        projection_command = commands.add_parser(
+            name,
+            help=(
+                "project admitted interview details into account, weight and structure artifacts"
+                if name == "project-interview-details"
+                else "verify a complete saved interview-detail projection"
+            ),
+        )
+        projection_command.add_argument("protocol", type=Path)
+        projection_command.add_argument("transcript", type=Path)
+        projection_command.add_argument("participant")
+        projection_command.add_argument("recall_account", type=Path)
+        projection_command.add_argument(
+            "--boundary", choices=("turn", "transcript"), default="turn"
+        )
+        projection_command.add_argument(
+            "--unit-readings",
+            type=Path,
+            help=(
+                "optionally project supplied episode readings not already represented in the graph"
+            ),
+        )
+        if name == "project-interview-details":
+            projection_command.add_argument(
+                "--part",
+                choices=("all", "account", "weights", "structure"),
+                default="all",
+                help="emit the complete projection or one standard downstream artifact",
+            )
+            projection_command.add_argument("--output")
+        else:
+            projection_command.add_argument("result", type=Path)
     score_commands = ("score-interview", "verify-interview-scores")
     profile_commands = ("profile-interview", "verify-interview-profile")
     for name in (*score_commands, *profile_commands):
@@ -1177,6 +1212,57 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 ai_result = score_interview(*score_inputs, policy=ai_policy, boundary=args.boundary)
                 emit(ai_result.model_dump(mode="json"), args.output)
+        elif args.command in projection_commands:
+            from .interview_induction import EpisodeReadings
+            from .interview_projection import project_interview_details
+            from .interview_protocol import InterviewProtocol
+
+            projection_protocol = InterviewProtocol.model_validate_json(
+                canonical(strict_json(args.protocol.read_bytes()))
+            )
+            projection_account = validate_supported_account(
+                canonical(strict_json(args.recall_account.read_bytes()))
+            )
+            unit_readings = (
+                EpisodeReadings.model_validate_json(
+                    canonical(strict_json(args.unit_readings.read_bytes()))
+                )
+                if args.unit_readings
+                else None
+            )
+            if any(
+                item.export_permission != "allowed"
+                for item in (projection_protocol, projection_account, unit_readings)
+                if item is not None
+            ):
+                raise PermissionError(
+                    "interview protocol, recall account and supplied unit readings grants "
+                    "are required for export"
+                )
+            projection_result = project_interview_details(
+                projection_protocol,
+                args.transcript.read_bytes(),
+                args.participant,
+                projection_account,
+                boundary=args.boundary,
+                unit_readings=unit_readings,
+            )
+            if args.command == "verify-interview-projection":
+                if canonical(strict_json(args.result.read_bytes())) != canonical(
+                    projection_result.model_dump(mode="json")
+                ):
+                    raise ValueError(
+                        "saved interview projection differs from the recomputed projection"
+                    )
+                emit({"valid": True, "interview_sha256": projection_result.interview_sha256}, None)
+            else:
+                projection_part = {
+                    "all": projection_result,
+                    "account": projection_result.account,
+                    "weights": projection_result.weights,
+                    "structure": projection_result.structure,
+                }[args.part]
+                emit(projection_part.model_dump(mode="json"), args.output)
         elif args.command in interview_commands:
             from .interview import prepare_interview, verify_interview
             from .interview_protocol import InterviewProtocol

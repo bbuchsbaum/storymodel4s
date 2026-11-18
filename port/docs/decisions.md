@@ -519,3 +519,7 @@ Score each tied target under its own episode assignment so the researcher can in
 ## Interview repetitions (v1, provisional)
 
 Determine the antecedent for each admitted detail before applying the repetition counting policy. In Scala a matching predicate and similar unit lemma sets route every later detail to the first detail of the earlier unit. A new place can then disappear from the count when a response otherwise repeats an event. Python keeps unit overlap as a retrieval condition. A detail link also needs shared situation evidence and wording, a matching coded proposition, or a verbatim response with corresponding support. Surface-only candidates remain inspectable and multiple supported antecedents in one earlier response keep the placement unresolved. [Comparison and scoring rules](interview.md#detect-repeated-details)
+
+## Interview graph projection (v1, provisional)
+
+Give one count to each admitted, representable occurrence under the projection convention. Preserve search-limited inventories for responses with no supported detail. Scala assigns a statement attribute and one count when its atom builder finds nothing, which makes missing graph coverage look like observed interview content. Use the evidence of each role or claim, keep the original situation and context, and require single-response ownership before admitting a detail. Surface a collision when the account's occurrence identity cannot distinguish two graph facts. [Projection rules and worked example](interview.md#project-a-recall-graph-into-interview-details)

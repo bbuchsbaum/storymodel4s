@@ -1,0 +1,56 @@
+{
+  "schema": "storymodel4s/interview-projection-jvm-witness/v1",
+  "referenceSha": "0b034c4ad919d1095268e41b3e0d2c74ee82f78c",
+  "cases": [
+    {
+      "name": "episodic-predicate-agent-place-time",
+      "input": {
+        "token": "AA",
+        "predicate": "act",
+        "participants": [{ "role": "Agent", "label": "P0" }],
+        "locations": ["L0"],
+        "times": ["K0"]
+      },
+      "humanCodedGraphAndLexicalDifferences": {
+        "graph": "The supplied graph has one predicate, one agent, one location, and one time; it has no duplicate location role.",
+        "lexical": "The token AA supplies no lexical predicate, person, place, or time cue; all four fields are supplied structurally."
+      },
+      "output": {
+        "detailCount": 4,
+        "details": [
+          { "id": "story:b21bccab0c36:u0:d0", "kind": "event-occurrence", "evidenceSpans": [{ "start": 0, "endExclusive": 2 }], "countMass": 1.0 },
+          { "id": "story:b21bccab0c36:u0:d1", "kind": "participant-Agent", "evidenceSpans": [{ "start": 0, "endExclusive": 2 }], "countMass": 1.0 },
+          { "id": "story:b21bccab0c36:u0:d2", "kind": "spatial", "evidenceSpans": [{ "start": 0, "endExclusive": 2 }], "countMass": 1.0 },
+          { "id": "story:b21bccab0c36:u0:d3", "kind": "temporal", "evidenceSpans": [{ "start": 0, "endExclusive": 2 }], "countMass": 1.0 }
+        ]
+      }
+    },
+    {
+      "name": "abstract-cue-free",
+      "input": { "token": "QQ", "predicate": null, "participants": [], "locations": [], "times": [] },
+      "humanCodedGraphAndLexicalDifferences": {
+        "graph": "The supplied graph is empty: no predicate, participant, location, or time.",
+        "lexical": "QQ is an abstract cue-free token and supplies no projection cue."
+      },
+      "output": {
+        "detailCount": 1,
+        "details": [{ "id": "story:f93c472e279e:u0:d0", "kind": "attribute-Statement", "evidenceSpans": [{ "start": 0, "endExclusive": 2 }], "countMass": 1.0 }]
+      }
+    },
+    {
+      "name": "place-time-without-predicate",
+      "input": { "token": "RR", "predicate": null, "participants": [], "locations": ["L1"], "times": ["K1"] },
+      "humanCodedGraphAndLexicalDifferences": {
+        "graph": "The supplied graph has location and time but no predicate or participants.",
+        "lexical": "The token RR supplies no lexical place or time cue; the two anchors are supplied structurally."
+      },
+      "output": {
+        "detailCount": 2,
+        "details": [
+          { "id": "story:8f8853c45914:u0:d0", "kind": "spatial", "evidenceSpans": [{ "start": 0, "endExclusive": 2 }], "countMass": 1.0 },
+          { "id": "story:8f8853c45914:u0:d1", "kind": "temporal", "evidenceSpans": [{ "start": 0, "endExclusive": 2 }], "countMass": 1.0 }
+        ]
+      }
+    }
+  ]
+}

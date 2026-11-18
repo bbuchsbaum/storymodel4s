@@ -1219,3 +1219,7 @@ The installed workflow now routes admitted details from induced episodes into tr
 ### Interview repetition detection
 
 The installed interview router now finds earlier detail occurrences under an optional, account-bound repetition reading. It retains Scala's predicate, classification and lemma-overlap checks, adds episode and detail agreement, and preserves new content inside a partly repeated response. Detected links, surface-only proposals, ambiguous antecedents and supplied links remain distinguishable in replay. Paraphrase matching requires supplied fact coding. Automatic fact coding, atom extraction, specificity and optional semantic continuity remain open. [Workflow](interview.md#detect-repeated-details) · [JVM comparison](../evidence/interview-repetition/RERUN.md)
+
+### Interview detail projection from evidenced recall graphs
+
+The Python projector feeds induced-address scoring and structural profiles from validated events, states, roles, circumstances and direct causal or temporal claims. Supplied unit place/time readings can also yield literal anchors without a predicate. Three JVM cases distinguish structured facts, standalone anchors and Scala's fallback count for an empty sketch. Python records an empty, search-limited response when no fact projects. Raw-text semantic parsing, lexical sensory and mental cues, and projection of embedded proposition charts remain separate capabilities. [Workflow](interview.md#project-a-recall-graph-into-interview-details) · [Witness](../evidence/interview-projection/RERUN.md)
