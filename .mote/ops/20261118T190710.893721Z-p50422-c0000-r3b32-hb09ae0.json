@@ -1,0 +1,1 @@
+{"actor":"codex-feature-lineage","entity":"port-feature-lineage","kind":"reserve_open","mode":"exclusive","op":"20261118T190710.893721Z-p50422-c0000-r3b32-hb09ae0","paths":["port/src/storymodel/artifacts.py"],"reservation_id":"rv-01M7R0WJND9TDXH2HVFAN15DSK","ts":"2026-11-18T19:07:10.893721Z","ttl_s":3600,"v":2}
