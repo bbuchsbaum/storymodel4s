@@ -1,0 +1,88 @@
+{
+  "schema": "storymodel4s/feature-lineage-jvm-witness/v1",
+  "referenceSha": "c894bdcb278dce070e1ebbbd5a671e29b2bfc519",
+  "queries": [
+    {
+      "key": "raw-a",
+      "raw": true,
+      "inputs": [],
+      "ancestors": [],
+      "stale": [
+        "left",
+        "right",
+        "top"
+      ]
+    },
+    {
+      "key": "raw-b",
+      "raw": true,
+      "inputs": [],
+      "ancestors": [],
+      "stale": [
+        "other",
+        "right",
+        "top"
+      ]
+    },
+    {
+      "key": "left",
+      "raw": false,
+      "inputs": [
+        "raw-a"
+      ],
+      "ancestors": [
+        "raw-a"
+      ],
+      "stale": [
+        "top"
+      ]
+    },
+    {
+      "key": "right",
+      "raw": false,
+      "inputs": [
+        "raw-a",
+        "raw-b"
+      ],
+      "ancestors": [
+        "raw-a",
+        "raw-b"
+      ],
+      "stale": [
+        "top"
+      ]
+    },
+    {
+      "key": "top",
+      "raw": false,
+      "inputs": [
+        "left",
+        "right"
+      ],
+      "ancestors": [
+        "left",
+        "raw-a",
+        "raw-b",
+        "right"
+      ],
+      "stale": []
+    },
+    {
+      "key": "other",
+      "raw": false,
+      "inputs": [
+        "raw-b"
+      ],
+      "ancestors": [
+        "raw-b"
+      ],
+      "stale": []
+    }
+  ],
+  "unknownIsRaw": true,
+  "refused": {
+    "duplicate": true,
+    "self": true,
+    "cycle": true
+  }
+}

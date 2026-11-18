@@ -21,9 +21,14 @@ def read_account(path: Path, *, expected_sha256: str | None = None) -> Account:
     return validate_account(raw)
 
 
+def artifact_bytes(value: Any) -> bytes:
+    """The canonical UTF-8 file representation, including its final newline."""
+    return (canonical(value) + "\n").encode("utf-8")
+
+
 def publish_json(path: Path, value: Any) -> None:
     """Publish complete JSON atomically, refusing an existing destination (including symlinks)."""
-    raw = (canonical(value) + "\n").encode("utf-8")
+    raw = artifact_bytes(value)
     descriptor, name = tempfile.mkstemp(prefix=".storymodel-", suffix=".tmp", dir=path.parent)
     stage = Path(name)
     try:

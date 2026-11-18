@@ -400,3 +400,61 @@ The same reducer works on a `MeasuredWindowSpec`. Distance determines the kernel
 weights independently of provider-supplied observation weights. Use the existing
 `surface-windows` and `verify-surface-windows` commands to export and replay
 either kind of recipe.
+
+## Trace a measurement to its inputs
+
+Suppose a norm table changes. The sentence mean and sliding-window mean below
+both read that table. The token-length mean uses the same document and remains
+independent of the table.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.feature_lineage import FeatureLineageRequest, feature_lineage
+from storymodel.feature_windows import Lexicon
+from storymodel.model import Document
+from storymodel.surface_windows import SurfaceWindowSpec
+
+doc = Document.create("lineage-control", "source", "AA! BB CCCC?")
+account = make_account((doc,), export_permission="allowed")
+norm = Lexicon(name="rating", units="points", entries={"aa": 1, "bb": 5, "cccc": 8})
+sentence = SurfaceWindowSpec(document=doc.id, basis="sentences", width=1,
+                             measure="lexicon", lexicon=norm)
+sliding = SurfaceWindowSpec(document=doc.id, width=2, measure="lexicon", lexicon=norm)
+length = SurfaceWindowSpec(document=doc.id, basis="sentences", width=1)
+
+request = FeatureLineageRequest(specs=(sentence, sliding, length))
+lineage = feature_lineage(account, request)
+index = lineage.dependencies()
+affected = index.stale_descendants(norm.id)
+assert [out.measurement in affected for out in lineage.outputs] == [True, True, False]
+assert doc.id in index.ancestors(lineage.outputs[0].measurement)
+```
+
+Each output links a recipe, a measurement, and the SHA-256 of the exact JSON
+file written by its ordinary feature command, including the final newline. The lineage runs the requested
+computations. It accepts the existing built-in and measured surface-window,
+graph-evidence, and narrative-window recipes, and shares matching token readings
+across reductions. Repeated recipes retain their requested output positions.
+The graph stores identifiers and dependency edges. The original feature artifacts
+carry the readings, citations and estimates.
+
+Use `inputs_of` for direct inputs, `ancestors` for the full upstream set, and
+`stale_descendants` for downstream computations to reconsider. A dependency
+identifies a reason to recheck the result. The numerical value can stay the same.
+For supplied tracks, `"receipt:" + track.receipt_sha256` traces the producer's
+declared receipt through the track and its reductions. A misspelled key raises
+an error. To query an independently declared graph, pass `DependencyIndex` a
+mapping from each key to its direct inputs and include each raw key with an
+empty collection.
+
+The measurement identity includes the recipe, realized readings, output and
+versioned computation. The saved feature artifact also binds the whole account.
+Adding an unrelated document can change the artifact digest while preserving
+the measurement identity. To verify a saved lineage, recompute against the
+original account and request using `verify_feature_lineage(account, request, lineage)`
+or the CLI. Each recipe in a serialized request carries its own `schema_version`.
+
+```sh
+storymodel feature-lineage account.json request.json --output lineage.json
+storymodel verify-feature-lineage account.json request.json lineage.json
+```

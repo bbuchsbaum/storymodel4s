@@ -1275,7 +1275,7 @@ the input. A local Python 3.12 run with 100 measured occurrences spaced every 10
 in a 10,000-token document produced 10,000 weighted windows in 0.206 s at width 100 and
 0.213 s at width 5,000 (step 1, unit weights). Peak process RSS across the two runs was
 102.9 MiB. These timings include account validation and result construction.
-General vector tracks, feature derivation graphs and recording-time weights
+General vector tracks and recording-time weights
 derived from actual exposure still require separate work.
 [Measured-track workflow](feature-workflow.md#windows-over-supplied-token-measurements) ·
 [Scala comparison](../evidence/measured-token-track/RERUN.md)
@@ -1316,7 +1316,7 @@ A local Python 3.12 run measured 1,000 situations each citing one of 1,000 token
 All 1,000 ordinary means took 0.030 s at half-width 1 and 0.049 s at half-width 499.
 The triangular kernel took 0.077 s at half-width 5, with 80.5 MiB peak process RSS
 across the three runs. Each timing includes account validation and result construction.
-The feature derivation ledger remains open.
+Feature-use recording for induction and circularity checks remains open.
 [Python workflow](feature-workflow.md#windows-over-ordered-narrative-units) ·
 [JVM comparison](../evidence/narrative-windows/RERUN.md)
 
@@ -1366,3 +1366,25 @@ Their cost depends on the number of those observations. The high-precision
 fallback reuses weights at repeated distances.
 [Worked example](feature-workflow.md#smooth-measurements-by-distance-in-tokens) ·
 [JVM comparison](../evidence/token-kernels/RERUN.md)
+
+### Feature dependency graph and artifact replay
+
+Scala's `DerivationGraph` records direct inputs, transitive ancestors and stale
+descendants. Python builds a forward and reverse adjacency index once and walks
+the reachable edges for each query. The pinned JVM diamond with an overlapping
+second branch agrees for all four queries on all six declared nodes. Both
+implementations reject cycles. Scala treats every absent name as raw. Python
+requires raw inputs to be declared and refuses queries for unknown keys.
+A local 90,000-node, 90,000-edge index took 0.328 s to construct. Asking for the
+three descendants of each of 30,000 raw nodes took 0.025 s total (158 MiB peak
+process RSS including the source mapping and the collected answers).
+
+The Python workflow computes lineage from actual window and graph reductions.
+It preserves order-sensitive recipes, joins canonical artifact digests to
+measurement identities, and distinguishes changes to measurement inputs from
+changes to the enclosing account. A common document is a computational
+dependency. Determining whether a feature was used to induce a boundary
+requires a feature-use record. Boundary scoring and circularity auditing remain
+open, as does import of historical Scala feature-space and derivation IDs.
+[Runnable workflow](feature-workflow.md#trace-a-measurement-to-its-inputs) ·
+[Scala comparison](../evidence/feature-lineage/RERUN.md)

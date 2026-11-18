@@ -411,6 +411,7 @@ def main(argv: list[str] | None = None) -> int:
         ("surface-windows", "measure sliding lexical windows on one account document"),
         ("evidence-features", "reduce token features over account evidence"),
         ("narrative-windows", "reduce features over narrative neighbors"),
+        ("feature-lineage", "trace computed scalar measurements to their inputs"),
     ):
         for verb in (name, "verify-" + name):
             surface = commands.add_parser(verb, help=help_text)
@@ -2346,6 +2347,8 @@ def main(argv: list[str] | None = None) -> int:
             "verify-evidence-features",
             "narrative-windows",
             "verify-narrative-windows",
+            "feature-lineage",
+            "verify-feature-lineage",
         ):
             from .evidence_features import EvidenceFeatureSpec, evidence_features
             from .narrative_windows import NarrativeWindowSpec, narrative_windows
@@ -2355,24 +2358,31 @@ def main(argv: list[str] | None = None) -> int:
                 Path(args.account), expected_sha256=args.account_sha256
             )
             exporting = not args.command.startswith("verify-")
-            on_evidence = args.command.endswith("evidence-features")
-            on_narrative = args.command.endswith("narrative-windows")
-            subject = (
-                "evidence feature"
-                if on_evidence
-                else "narrative window"
-                if on_narrative
-                else "surface window"
-            )
+            workflow = args.command.removeprefix("verify-")
+            subject = {
+                "evidence-features": "evidence feature",
+                "narrative-windows": "narrative window",
+                "surface-windows": "surface window",
+                "feature-lineage": "feature lineage",
+            }[workflow]
             if exporting and surface_account.export_permission != "allowed":
                 raise PermissionError(f"producer denies {subject} export")
             surface_recipe = strict_json(Path(args.spec).read_bytes())
-            if on_evidence:
+            if workflow == "feature-lineage":
+                from .feature_lineage import FeatureLineageRequest, feature_lineage
+
+                lineage_request = FeatureLineageRequest.model_validate_json(
+                    canonical(surface_recipe)
+                )
+                lineage = feature_lineage(surface_account, lineage_request)
+                surface_payload = lineage.model_dump(mode="json")
+                surface_account_sha = lineage.account_sha256
+            elif workflow == "evidence-features":
                 evidence_recipe = EvidenceFeatureSpec.model_validate_json(canonical(surface_recipe))
                 evidence_track = evidence_features(surface_account, evidence_recipe)
                 surface_payload = evidence_track.model_dump(mode="json")
                 surface_account_sha = evidence_track.account_sha256
-            elif on_narrative:
+            elif workflow == "narrative-windows":
                 narrative_spec = NarrativeWindowSpec.model_validate_json(canonical(surface_recipe))
                 narrative_result = narrative_windows(surface_account, narrative_spec)
                 surface_payload = narrative_result.model_dump(mode="json")
@@ -2394,7 +2404,9 @@ def main(argv: list[str] | None = None) -> int:
                     surface_payload
                 ):
                     raise ValueError(
-                        f"{subject}s differ from the replayed account and specification"
+                        f"{workflow} differs from the replayed account and specification"
+                        if workflow == "feature-lineage"
+                        else f"{subject}s differ from the replayed account and specification"
                     )
                 emit({"valid": True, "account_sha256": surface_account_sha}, args.output)
         elif args.command in ("source-concentration", "verify-source-concentration"):
