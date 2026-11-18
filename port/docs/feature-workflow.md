@@ -217,3 +217,51 @@ coverage. When the observed weights sum to zero the value is unavailable with st
 `zero-total-weight`. Save the account and recipe and use the same `surface-windows` and
 `verify-surface-windows` commands as for built-in measures. The v2 result includes the
 input track, effective sample outcomes, and window summaries.
+
+## Features of graph evidence
+
+To summarize a claim, select its ID in the account. `evidence_features` resolves the
+citations of events, states, units and recall details. This example scores a recall event
+whose two citations are separated by two other words.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.evidence_features import EvidenceFeatureSpec, evidence_features
+from storymodel.feature_windows import Lexicon
+from storymodel.model import Context, Document, Event, Span, Support
+
+doc = Document.create("evidence-control", "recall", "AA BB CC DD")
+context = Context(side="recall", kind="narrated")
+citation = Support(document=doc.id, spans=(Span(start=0, end=2), Span(start=9, end=11)))
+claim = Event(side="recall", context=context.id, predicate="P", evidence=(citation,))
+account = make_account((doc,), events=(claim,), export_permission="allowed")
+ratings = Lexicon(name="control", units="points", entries={"aa": 2, "bb": 100, "dd": 8})
+spec = EvidenceFeatureSpec(
+    document=doc.id, targets=(claim.id,), measure=ratings, reducer="slope",
+)
+result = evidence_features(account, spec)
+row = result.rows[0]
+assert row.token_ranges == ((0, 1), (3, 4))
+assert (row.observed, row.eligible, row.value) == (2, 2, 2.0)
+```
+
+Only AA and DD overlap the citations. Their ratings rise from 2 to 8 across three
+document-token positions, giving a slope of 2 points per position. BB's high rating and
+CC's missing rating have no effect. Even partial overlap selects a whole token, and a token
+covered by several citations contributes once to that target. Each row retains the original
+UTF-16 citations and the half-open ranges into `result.samples`.
+
+Pass an occurrence-bound `TokenFeatureTrack` as `measure` for externally supplied values,
+or use `"length"` or `"type-frequency"` for built-in measures. The same reduction and
+coverage rules apply as for windows. A whitespace-only citation has status
+`no-overlapping-tokens`. A citation covering only ineligible tokens has status `ineligible`.
+Each selected target must cite textual evidence entirely within the selected document.
+
+The rows follow the order of `targets`. Each is a separate summary, so overlapping claims
+can both cite the same token. To export and replay the result, save the account and recipe
+and run the two commands below.
+
+```sh
+storymodel evidence-features account.json spec.json --output features.json
+storymodel verify-evidence-features account.json spec.json features.json
+```

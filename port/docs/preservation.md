@@ -1279,3 +1279,18 @@ General vector tracks, feature derivation graphs and recording-time weights
 derived from actual exposure still require separate work.
 [Measured-track workflow](feature-workflow.md#windows-over-supplied-token-measurements) ·
 [Scala comparison](../evidence/measured-token-track/RERUN.md)
+
+### Scalar features on graph-owned text evidence
+
+Scala's `Aggregate.overTargets` and `SurfaceSequence.coveringIndices` reduce over the
+union of tokens overlapping a target's spans. In Python, a target ID resolves to its
+original citations in the supplied account. A single document index serves all selected
+owners and the same scalar reductions serve sliding windows and discontinuous graph
+supports. In a local Python 3.12 run, 500 two-span situations across an 8,000-token
+document produced 500 slopes in 0.102 s, including account validation and result
+construction (76.8 MiB peak process RSS). Each situation cited two tokens 7,000 positions apart.
+Slopes retain original token coordinates. Python distinguishes a citation
+overlapping no tokens from one covering tokens with no eligible readings. Native media
+features and centered windows across multiple narrative units remain separate work.
+[Account example](feature-workflow.md#features-of-graph-evidence) ·
+[JVM comparison](../evidence/evidence-features/RERUN.md)

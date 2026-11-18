@@ -4,7 +4,7 @@ from collections import deque
 from collections.abc import Iterable
 from fractions import Fraction
 from itertools import accumulate
-from typing import Annotated, Literal, Self, overload
+from typing import Annotated, Literal, NamedTuple, Self, overload
 
 from pydantic import Field, FiniteFloat, field_validator, model_validator
 
@@ -27,13 +27,9 @@ type WindowStatus = Literal[
 ]
 
 
-class _WindowPolicy(Model):
-    """Shared window geometry and coverage rules for raw and built-in measurements."""
+class _ReductionPolicy(Model):
+    """Coverage requirements shared by graph evidence and sliding windows."""
 
-    width: Annotated[int, Field(gt=0)]
-    step: Annotated[int, Field(gt=0)] = 1
-    basis: Literal["lexical-tokens", "all-tokens"] = "lexical-tokens"
-    edge: Literal["keep-partial", "pad", "drop-partial"] = "keep-partial"
     min_coverage: Annotated[FiniteFloat, Field(ge=0, le=1)] = 0.0
     fail_on_missing: bool = False
 
@@ -42,6 +38,13 @@ class _WindowPolicy(Model):
         if self.fail_on_missing and self.min_coverage:
             raise ValueError("choose fail_on_missing or a minimum coverage")
         return self
+
+
+class _WindowPolicy(_ReductionPolicy):
+    width: Annotated[int, Field(gt=0)]
+    step: Annotated[int, Field(gt=0)] = 1
+    basis: Literal["lexical-tokens", "all-tokens"] = "lexical-tokens"
+    edge: Literal["keep-partial", "pad", "drop-partial"] = "keep-partial"
 
 
 class SurfaceWindowSpec(_WindowPolicy):
@@ -183,19 +186,21 @@ def _tokenize(document: Document) -> tuple[LexicalLedger, tuple[Span, ...]]:
     )
 
 
-def _samples(document: Document, spec: SurfaceWindowSpec) -> tuple[SurfaceSample, ...]:
+def _samples(
+    document: Document, measure: Literal["length", "type-frequency"] | Lexicon
+) -> tuple[SurfaceSample, ...]:
     ledger, spans = _tokenize(document)
     result = []
     for index, (token, span) in enumerate(zip(ledger.tokens, spans, strict=True)):
         value: float | None = None
         if token.normalized is not None:
-            if spec.measure == "length":
+            if measure == "length":
                 value = token.codepoint_length
-            elif spec.measure == "type-frequency":
+            elif measure == "type-frequency":
                 value = ledger.type_frequency(index)
             else:
-                assert spec.lexicon is not None
-                value = spec.lexicon.entries.get(token.normalized)
+                assert isinstance(measure, Lexicon)
+                value = measure.entries.get(token.normalized)
         result.append(
             SurfaceSample(
                 span=span,
@@ -207,16 +212,18 @@ def _samples(document: Document, spec: SurfaceWindowSpec) -> tuple[SurfaceSample
 
 
 def _measured_samples(
-    document: Document, spec: MeasuredWindowSpec
+    document: Document,
+    track: TokenFeatureTrack,
+    eligibility: Literal["lexical-tokens", "all-tokens"],
 ) -> tuple[MeasuredSurfaceSample, ...]:
     ledger, spans = _tokenize(document)
-    readings = {r.span: r for r in spec.track.observations}
+    readings = {r.span: r for r in track.observations}
     result = []
     for token, span in zip(ledger.tokens, spans, strict=True):
         reading = readings.pop(span, None)
         weight = value = reason = None
         status: Literal["observed", "missing", "ineligible", "excluded"]
-        if spec.eligibility == "lexical-tokens" and not token.lexical:
+        if eligibility == "lexical-tokens" and not token.lexical:
             status, reason = "excluded", "nonlexical-token"
         elif reading is None:
             status, reason = "missing", "unsupplied"
@@ -258,42 +265,101 @@ def _represent(value: Fraction) -> tuple[WindowStatus, float | None]:
     return "observed", rounded
 
 
+type _Reducer = WindowReducer | Literal["weighted-mean"]
+type _TokenRuns = tuple[tuple[int, int], ...]
+
+
+class _Reduction(NamedTuple):
+    eligible: int
+    observed: int
+    status: WindowStatus
+    value: float | None
+
+
+class _ScalarIndex:
+    """Exact prefix moments on original token ordinals, reusable across disjoint selections."""
+
+    def __init__(self, samples: tuple[SurfaceSample, ...], reducer: _Reducer) -> None:
+        self.reducer = reducer
+        self.samples = samples
+        self.eligible = list(accumulate((int(s.eligible) for s in samples), initial=0))
+        self.observed = list(accumulate((int(s.value is not None) for s in samples), initial=0))
+        self.scale, self.values = _scale(s.value if s.value is not None else 0.0 for s in samples)
+        self.value_sums = list(accumulate(self.values, initial=0))
+        if reducer == "variance":
+            self.value_squares = list(accumulate((v * v for v in self.values), initial=0))
+        if reducer == "slope":
+            positions = [i if s.value is not None else 0 for i, s in enumerate(samples)]
+            self.position_sums = list(accumulate(positions, initial=0))
+            self.position_squares = list(accumulate((x * x for x in positions), initial=0))
+            self.cross_products = list(
+                accumulate((i * y for i, y in enumerate(self.values)), initial=0)
+            )
+        if reducer == "weighted-mean":
+            _, weights = _scale(
+                s.weight if isinstance(s, MeasuredSurfaceSample) and s.weight is not None else 0.0
+                for s in samples
+            )
+            self.weight_sums = list(accumulate(weights, initial=0))
+            self.weighted_sums = list(
+                accumulate((v * w for v, w in zip(self.values, weights, strict=True)), initial=0)
+            )
+
+    def reduce(
+        self, runs: _TokenRuns, policy: _ReductionPolicy, label: str, *, maximum: int | None = None
+    ) -> _Reduction:
+        # Runs are ordered, disjoint, half-open ranges of real token ordinals.
+        def summed(prefix: list[int]) -> int:
+            if len(runs) == 1:
+                lo, hi = runs[0]
+                return prefix[hi] - prefix[lo]
+            return sum(prefix[hi] - prefix[lo] for lo, hi in runs)
+
+        total, n = summed(self.eligible), summed(self.observed)
+        if not total:
+            return _Reduction(total, n, "ineligible", None)
+        if policy.fail_on_missing and n < total:
+            raise ValueError(f"{label} has {total - n} missing eligible measurements")
+        if n / total < policy.min_coverage:
+            return _Reduction(total, n, "below-coverage", None)
+        if not n:
+            return _Reduction(total, n, "all-missing", None)
+        sum_y = summed(self.value_sums)
+        if self.reducer == "slope":
+            if n < 2:
+                return _Reduction(total, n, "insufficient-positions", None)
+            sum_x = summed(self.position_sums)
+            exact = Fraction(
+                n * summed(self.cross_products) - sum_x * sum_y,
+                self.scale * (n * summed(self.position_squares) - sum_x * sum_x),
+            )
+        elif self.reducer == "variance":
+            exact = Fraction(n * summed(self.value_squares) - sum_y * sum_y, (n * self.scale) ** 2)
+        elif self.reducer == "weighted-mean":
+            weight = summed(self.weight_sums)
+            if not weight:
+                return _Reduction(total, n, "zero-total-weight", None)
+            exact = Fraction(summed(self.weighted_sums), self.scale * weight)
+        elif self.reducer == "maximum":
+            if maximum is None:
+                maximum = max(
+                    self.values[i]
+                    for lo, hi in runs
+                    for i in range(lo, hi)
+                    if self.samples[i].value is not None
+                )
+            exact = Fraction(maximum, self.scale)
+        else:
+            exact = Fraction(sum_y, self.scale * n if self.reducer == "mean" else self.scale)
+        status, value = _represent(exact)
+        return _Reduction(total, n, status, value)
+
+
 def _reduce_windows(
-    samples: tuple[SurfaceSample, ...],
-    spec: SurfaceWindowSpec | MeasuredWindowSpec,
-    *,
-    sample_weights: Iterable[float] = (),
+    samples: tuple[SurfaceSample, ...], spec: SurfaceWindowSpec | MeasuredWindowSpec
 ) -> tuple[SurfaceWindow, ...]:
     axis = [i for i, s in enumerate(samples) if s.lexical or spec.basis == "all-tokens"]
-    eligible = list(accumulate((int(s.eligible) for s in samples), initial=0))
-    observed = list(accumulate((int(s.value is not None) for s in samples), initial=0))
-
-    # Binary64 values share a power-of-two denominator. Exact integer prefix sums avoid
-    # cancellation when subtracting two prefixes, even after a very large earlier sample.
-    scale, scaled_values = _scale(s.value if s.value is not None else 0.0 for s in samples)
-    weight_sums: list[int] = []
-    weighted_sums: list[int] = []
-    if spec.reducer == "weighted-mean":
-        _, weights = _scale(sample_weights)
-        weight_sums = list(accumulate(weights, initial=0))
-        weighted_sums = list(
-            accumulate((v * w for v, w in zip(scaled_values, weights, strict=True)), initial=0)
-        )
-    value_sums = list(accumulate(scaled_values, initial=0))
-    value_squares = (
-        list(accumulate((y * y for y in scaled_values), initial=0))
-        if spec.reducer == "variance"
-        else []
-    )
-    position_sums: list[int] = []
-    position_squares: list[int] = []
-    cross_products: list[int] = []
-    if spec.reducer == "slope":
-        positions = [i if s.value is not None else 0 for i, s in enumerate(samples)]
-        position_sums = list(accumulate(positions, initial=0))
-        position_squares = list(accumulate((x * x for x in positions), initial=0))
-        cross_products = list(accumulate((i * y for i, y in enumerate(scaled_values)), initial=0))
-
+    index = _ScalarIndex(samples, spec.reducer)
     maxima: deque[int] = deque()
     scanned = 0
     windows = []
@@ -308,56 +374,25 @@ def _reduce_windows(
                 maxima.popleft()
             for i in range(max(scanned, lo), hi):
                 if samples[i].value is not None:
-                    while maxima and scaled_values[maxima[-1]] <= scaled_values[i]:
+                    while maxima and index.values[maxima[-1]] <= index.values[i]:
                         maxima.pop()
                     maxima.append(i)
             scanned = hi
-        n, total = observed[hi] - observed[lo], eligible[hi] - eligible[lo]
-        status: WindowStatus
-        value: float | None = None
-        if not total:
-            status = "ineligible"
-        elif spec.fail_on_missing and n < total:
-            raise ValueError(f"window [{lo}, {hi}) has {total - n} missing eligible measurements")
-        elif n / total < spec.min_coverage:
-            status = "below-coverage"
-        elif not n:
-            status = "all-missing"
-        elif spec.reducer == "weighted-mean" and weight_sums[hi] == weight_sums[lo]:
-            status = "zero-total-weight"
-        elif spec.reducer == "slope" and n < 2:
-            status = "insufficient-positions"
-        else:
-            sum_y = value_sums[hi] - value_sums[lo]
-            if spec.reducer == "slope":
-                sum_x = position_sums[hi] - position_sums[lo]
-                exact = Fraction(
-                    n * (cross_products[hi] - cross_products[lo]) - sum_x * sum_y,
-                    scale * (n * (position_squares[hi] - position_squares[lo]) - sum_x * sum_x),
-                )
-            elif spec.reducer == "variance":
-                exact = Fraction(
-                    n * (value_squares[hi] - value_squares[lo]) - sum_y * sum_y, (n * scale) ** 2
-                )
-            elif spec.reducer == "weighted-mean":
-                exact = Fraction(
-                    weighted_sums[hi] - weighted_sums[lo],
-                    scale * (weight_sums[hi] - weight_sums[lo]),
-                )
-            elif spec.reducer == "maximum":
-                exact = Fraction(scaled_values[maxima[0]], scale)
-            else:
-                exact = Fraction(sum_y, scale * n if spec.reducer == "mean" else scale)
-            status, value = _represent(exact)
+        reduced = index.reduce(
+            ((lo, hi),),
+            spec,
+            f"window [{lo}, {hi})",
+            maximum=index.values[maxima[0]] if maxima else None,
+        )
         windows.append(
             SurfaceWindow(
                 token_start=lo,
                 token_end=hi,
                 support=Span(start=samples[lo].span.start, end=samples[hi - 1].span.end),
-                eligible=total,
-                observed=n,
-                status=status,
-                value=value,
+                eligible=reduced.eligible,
+                observed=reduced.observed,
+                status=reduced.status,
+                value=reduced.value,
                 complete=not short,
                 padding=short if spec.edge == "pad" else 0,
             )
@@ -389,18 +424,18 @@ def surface_windows(
         raise ValueError("window document is outside the supplied account")
     account_sha = digest(account.model_dump(mode="json"))
     if isinstance(spec, MeasuredWindowSpec):
-        measured = _measured_samples(document, spec)
+        measured = _measured_samples(document, spec.track, spec.eligibility)
         return MeasuredWindowTrack(
             account_sha256=account_sha,
             spec=spec,
             samples=measured,
-            windows=_reduce_windows(
-                measured,
-                spec,
-                sample_weights=(s.weight if s.weight is not None else 0.0 for s in measured),
-            ),
+            windows=_reduce_windows(measured, spec),
         )
-    samples = _samples(document, spec)
+    if spec.measure == "lexicon":
+        assert spec.lexicon is not None
+        samples = _samples(document, spec.lexicon)
+    else:
+        samples = _samples(document, spec.measure)
     return SurfaceWindowTrack(
         account_sha256=account_sha,
         spec=spec,

@@ -1,0 +1,569 @@
+{
+  "schema": "storymodel4s/aggregate-evidence-features-jvm-witness/v1",
+  "referenceSha": "caa2c5cd7c4cf83845e03f1014ca4bec63352d50",
+  "source": "Go go ٢,١ _1 _.",
+  "tokens": [
+    {
+      "ordinal": 0,
+      "text": "Go",
+      "start": 0,
+      "endExclusive": 2,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 1.0
+      }
+    },
+    {
+      "ordinal": 1,
+      "text": "go",
+      "start": 3,
+      "endExclusive": 5,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 3.0
+      }
+    },
+    {
+      "ordinal": 2,
+      "text": "٢,١",
+      "start": 6,
+      "endExclusive": 9,
+      "lexical": true,
+      "reading": {
+        "state": "Missing",
+        "reason": "NotInLexicon"
+      }
+    },
+    {
+      "ordinal": 3,
+      "text": "_1",
+      "start": 10,
+      "endExclusive": 12,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 9.0
+      }
+    },
+    {
+      "ordinal": 4,
+      "text": "_",
+      "start": 13,
+      "endExclusive": 14,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 10.0
+      }
+    },
+    {
+      "ordinal": 5,
+      "text": ".",
+      "start": 14,
+      "endExclusive": 15,
+      "lexical": false,
+      "reading": {
+        "state": "Ineligible"
+      }
+    }
+  ],
+  "targets": [
+    {
+      "id": "split",
+      "support": [
+        {
+          "start": 0,
+          "endExclusive": 1
+        },
+        {
+          "start": 1,
+          "endExclusive": 2
+        }
+      ]
+    },
+    {
+      "id": "numeric-split",
+      "support": [
+        {
+          "start": 6,
+          "endExclusive": 7
+        },
+        {
+          "start": 8,
+          "endExclusive": 9
+        }
+      ]
+    },
+    {
+      "id": "gap",
+      "support": [
+        {
+          "start": 0,
+          "endExclusive": 2
+        },
+        {
+          "start": 10,
+          "endExclusive": 12
+        }
+      ]
+    },
+    {
+      "id": "empty-space",
+      "support": [
+        {
+          "start": 2,
+          "endExclusive": 3
+        }
+      ]
+    },
+    {
+      "id": "nonlexical",
+      "support": [
+        {
+          "start": 13,
+          "endExclusive": 14
+        }
+      ]
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "mean-lexical",
+      "reducer": "Mean",
+      "eligibility": "LexicalTokens",
+      "outputs": [
+        {
+          "target": "empty-space",
+          "originalSupport": [
+            {
+              "start": 2,
+              "endExclusive": 3
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 2,
+              "endExclusive": 3
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "AllMissing"
+          }
+        },
+        {
+          "target": "gap",
+          "originalSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 5.0
+          }
+        },
+        {
+          "target": "nonlexical",
+          "originalSupport": [
+            {
+              "start": 13,
+              "endExclusive": 14
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 13,
+              "endExclusive": 14
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Ineligible"
+          }
+        },
+        {
+          "target": "numeric-split",
+          "originalSupport": [
+            {
+              "start": 6,
+              "endExclusive": 7
+            },
+            {
+              "start": 8,
+              "endExclusive": 9
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 6,
+              "endExclusive": 7
+            },
+            {
+              "start": 8,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "AllMissing"
+          }
+        },
+        {
+          "target": "split",
+          "originalSupport": [
+            {
+              "start": 0,
+              "endExclusive": 1
+            },
+            {
+              "start": 1,
+              "endExclusive": 2
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 1
+            },
+            {
+              "start": 1,
+              "endExclusive": 2
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mean-all",
+      "reducer": "Mean",
+      "eligibility": "AllTokens",
+      "outputs": [
+        {
+          "target": "empty-space",
+          "originalSupport": [
+            {
+              "start": 2,
+              "endExclusive": 3
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 2,
+              "endExclusive": 3
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "AllMissing"
+          }
+        },
+        {
+          "target": "gap",
+          "originalSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 5.0
+          }
+        },
+        {
+          "target": "nonlexical",
+          "originalSupport": [
+            {
+              "start": 13,
+              "endExclusive": 14
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 13,
+              "endExclusive": 14
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 10.0
+          }
+        },
+        {
+          "target": "numeric-split",
+          "originalSupport": [
+            {
+              "start": 6,
+              "endExclusive": 7
+            },
+            {
+              "start": 8,
+              "endExclusive": 9
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 6,
+              "endExclusive": 7
+            },
+            {
+              "start": 8,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "AllMissing"
+          }
+        },
+        {
+          "target": "split",
+          "originalSupport": [
+            {
+              "start": 0,
+              "endExclusive": 1
+            },
+            {
+              "start": 1,
+              "endExclusive": 2
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 1
+            },
+            {
+              "start": 1,
+              "endExclusive": 2
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "slope-lexical",
+      "reducer": "Slope",
+      "eligibility": "LexicalTokens",
+      "outputs": [
+        {
+          "target": "empty-space",
+          "originalSupport": [
+            {
+              "start": 2,
+              "endExclusive": 3
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 2,
+              "endExclusive": 3
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "AllMissing"
+          }
+        },
+        {
+          "target": "gap",
+          "originalSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.6666666666666665
+          }
+        },
+        {
+          "target": "nonlexical",
+          "originalSupport": [
+            {
+              "start": 13,
+              "endExclusive": 14
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 13,
+              "endExclusive": 14
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Ineligible"
+          }
+        },
+        {
+          "target": "numeric-split",
+          "originalSupport": [
+            {
+              "start": 6,
+              "endExclusive": 7
+            },
+            {
+              "start": 8,
+              "endExclusive": 9
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 6,
+              "endExclusive": 7
+            },
+            {
+              "start": 8,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "AllMissing"
+          }
+        },
+        {
+          "target": "split",
+          "originalSupport": [
+            {
+              "start": 0,
+              "endExclusive": 1
+            },
+            {
+              "start": 1,
+              "endExclusive": 2
+            }
+          ],
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 1
+            },
+            {
+              "start": 1,
+              "endExclusive": 2
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "Undefined(SlopeNeedsTwoPositions)"
+          }
+        }
+      ]
+    }
+  ]
+}
