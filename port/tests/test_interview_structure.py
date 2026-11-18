@@ -366,3 +366,37 @@ def test_two_disconnected_linked_groups_and_one_isolated_node():
         for i, (x, y) in enumerate((("b", "a"), ("d", "c"), ("a", "b")))
     ]
     assert _components(set("abcde"), edges) == (("a", "b"), ("c", "d"), ("e",))
+
+
+def test_nonsituational_perception_is_an_affirmative_content_reading():
+    first = next(r for r in JVM["input"] if r["kind"] == "perceptual")
+    protocol, raw, person, account, assessed, _ = scenario(
+        [first, dict(first, id="second", unit="second-response")]
+    )
+    event = account.events[0]
+    grouped = account.model_copy(
+        update={"details": tuple(d.model_copy(update={"event": event.id}) for d in account.details)}
+    )
+    bound = InterviewAssessments.bind(
+        prepare_interview(protocol, raw, person),
+        grouped,
+        origin=assessed.origin,
+        episodes=assessed.episodes,
+        assessments=assessed.assessments,
+    )
+
+    def observe(reading):
+        coded = StructuralReadings.bind(
+            grouped, origin="human reading", readings={d.id: reading for d in grouped.details}
+        )
+        return profile_interview_structure(protocol, raw, person, grouped, bound, coded)
+
+    situational = observe(PerceptualFact(modality="visual", situation=event.id))
+    nonsituational = observe(PerceptualFact(modality="visual", situation=None))
+    unavailable = observe(Unassessed(reason="content unknown"))
+    assert situational.perceptual["visual"].situations == (event.id,)
+    assert nonsituational.perceptual["visual"].units == tuple(
+        sorted(d.unit for d in grouped.details)
+    )
+    assert not nonsituational.unassessed
+    assert not unavailable.perceptual and len(unavailable.unassessed) == 2

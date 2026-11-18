@@ -106,4 +106,6 @@ In Python, use `StructuralReadings.bind` and `profile_interview_structure` in `s
 | Perceptual profile | Within each modality, count distinct situations plus distinct response units for perceptual details with nonsituational content. |
 | Mental-state profile | Within each state kind, count distinct target responses supplying it. Several thoughts in one response count once. |
 
+For a perceptual reading, an explicit `situation: null` means the annotator identified nonsituational perceptual content. It counts once per response for that modality, even when the account groups several details under one event. Use an `unassessed` reading if the content is unknown. A supplied situation ID instead counts once per situation for that modality.
+
 Each component lists its member IDs. The source and target of each edge, its supporting detail, and the detail IDs behind each anchor remain inspectable. Graph fractions are conditional on the observed target situations and are unavailable for an empty graph. `unassessed` records target details with a missing structural interpretation. A `no-situation` reading records an assessed detail with nonsituational content. The profile does not estimate an interview’s true fragmentation from missing readings. [JVM inputs and outputs](../evidence/interview-structure/RERUN.md)
