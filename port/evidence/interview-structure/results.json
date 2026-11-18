@@ -1,0 +1,39 @@
+{
+  "schema": "storymodel4s/interview-structure-jvm-witness/v1",
+  "referenceSha": "f276e8d68c9610abee593f0f283f4130f1329eda",
+  "input": [
+    { "unit": "anchors", "id": "time-anchor", "targetAddressWeight": 1.0, "kind": "time-anchor", "situations": ["s:a"] },
+    { "unit": "anchors", "id": "place-anchor", "targetAddressWeight": 1.0, "kind": "place-anchor", "situations": ["s:a"] },
+    { "unit": "anchors", "id": "movement-anchor", "targetAddressWeight": 1.0, "kind": "movement", "situations": ["s:a"] },
+    { "unit": "temporal", "id": "temporal-edge", "targetAddressWeight": 1.0, "kind": "temporal", "situations": ["s:a", "s:b"] },
+    { "unit": "causal", "id": "causal-edge", "targetAddressWeight": 1.0, "kind": "causal", "situations": ["s:b", "s:c"] },
+    { "unit": "elaboration", "id": "elaboration-edge", "targetAddressWeight": 1.0, "kind": "elaboration", "situations": ["s:c", "s:d"] },
+    { "unit": "isolated", "id": "isolated", "targetAddressWeight": 1.0, "kind": "situation", "situations": ["s:i"] },
+    { "unit": "visual-situation", "id": "visual-situation", "targetAddressWeight": 1.0, "kind": "perceptual", "situations": ["s:a"], "modality": "Visual" },
+    { "unit": "visual-unit", "id": "visual-unit", "targetAddressWeight": 1.0, "kind": "perceptual-no-situation", "situations": [], "modality": "Visual" },
+    { "unit": "mental-one", "id": "thought-one", "targetAddressWeight": 1.0, "kind": "mental", "situations": [], "mentalKind": "Thought" },
+    { "unit": "mental-one", "id": "thought-one-copy", "targetAddressWeight": 1.0, "kind": "mental", "situations": [], "mentalKind": "Thought" },
+    { "unit": "mental-two", "id": "thought-two", "targetAddressWeight": 1.0, "kind": "mental", "situations": [], "mentalKind": "Thought" },
+    { "unit": "distractor", "id": "below-half", "targetAddressWeight": 0.49, "kind": "situation", "situations": ["s:distractor"] }
+  ],
+  "output": {
+    "targetMass": 12.49,
+    "anchoring": { "estimate": { "state": "Observed", "value": 1.0 }, "coverage": { "eligible": 5, "observed": 1 } },
+    "integration": { "estimate": { "state": "Observed", "value": 0.8 }, "coverage": { "eligible": 5, "observed": 4 } },
+    "fragmentation": { "estimate": { "state": "Observed", "value": 0.19999999999999996 }, "coverage": { "eligible": 5, "observed": 5 } },
+    "byModality": {
+      "Visual": { "estimate": { "state": "Observed", "value": 2.0 }, "coverage": { "eligible": 2, "observed": 2 } }
+    },
+    "byMentalKind": {
+      "Thought": { "estimate": { "state": "Observed", "value": 2.0 }, "coverage": { "eligible": 9, "observed": 2 } }
+    }
+  },
+  "empty": {
+    "targetMass": 0.0,
+    "anchoring": { "estimate": { "state": "Missing", "reason": "Excluded" }, "coverage": { "eligible": 0, "observed": 0 } },
+    "integration": { "estimate": { "state": "Missing", "reason": "Excluded" }, "coverage": { "eligible": 0, "observed": 0 } },
+    "fragmentation": { "estimate": { "state": "Missing", "reason": "Excluded" }, "coverage": { "eligible": 0, "observed": 0 } },
+    "byModality": {},
+    "byMentalKind": {}
+  }
+}

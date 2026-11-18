@@ -499,3 +499,7 @@ Route count mass directly to each scored category, unresolved placement and poli
 ## Unit-level interview membership (v1, provisional)
 
 A membership needs one detail carrying at least half its address weight for that class. Several qualifying details on the same unit yield one contributor unit. Combining weak evidence across details would make the result depend on how an annotator divided a response. We retain Scala’s later-phase target share and additionally report the share following an identified probe. The two can diverge when annotations mark a phase without recording a delivered prompt. [Profile definitions](interview.md#profile-participant-responses)
+
+## Interview situation profiles (v1, provisional)
+
+Select individual details by their target address share before building the sparse situation graph. Expanding a target response into all its details can pull an unrelated episode into the graph. Preserve directed claims for inspection and use weak connectivity for the fragmentation measure. The complement count divided by the node count computes the fraction outside the largest component directly. A separate structural-readings artifact keeps this optional annotation off the unit-profile and traditional-scoring paths. [Measures and workflow](interview.md#measure-situation-structure)

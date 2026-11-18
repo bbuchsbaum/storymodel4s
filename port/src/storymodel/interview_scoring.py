@@ -79,7 +79,7 @@ def _bind_units(
     detail_account: SupportedAccount,
     assessments: InterviewAssessments,
     boundary: Boundary,
-) -> tuple[PreparedInterview, InterviewAssessments, tuple[UnitDetails, ...]]:
+) -> tuple[PreparedInterview, SupportedAccount, InterviewAssessments, tuple[UnitDetails, ...]]:
     """Resolve assessment identities, turn ownership and inventory state for interview analyses."""
     prepared = prepare_interview(protocol, raw, participant, boundary=boundary)
     account = require_text_account(detail_account)
@@ -122,7 +122,7 @@ def _bind_units(
         if inv is not None and inv.status in ("not-attempted", "failed") and ids:
             raise ValueError("an unattempted or failed inventory cannot supply scored details")
         population.append(UnitDetails(owner=owner, inventory=inv, details=tuple(ids)))
-    return prepared, data, tuple(population)
+    return prepared, account, data, tuple(population)
 
 
 def score_interview(
@@ -136,7 +136,7 @@ def score_interview(
     boundary: Boundary = "turn",
 ) -> InterviewScoreResult:
     """Score supplied placements only after resolving every detail against participant speech."""
-    _, data, population = _bind_units(
+    _, _, data, population = _bind_units(
         protocol, raw, participant, detail_account, assessments, boundary
     )
     rules = ScorePolicy() if policy is None else _validate_instance(ScorePolicy, policy)

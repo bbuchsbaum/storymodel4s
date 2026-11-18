@@ -77,3 +77,33 @@ Use `profile_interview` in `storymodel.interview_profile` for the same computati
 An assessed unit has at least one detail with a supplied placement, including an entirely unresolved one. The profile reports both assessed units and all participant units. Missing assessments, empty inventories and failed inventories remain visible on their individual units. A later phase can be declared without a recorded probe. Both prompt measures describe timing in the protocol. A causal effect of prompting would require a separate study design.
 
 The word denominator counts complete surface tokens containing a letter or decimal digit, supported continuously within one turn of the selected speaker. It includes that speaker’s words even if the chosen recall boundary excludes their clause. Participant seconds come from the union of the speaker’s timed turn intervals. A partial timing record preserves observed milliseconds and leaves the per-second rate unavailable. Empty denominators and a population with no assessed units yield JSON `null`. [Pinned JVM profile inputs and outputs](../evidence/interview-unit-profile/RERUN.md)
+
+## Measure situation structure
+
+A single response can describe several situations. Supply a structural reading for each admitted detail to identify the situations it describes, the relationships it states, or the reason an interpretation is missing. The profile includes a detail in the target graph when at least half of **that detail’s** address weight points to the target episode. Its count mass can be missing. The separate `target_mass` sums observed count mass times target share across all assessments, including shares below half. When every count is missing, this sum is unavailable.
+
+Run the example after creating `data/interview-example` above. It creates four supported details, three recall events and an evidenced ordering claim.
+
+```sh
+interview=data/interview-example
+structure=data/interview-structure
+python examples/interview_structure.py "$interview" "$structure"
+storymodel profile-interview "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$structure/account.json" "$structure/assessments.json" --structure "$structure/readings.json" \
+  --output "$structure/profile-replay.json"
+storymodel verify-interview-profile "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$structure/account.json" "$structure/assessments.json" "$structure/profile.json" \
+  --structure "$structure/readings.json"
+```
+
+In Python, use `StructuralReadings.bind` and `profile_interview_structure` in `storymodel.interview_structure`. The readings name an annotation origin and pin the enriched recall account. A situation reading names an admitted recall event or state whose evidence covers the detail. A temporal or causal link cites an account claim covering the detail, retaining its direction and identity. A supplied elaboration cites two distinct situations in the same context, each supported at the detail. The graph includes only relationships cited by qualifying details. Explicit and human-adjudicated determinate temporal claims with direct support are eligible.
+
+| Output | Interpretation |
+|---|---|
+| Spatiotemporal anchoring | Number of distinct situations with at least one observed time, place or movement anchor. The example’s two anchors describe one situation. The result is unavailable if no anchor was identified. |
+| Relational integration | Fraction of observed target situations that occur at either end of a qualifying relation. The example links two of three situations, giving 2/3. |
+| Fragmentation | Fraction of observed target situations outside the largest weakly connected component. Isolated situations each form a component of size one. The example has component sizes two and one, giving 1/3. |
+| Perceptual profile | Within each modality, count distinct situations plus distinct response units for perceptual details with nonsituational content. |
+| Mental-state profile | Within each state kind, count distinct target responses supplying it. Several thoughts in one response count once. |
+
+Each component lists its member IDs. The source and target of each edge, its supporting detail, and the detail IDs behind each anchor remain inspectable. Graph fractions are conditional on the observed target situations and are unavailable for an empty graph. `unassessed` records target details with a missing structural interpretation. A `no-situation` reading records an assessed detail with nonsituational content. The profile does not estimate an interview’s true fragmentation from missing readings. [JVM inputs and outputs](../evidence/interview-structure/RERUN.md)

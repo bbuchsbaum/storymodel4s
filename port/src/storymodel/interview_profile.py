@@ -60,9 +60,13 @@ class InterviewUnitProfile(Model):
     measures: UnitMeasures
 
 
-def _memberships(row: Assessment, episodes: dict[str, EpisodeScope]) -> tuple[Membership, ...]:
-    # Compare unnormalized weights. Rounding a fraction just below one half
-    # to binary64 first can give a unit a membership that no detail supplied.
+_HALF = Fraction(1, 2)
+
+
+def _address_shares(
+    row: Assessment, episodes: dict[str, EpisodeScope]
+) -> dict[Membership, Fraction]:
+    """Keep exact shares until the membership decision or final count conversion."""
     sums: dict[Membership, Fraction] = defaultdict(Fraction)
     total = Fraction(0)
     for address in row.addresses:
@@ -81,7 +85,7 @@ def _memberships(row: Assessment, episodes: dict[str, EpisodeScope]) -> tuple[Me
             sums["semantic"] += weight
         elif address.kind == "repetition":
             sums["repetition"] += weight
-    return tuple(label for label, weight in sums.items() if 2 * weight >= total)
+    return {label: weight / total for label, weight in sums.items()}
 
 
 def _participant_words(text: str, protocol: InterviewProtocol, participant: str) -> int:
@@ -146,7 +150,7 @@ def profile_interview(
     boundary: Boundary = "turn",
 ) -> InterviewUnitProfile:
     """Measure membership across participant responses under the inclusive half-weight rule."""
-    prepared, data, population = _bind_units(
+    prepared, _, data, population = _bind_units(
         protocol, raw, participant, detail_account, assessments, boundary
     )
     readings = {a.detail: a for a in data.assessments}
@@ -154,8 +158,9 @@ def profile_interview(
     for unit in population:
         contributors: dict[Membership, list[str]] = defaultdict(list)
         for key in unit.details:
-            for label in _memberships(readings[key], data.episodes):
-                contributors[label].append(key)
+            for label, share in _address_shares(readings[key], data.episodes).items():
+                if share >= _HALF:
+                    contributors[label].append(key)
         units.append(
             ProfileUnit(
                 owner=unit.owner,

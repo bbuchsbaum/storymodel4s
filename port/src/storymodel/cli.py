@@ -970,6 +970,12 @@ def main(argv: list[str] | None = None) -> int:
         scoring.add_argument("--boundary", choices=("turn", "transcript"), default="turn")
         if name in score_commands:
             scoring.add_argument("--policy", type=Path)
+        else:
+            scoring.add_argument(
+                "--structure",
+                type=Path,
+                help="produce the situation profile from these detail readings",
+            )
         if name in ("score-interview", "profile-interview"):
             scoring.add_argument("--output")
         else:
@@ -1009,7 +1015,29 @@ def main(argv: list[str] | None = None) -> int:
                 scored_account,
                 scored_readings,
             )
-            if args.command in profile_commands:
+            if args.command in profile_commands and args.structure:
+                from .interview_structure import (
+                    StructuralReadings,
+                    profile_interview_structure,
+                    verify_interview_structure,
+                )
+
+                structural = StructuralReadings.model_validate_json(
+                    canonical(strict_json(args.structure.read_bytes()))
+                )
+                if args.command == "profile-interview":
+                    structure_profile = profile_interview_structure(
+                        *score_inputs, structural, boundary=args.boundary
+                    )
+                    emit(structure_profile.model_dump(mode="json"), args.output)
+                else:
+                    structure_profile = verify_interview_structure(
+                        *score_inputs, structural, args.result.read_bytes(), boundary=args.boundary
+                    )
+                    emit(
+                        {"valid": True, "readings_sha256": structure_profile.readings_sha256}, None
+                    )
+            elif args.command in profile_commands:
                 from .interview_profile import profile_interview, verify_interview_profile
 
                 if args.command == "profile-interview":
