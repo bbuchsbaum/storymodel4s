@@ -28,4 +28,25 @@ With `boundary="transcript"`, Python first segments the complete transcript. A c
 
 Turn audio is optional and uses milliseconds on one interview recording clock. `timing.observed_ms` is the duration of the union of supplied intervals for the selected participant, counting overlapping time once. `total_ms` is available when all of that participant’s turns have timing and at least one turn exists. A supplied point interval contributes zero milliseconds. An unmeasured turn leaves total duration unknown. Duration covers annotated turn intervals, which can include pauses.
 
-This workflow supplies speaker and protocol evidence for later analysis. Episode induction, interview detail assessments, traditional category counts, and phenomenology profiles are separate computations.
+## Score supplied detail placements
+
+Starting with the example above, admit four supported details and score them under two repetition policies. Run the commands from `port/` with the package installed.
+
+```sh
+interview=data/interview-example
+scores=data/interview-scoring
+python examples/interview_scoring.py "$interview" "$scores"
+storymodel score-interview "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$scores/account.json" "$scores/assessments.json" --output "$scores/counted.json"
+storymodel verify-interview-scores "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$scores/account.json" "$scores/assessments.json" "$scores/scores.json" \
+  --policy "$scores/ignore-repetitions.json"
+```
+
+Use `InterviewAssessments.bind` to record a supplied interpretation of a specific prepared interview and enriched account. Each detail has an observed count mass or a missing value with an optional reason, relative weights over possible memory addresses, and relative weights over facets. Supply the scope of each referenced episode. Repetitions cite a detail whose supported text starts earlier in the same interview. These inputs can come from a manual annotation. Episode induction is a separate capability.
+
+`score_interview` replays participant selection and joins every assessment to exactly one admitted detail. The resulting unit list preserves inventory status, including failed and empty units. Phase comes from the owning turn. The default output includes a pooled sheet and a sheet for each represented participant phase, even when that phase has no assessed details. Use `ScorePolicy(phase_handling="pooled")` for pooled scores alone.
+
+For each observed detail the scorer normalizes the two weight distributions separately. Within a target episode it multiplies the target share by the facet share to allocate count mass. The five internal columns cover event, place, time, perception and thought/emotion. The other columns cover external events, semantic details, repetitions and other content. Expected counts retain a common calibration model name only when supplied for all assessments in that sheet. Otherwise they are raw weighted counts. The low bound sums the category’s contributions where it was modal. The high bound sums the placed mass of every detail that could enter the category. These bounds describe routing ambiguity. Whole counts use half-up rounding per category by default. The alternative modal policy gives each positive, placed detail one vote in its most heavily weighted category.
+
+In the example, three of four details have observed counts. Ignoring repetitions leaves 1.5 counts assigned to categories, 0.5 unresolved and 1 excluded. The internal ratio is 0.5 / 1.5, or one third. Counting repetitions adds one external count to that denominator and changes the ratio to 0.2. A zero denominator yields JSON `null`. Both CLI commands check the transcript and detail-account export grants. Verification recomputes the full sheet from the original inputs. [JVM comparisons and inputs](../evidence/interview-scoring/RERUN.md)

@@ -951,9 +951,70 @@ def main(argv: list[str] | None = None) -> int:
             interview.add_argument("--output")
         else:
             interview.add_argument("result", type=Path)
+    for name in ("score-interview", "verify-interview-scores"):
+        scoring = commands.add_parser(
+            name, help="score or verify traditional interview detail counts"
+        )
+        scoring.add_argument("protocol", type=Path)
+        scoring.add_argument("transcript", type=Path)
+        scoring.add_argument("participant")
+        scoring.add_argument("detail_account", type=Path)
+        scoring.add_argument("assessments", type=Path)
+        scoring.add_argument("--boundary", choices=("turn", "transcript"), default="turn")
+        scoring.add_argument("--policy", type=Path)
+        if name == "score-interview":
+            scoring.add_argument("--output")
+        else:
+            scoring.add_argument("result", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command in ("prepare-interview", "verify-interview"):
+        if args.command in ("score-interview", "verify-interview-scores"):
+            from .interview_protocol import InterviewProtocol
+            from .interview_scores import ScorePolicy
+            from .interview_scoring import (
+                InterviewAssessments,
+                score_interview,
+                verify_interview_scores,
+            )
+
+            score_protocol = InterviewProtocol.model_validate_json(
+                canonical(strict_json(args.protocol.read_bytes()))
+            )
+            scored_account = read_supported_account(args.detail_account)
+            if (
+                score_protocol.export_permission != "allowed"
+                or scored_account.export_permission != "allowed"
+            ):
+                raise PermissionError(
+                    "interview and detail-account grants are required for score export"
+                )
+            scored_readings = InterviewAssessments.model_validate_json(
+                canonical(strict_json(args.assessments.read_bytes()))
+            )
+            ai_policy = (
+                ScorePolicy.model_validate_json(canonical(strict_json(args.policy.read_bytes())))
+                if args.policy
+                else None
+            )
+            score_inputs = (
+                score_protocol,
+                args.transcript.read_bytes(),
+                args.participant,
+                scored_account,
+                scored_readings,
+            )
+            if args.command == "verify-interview-scores":
+                ai_result = verify_interview_scores(
+                    *score_inputs,
+                    args.result.read_bytes(),
+                    policy=ai_policy,
+                    boundary=args.boundary,
+                )
+                emit({"valid": True, "assessments_sha256": ai_result.assessments_sha256}, None)
+            else:
+                ai_result = score_interview(*score_inputs, policy=ai_policy, boundary=args.boundary)
+                emit(ai_result.model_dump(mode="json"), args.output)
+        elif args.command in ("prepare-interview", "verify-interview"):
             from .interview import prepare_interview, verify_interview
             from .interview_protocol import InterviewProtocol
 

@@ -1,0 +1,1964 @@
+{
+  "schema": "storymodel4s/interview-traditional-scoring-witness/v1",
+  "referenceSha": "b0fa09a1f02cbe2e712991669b3229650ada861c",
+  "cases": [
+    {
+      "id": "mixed-target-unresolved",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "CountAsRepetition",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ExpectedRounded"
+      },
+      "input": {
+        "details": [
+          {
+            "id": "d0",
+            "mass": {
+              "state": "Observed",
+              "value": 2.0
+            },
+            "phase": "FreeRecall",
+            "address": [
+              {
+                "address": {
+                  "kind": "Episode",
+                  "scope": "TargetSpecific"
+                },
+                "weight": 0.5
+              },
+              {
+                "address": {
+                  "kind": "Unresolved"
+                },
+                "weight": 0.5
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Event",
+                "weight": 1.0
+              }
+            ]
+          },
+          {
+            "id": "d1",
+            "mass": {
+              "state": "Observed",
+              "value": 1.0
+            },
+            "phase": "GeneralProbe",
+            "address": [
+              {
+                "address": {
+                  "kind": "Episode",
+                  "scope": "TargetSpecific"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Place",
+                "weight": 0.25
+              },
+              {
+                "facet": "Perceptual",
+                "weight": 0.75
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 1.0,
+              "low": 1.0,
+              "high": 1.0
+            },
+            "hard": 1
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.25,
+              "low": 0.0,
+              "high": 1.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.75,
+              "low": 0.75,
+              "high": 1.0
+            },
+            "hard": 1
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {
+          "FreeRecall": {
+            "InternalEvent": {
+              "expected": {
+                "point": 1.0,
+                "low": 1.0,
+                "high": 1.0
+              },
+              "hard": 1
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          },
+          "GeneralProbe": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.25,
+                "low": 0.0,
+                "high": 1.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.75,
+                "low": 0.75,
+                "high": 1.0
+              },
+              "hard": 1
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          }
+        },
+        "ratio": 1.0,
+        "coverage": {
+          "eligible": 2,
+          "observed": 2
+        },
+        "placement": {
+          "resolved": 0.6666666666666666,
+          "unresolved": 0.3333333333333333,
+          "excluded": 0.0,
+          "excludedBy": {}
+        }
+      }
+    },
+    {
+      "id": "other-and-semantic",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "CountAsRepetition",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ExpectedRounded"
+      },
+      "input": {
+        "details": [
+          {
+            "id": "d0",
+            "mass": {
+              "state": "Observed",
+              "value": 1.0
+            },
+            "phase": "FreeRecall",
+            "address": [
+              {
+                "address": {
+                  "kind": "Episode",
+                  "scope": "OtherSpecific"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Event",
+                "weight": 1.0
+              }
+            ]
+          },
+          {
+            "id": "d1",
+            "mass": {
+              "state": "Observed",
+              "value": 3.0
+            },
+            "phase": "SpecificProbe",
+            "address": [
+              {
+                "address": {
+                  "kind": "GeneralKnowledge"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Other",
+                "weight": 1.0
+              }
+            ]
+          },
+          {
+            "id": "d2",
+            "mass": {
+              "state": "Observed",
+              "value": 2.0
+            },
+            "phase": "SpecificProbe",
+            "address": [
+              {
+                "address": {
+                  "kind": "Episode",
+                  "scope": "Extended"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Time",
+                "weight": 1.0
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 3.0,
+              "low": 3.0,
+              "high": 3.0
+            },
+            "hard": 3
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 3.0,
+              "low": 3.0,
+              "high": 3.0
+            },
+            "hard": 3
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {
+          "FreeRecall": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 1.0,
+                "low": 1.0,
+                "high": 1.0
+              },
+              "hard": 1
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          },
+          "SpecificProbe": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 2.0,
+                "low": 2.0,
+                "high": 2.0
+              },
+              "hard": 2
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 3.0,
+                "low": 3.0,
+                "high": 3.0
+              },
+              "hard": 3
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          }
+        },
+        "ratio": 0.0,
+        "coverage": {
+          "eligible": 3,
+          "observed": 3
+        },
+        "placement": {
+          "resolved": 1.0,
+          "unresolved": 0.0,
+          "excluded": 0.0,
+          "excludedBy": {}
+        }
+      }
+    },
+    {
+      "id": "ignored-repetition",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "Ignore",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ExpectedRounded"
+      },
+      "input": {
+        "details": [
+          {
+            "id": "d0",
+            "mass": {
+              "state": "Observed",
+              "value": 2.0
+            },
+            "phase": "FreeRecall",
+            "address": [
+              {
+                "address": {
+                  "kind": "Repetition"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Event",
+                "weight": 1.0
+              }
+            ]
+          },
+          {
+            "id": "d1",
+            "mass": {
+              "state": "Observed",
+              "value": 4.0
+            },
+            "phase": "FreeRecall",
+            "address": [
+              {
+                "address": {
+                  "kind": "Repetition"
+                },
+                "weight": 0.25
+              },
+              {
+                "address": {
+                  "kind": "GeneralKnowledge"
+                },
+                "weight": 0.75
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Event",
+                "weight": 1.0
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 3.0,
+              "low": 3.0,
+              "high": 3.0
+            },
+            "hard": 3
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {
+          "FreeRecall": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 3.0,
+                "low": 3.0,
+                "high": 3.0
+              },
+              "hard": 3
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          }
+        },
+        "ratio": 0.0,
+        "coverage": {
+          "eligible": 2,
+          "observed": 2
+        },
+        "placement": {
+          "resolved": 0.5,
+          "unresolved": 0.0,
+          "excluded": 0.5,
+          "excludedBy": {
+            "RepetitionPolicy": 0.5
+          }
+        }
+      }
+    },
+    {
+      "id": "pure-unresolved",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "CountAsRepetition",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ExpectedRounded"
+      },
+      "input": {
+        "details": [
+          {
+            "id": "d0",
+            "mass": {
+              "state": "Observed",
+              "value": 3.0
+            },
+            "phase": "FreeRecall",
+            "address": [
+              {
+                "address": {
+                  "kind": "Unresolved"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Event",
+                "weight": 1.0
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {
+          "FreeRecall": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          }
+        },
+        "ratio": null,
+        "coverage": {
+          "eligible": 1,
+          "observed": 1
+        },
+        "placement": {
+          "resolved": 0.0,
+          "unresolved": 1.0,
+          "excluded": 0.0,
+          "excludedBy": {}
+        }
+      }
+    },
+    {
+      "id": "observed-zero-modal-hard",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "CountAsRepetition",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ArgmaxAddress"
+      },
+      "input": {
+        "details": [
+          {
+            "id": "d0",
+            "mass": {
+              "state": "Observed",
+              "value": 0.0
+            },
+            "phase": "GeneralProbe",
+            "address": [
+              {
+                "address": {
+                  "kind": "Episode",
+                  "scope": "TargetSpecific"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Event",
+                "weight": 1.0
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 1
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {
+          "GeneralProbe": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 1
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          }
+        },
+        "ratio": null,
+        "coverage": {
+          "eligible": 1,
+          "observed": 1
+        },
+        "placement": {
+          "resolved": 1.0,
+          "unresolved": 0.0,
+          "excluded": 0.0,
+          "excludedBy": {}
+        }
+      }
+    },
+    {
+      "id": "empty",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "CountAsRepetition",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ExpectedRounded"
+      },
+      "input": {
+        "details": []
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {},
+        "ratio": null,
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        },
+        "placement": {
+          "resolved": 1.0,
+          "unresolved": 0.0,
+          "excluded": 0.0,
+          "excludedBy": {}
+        }
+      }
+    },
+    {
+      "id": "tiny-target-complementary-unresolved",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "CountAsRepetition",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ExpectedRounded"
+      },
+      "input": {
+        "details": [
+          {
+            "id": "d0",
+            "mass": {
+              "state": "Observed",
+              "value": 1.0E-18
+            },
+            "phase": "FreeRecall",
+            "address": [
+              {
+                "address": {
+                  "kind": "Episode",
+                  "scope": "TargetSpecific"
+                },
+                "weight": 0.5
+              },
+              {
+                "address": {
+                  "kind": "Unresolved"
+                },
+                "weight": 0.5
+              }
+            ],
+            "facets": [
+              {
+                "facet": "ThoughtEmotion",
+                "weight": 1.0
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 5.0E-19,
+              "low": 5.0E-19,
+              "high": 5.0E-19
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {
+          "FreeRecall": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 5.0E-19,
+                "low": 5.0E-19,
+                "high": 5.0E-19
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          }
+        },
+        "ratio": 1.0,
+        "coverage": {
+          "eligible": 1,
+          "observed": 1
+        },
+        "placement": {
+          "resolved": 0.5,
+          "unresolved": 0.5,
+          "excluded": 0.0,
+          "excludedBy": {}
+        }
+      }
+    },
+    {
+      "id": "tiny-target-address-ordinary-count",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "CountAsRepetition",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ExpectedRounded"
+      },
+      "input": {
+        "details": [
+          {
+            "id": "d0",
+            "mass": {
+              "state": "Observed",
+              "value": 1.0
+            },
+            "phase": "FreeRecall",
+            "address": [
+              {
+                "address": {
+                  "kind": "Episode",
+                  "scope": "TargetSpecific"
+                },
+                "weight": 1.0E-18
+              },
+              {
+                "address": {
+                  "kind": "Unresolved"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Event",
+                "weight": 1.0
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {
+          "FreeRecall": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          }
+        },
+        "ratio": null,
+        "coverage": {
+          "eligible": 1,
+          "observed": 1
+        },
+        "placement": {
+          "resolved": 1.0E-18,
+          "unresolved": 1.0,
+          "excluded": 0.0,
+          "excludedBy": {}
+        }
+      }
+    },
+    {
+      "id": "missing-count-mass",
+      "policy": {
+        "version": "ai-standard-0.1",
+        "repetitionRule": "CountAsRepetition",
+        "phaseHandling": "Separate",
+        "hardCountRule": "ExpectedRounded"
+      },
+      "input": {
+        "details": [
+          {
+            "id": "d0",
+            "mass": {
+              "state": "Missing",
+              "reason": "ProviderAbstained"
+            },
+            "phase": "GeneralProbe",
+            "address": [
+              {
+                "address": {
+                  "kind": "Episode",
+                  "scope": "TargetSpecific"
+                },
+                "weight": 1.0
+              }
+            ],
+            "facets": [
+              {
+                "facet": "Event",
+                "weight": 1.0
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "categories": {
+          "InternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPlace": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalTime": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalPerceptual": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "InternalThoughtEmotion": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalEvent": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "ExternalSemantic": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Repetition": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          },
+          "Other": {
+            "expected": {
+              "point": 0.0,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "hard": 0
+          }
+        },
+        "byPhase": {
+          "GeneralProbe": {
+            "InternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPlace": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalTime": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalPerceptual": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "InternalThoughtEmotion": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalEvent": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "ExternalSemantic": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Repetition": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            },
+            "Other": {
+              "expected": {
+                "point": 0.0,
+                "low": 0.0,
+                "high": 0.0
+              },
+              "hard": 0
+            }
+          }
+        },
+        "ratio": null,
+        "coverage": {
+          "eligible": 1,
+          "observed": 0
+        },
+        "placement": {
+          "resolved": 1.0,
+          "unresolved": 0.0,
+          "excluded": 0.0,
+          "excludedBy": {}
+        }
+      }
+    }
+  ]
+}

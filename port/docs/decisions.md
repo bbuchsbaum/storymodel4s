@@ -491,3 +491,7 @@ Keep a fitted binary probability alongside the original alignment posterior. We 
 ## Interview speaker attribution (provisional)
 
 Segment within contiguous turn support by default. We rejected assigning an entire transcript clause to its first speaker or using only its two endpoints to establish ownership. A single clause can include two speakers or a hole in one speaker’s turn. The alternative transcript-boundary policy keeps such clauses available for auditing. Both policies preserve the full transcript axis. [Interview workflow](interview.md)
+
+## Traditional interview counts (v1, provisional)
+
+Route count mass directly to each scored category, unresolved placement and policy exclusion. The alternative inherited subtraction of unplaced mass from one loses small positive contributions. Keep submitted weights intact for replay and normalize at scoring time. A zero observed count is covered and contributes zero hard votes. Resolution fractions require positive total mass. [Workflow and pinned comparisons](interview.md#score-supplied-detail-placements)
