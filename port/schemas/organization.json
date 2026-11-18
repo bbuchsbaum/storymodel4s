@@ -767,6 +767,198 @@
         "title": "AccountInferenceResult",
         "type": "object"
       },
+      "ChartGate": {
+        "enum": [
+          "role-reversal",
+          "polarity-conflict",
+          "embedding-conflict"
+        ],
+        "type": "string"
+      },
+      "ChartReduction": {
+        "additionalProperties": false,
+        "description": "The minimum over compatible charted leaves, with occurrence IDs and missing coverage.",
+        "properties": {
+          "recall_observation": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall Observation"
+          },
+          "source_members": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Source Members",
+            "type": "array"
+          },
+          "charted_members": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Charted Members",
+            "type": "array"
+          },
+          "compared": {
+            "items": {
+              "$ref": "#/$defs/ComparedMember"
+            },
+            "title": "Compared",
+            "type": "array"
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
+          },
+          "missing_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no-recall-chart",
+                  "no-member-charts",
+                  "all-charted-members-contradict"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Reason"
+          },
+          "reducer": {
+            "const": "minimum",
+            "default": "minimum",
+            "title": "Reducer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recall_observation",
+          "source_members",
+          "charted_members",
+          "compared",
+          "distance",
+          "missing_reason"
+        ],
+        "title": "ChartReduction",
+        "type": "object"
+      },
+      "ComparedMember": {
+        "additionalProperties": false,
+        "description": "Retain the chart readings even when a contradiction removes the member from pricing.",
+        "properties": {
+          "member": {
+            "minLength": 1,
+            "title": "Member",
+            "type": "string"
+          },
+          "observation": {
+            "minLength": 1,
+            "title": "Observation",
+            "type": "string"
+          },
+          "comparison": {
+            "$ref": "#/$defs/CompatibilityReport"
+          },
+          "excluded_by": {
+            "items": {
+              "enum": [
+                "actor",
+                "action",
+                "object",
+                "location",
+                "outcome",
+                "cause",
+                "context",
+                "role-reversal",
+                "polarity",
+                "modality"
+              ],
+              "type": "string"
+            },
+            "title": "Excluded By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "member",
+          "observation",
+          "comparison",
+          "excluded_by"
+        ],
+        "title": "ComparedMember",
+        "type": "object"
+      },
+      "CompatibilityReport": {
+        "additionalProperties": false,
+        "description": "Graded structural agreement and the distinct gate combinations supported by best readings.",
+        "properties": {
+          "concept_match": {
+            "$ref": "#/$defs/_UnitScore"
+          },
+          "argument_match": {
+            "$ref": "#/$defs/_UnitScore"
+          },
+          "partiality_penalty": {
+            "$ref": "#/$defs/_UnitScore"
+          },
+          "matched_predicates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Matched Predicates",
+            "type": "array"
+          },
+          "gate_readings": {
+            "items": {
+              "items": {
+                "$ref": "#/$defs/ChartGate"
+              },
+              "type": "array"
+            },
+            "minItems": 1,
+            "title": "Gate Readings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "concept_match",
+          "argument_match",
+          "partiality_penalty",
+          "matched_predicates",
+          "gate_readings"
+        ],
+        "title": "CompatibilityReport",
+        "type": "object"
+      },
       "DestinationMass": {
         "additionalProperties": false,
         "description": "A finite normalized-row weight, not an empirical calibration claim.",
@@ -1026,6 +1218,17 @@
             "title": "Gate Members",
             "type": "array"
           },
+          "chart": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ChartReduction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "terms": {
             "additionalProperties": {
               "minimum": 0,
@@ -1202,8 +1405,11 @@
         "description": "Recomputable account-bound evidence and the resulting numerical sequence inputs.",
         "properties": {
           "schema_version": {
-            "const": "storymodel.local-evidence/v1",
             "default": "storymodel.local-evidence/v1",
+            "enum": [
+              "storymodel.local-evidence/v1",
+              "storymodel.local-evidence/v2"
+            ],
             "title": "Schema Version",
             "type": "string"
           },
@@ -2548,6 +2754,11 @@
         ],
         "title": "TransitionEdge",
         "type": "object"
+      },
+      "_UnitScore": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": "number"
       }
     },
     "additionalProperties": false,

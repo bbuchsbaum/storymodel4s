@@ -1,7 +1,7 @@
 """Account content -> sparse nominations -> mode gates -> costs -> sequence inference.
 
-This version supplies the sketch/lexical path. Chart-aware gates, outcome slots and
-structural providers remain separate capabilities; absent charts never become perfect scores.
+Optional occurrence-bound charts refine the sketch gates and supply a separate measured
+distance. A missing chart never becomes a perfect score.
 """
 
 from __future__ import annotations
@@ -12,12 +12,20 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
+from functools import cache
 from typing import Annotated, Literal, Protocol, Self
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from ._decimal_context import computation_context
 from ._lexical import STOPWORDS, lower, stem_set, words
+from .chart_evidence import (
+    AmbiguousChartGates,
+    ChartEvidence,
+    ChartObservation,
+    ChartReduction,
+    ComparedMember,
+)
 from .model import (
     Digest,
     Event,
@@ -30,6 +38,7 @@ from .model import (
     text_evidence,
     text_support,
 )
+from .proposition import chart_content_key, compare_charts
 from .refinement import RefinementPolicy, RefinementResult, UnitRelation, refine_sequence
 from .rich_account import RichAccount, SupportedAccount, require_text_account
 from .sequence import (
@@ -200,9 +209,20 @@ class RecallSelection(Model):
 class LocalEvidenceSpec(Model):
     """A versioned content recipe with ordered units, retrieval limits and transition policy."""
 
-    schema_version: Literal["storymodel.local-evidence-spec/v1"] = (
-        "storymodel.local-evidence-spec/v1"
+    model_config = ConfigDict(
+        json_schema_extra={
+            "if": {
+                "required": ["schema_version"],
+                "properties": {"schema_version": {"const": "storymodel.local-evidence-spec/v2"}},
+            },
+            "then": {"required": ["charts"], "properties": {"charts": {"type": "object"}}},
+            "else": {"properties": {"charts": {"type": "null"}}},
+        }
     )
+
+    schema_version: Literal[
+        "storymodel.local-evidence-spec/v1", "storymodel.local-evidence-spec/v2"
+    ] = "storymodel.local-evidence-spec/v1"
     units: Annotated[tuple[RecallSelection, ...], Field(min_length=1)]
     projection: SourceProjectionPolicy = Field(default_factory=SourceProjectionPolicy)
     costs: LocalCostPolicy = Field(default_factory=LocalCostPolicy)
@@ -213,8 +233,14 @@ class LocalEvidenceSpec(Model):
     semantic: Literal["lexical", "table"] = "lexical"
     semantic_cells: tuple[SemanticCell, ...] = ()
 
+    charts: ChartEvidence | None = Field(default=None, exclude_if=lambda value: value is None)
+
     @model_validator(mode="after")
     def unique_inputs(self) -> Self:
+        if (self.charts is not None) != (
+            self.schema_version == "storymodel.local-evidence-spec/v2"
+        ):
+            raise ValueError("chart evidence requires the chart-enabled v2 local evidence spec")
         if len({u.unit for u in self.units}) != len(self.units):
             raise ValueError("duplicate recall selection")
         if self.semantic == "lexical" and self.semantic_cells:
@@ -258,6 +284,7 @@ class LocalCell(Model):
     target: Name
     state: SequenceState
     gate_members: tuple[MemberGate, ...]
+    chart: ChartReduction | None = Field(default=None, exclude_if=lambda value: value is None)
     terms: dict[CostTerm, Nonnegative]
     slot_defaults: dict[CostTerm, Name]
     missing: dict[CostTerm, Name]
@@ -273,7 +300,9 @@ class LocalCell(Model):
 class LocalEvidenceResult(Model):
     """Recomputable account-bound evidence and the resulting numerical sequence inputs."""
 
-    schema_version: Literal["storymodel.local-evidence/v1"] = "storymodel.local-evidence/v1"
+    schema_version: Literal["storymodel.local-evidence/v1", "storymodel.local-evidence/v2"] = (
+        "storymodel.local-evidence/v1"
+    )
     source_sha256: Digest
     recall_sha256: Digest
     spec_sha256: Digest
@@ -516,6 +545,7 @@ def _price(
     gates: tuple[MemberGate, ...],
     semantic: SemanticEstimate,
     policy: LocalCostPolicy,
+    chart: ChartReduction | None = None,
 ) -> LocalCell:
     distortion = policy.distortion_penalty * len(state.facets)
     if not math.isfinite(distortion):
@@ -555,6 +585,14 @@ def _price(
         "chart": "no-chart-representation",
         "structural": "no-chart-representation",
     }
+    if chart is not None:
+        if chart.distance is not None:
+            terms["chart"] = chart.distance
+            del missing["chart"]
+        else:
+            assert chart.missing_reason is not None
+            missing["chart"] = chart.missing_reason
+        missing["structural"] = "no-structural-provider"
     imputed: dict[CostTerm, str] = {}
     if semantic.status != "ineligible":
         terms["semantic"] = (
@@ -567,6 +605,8 @@ def _price(
         assert semantic.reason is not None
         missing["semantic"] = semantic.reason
     eligible: set[CostTerm] = set(terms)
+    if chart is not None and chart.eligible:
+        eligible.add("chart")
     eligible.add("sensory")
     if content.sensory:
         terms["sensory"] = 1 - len(content.sensory & target.lemmas) / len(content.sensory)
@@ -600,6 +640,7 @@ def _price(
         target=target_id,
         state=state,
         gate_members=gates,
+        chart=chart,
         terms=terms,
         slot_defaults=slot_defaults,
         missing=missing,
@@ -655,6 +696,7 @@ def _measured_semantic_cell(
     state: SequenceState,
     gates: tuple[MemberGate, ...],
     estimate: SemanticEstimate,
+    chart: ChartReduction | None = None,
 ) -> LocalCell:
     observed = estimate.value is not None
     return LocalCell(
@@ -662,6 +704,7 @@ def _measured_semantic_cell(
         target=target,
         state=state,
         gate_members=gates,
+        chart=chart,
         terms={"semantic": estimate.value} if estimate.value is not None else {},
         slot_defaults={},
         missing={"semantic": estimate.reason} if estimate.reason else {},
@@ -675,20 +718,22 @@ def _measured_semantic_cell(
     )
 
 
-type _TargetKey = tuple[_Content, str, frozenset[tuple[_Content, int]]]
+type _ChartedContent = tuple[_Content, str | None]
+type _TargetKey = tuple[_ChartedContent, str, frozenset[tuple[_ChartedContent, int]]]
 
 
 def _content_table(
     spec: LocalEvidenceSpec,
     units: dict[str, tuple[_Content, str | None]],
     target_keys: dict[str, _TargetKey],
+    recall_keys: dict[str, str],
 ) -> Callable[[str], dict[str, SemanticEstimate]]:
-    keys = {s.unit: (s.function, units[s.unit][0]) for s in spec.units}
+    keys = {s.unit: (s.function, units[s.unit][0], recall_keys.get(s.unit)) for s in spec.units}
     anchors: dict[_TargetKey, list[str]] = defaultdict(list)
     for anchor, key in target_keys.items():
         anchors[key].append(anchor)
-    by_content: dict[tuple[Function, _Content], dict[_TargetKey, SemanticEstimate]] = defaultdict(
-        dict
+    by_content: dict[tuple[Function, _Content, str | None], dict[_TargetKey, SemanticEstimate]] = (
+        defaultdict(dict)
     )
     for cell in spec.semantic_cells:
         if cell.target in target_keys:
@@ -855,6 +900,68 @@ def _candidate_postings(
     return {key: tuple(sorted(values)) for key, values in inverted.items()}
 
 
+def _member_comparison(
+    unit_id: str,
+    member: str,
+    unit: _Content,
+    target: _Content,
+    recall_chart: ChartObservation | None,
+    source_chart: ChartObservation | None,
+    order_free: bool,
+) -> tuple[MemberGate, ComparedMember | None]:
+    facets = _contradictions(unit, target)
+    if recall_chart is None or source_chart is None:
+        engaged = bool(facets) or (
+            unit.predicate is not None and unit.predicate == target.predicate
+        )
+        return MemberGate(target=member, engaged=engaged, facets=facets), None
+    report = compare_charts(recall_chart.chart, source_chart.chart, order_free=order_free)
+    if len(report.gate_readings) != 1:
+        raise AmbiguousChartGates(unit_id, member, report)
+    facet_names: dict[str, Facet] = {
+        "role-reversal": "role-reversal",
+        "polarity-conflict": "polarity",
+        "embedding-conflict": "context",
+    }
+    chart_facets = tuple(facet_names[f] for f in report.gate_readings[0])
+    retained = tuple(f for f in facets if f not in ("role-reversal", "polarity", "context"))
+    facets = (*chart_facets, *retained)
+    gate = MemberGate(
+        target=member, engaged=bool(report.matched_predicates or facets), facets=facets
+    )
+    return gate, ComparedMember(
+        member=member, observation=source_chart.id, comparison=report, excluded_by=facets
+    )
+
+
+def _chart_reduction(
+    members: tuple[str, ...],
+    source: dict[str, ChartObservation],
+    recall: ChartObservation | None,
+    compared: tuple[ComparedMember, ...],
+) -> ChartReduction:
+    charted = tuple(m for m in members if m in source)
+    distance = min(
+        (1 - m.comparison.structural_score for m in compared if not m.excluded_by), default=None
+    )
+    return ChartReduction(
+        source_members=members,
+        charted_members=charted,
+        recall_observation=recall.id if recall else None,
+        compared=compared,
+        distance=distance,
+        missing_reason=(
+            None
+            if distance is not None
+            else "no-recall-chart"
+            if recall is None
+            else "no-member-charts"
+            if not charted
+            else "all-charted-members-contradict"
+        ),
+    )
+
+
 def _price_account_rows(
     source: SupportedAccount,
     recall: SupportedAccount,
@@ -868,6 +975,17 @@ def _price_account_rows(
     unit_content, semantic_table = prepared.units, prepared.table
     nodes = {n.anchor: n for n in projection.nodes}
     max_level = max((n.level for n in projection.nodes), default=0)
+    source_charts = spec.charts.source._bind(source, "source") if spec.charts else {}
+    recall_charts = spec.charts.recall._bind(recall, "recall") if spec.charts else {}
+    selected_charts: dict[str, ChartObservation] = {}
+    for unit, (_, situation) in unit_content.items():
+        record = recall_charts.get(unit)
+        if situation is not None and situation in recall_charts:
+            if record is not None:
+                raise ValueError("both recall unit and selected situation supply a chart")
+            record = recall_charts[situation]
+        if record is not None:
+            selected_charts[unit] = record
     cut: dict[str, _Content] = {}
     postings = {}
     if reference is not None:
@@ -881,17 +999,23 @@ def _price_account_rows(
     if reference is not None and spec.semantic == "table":
         # Scores must depend only on content available to this scorer. Repeated
         # observations keep separate identities and share their measured evidence.
+        @cache
+        def target_key(anchor: str) -> _ChartedContent:
+            observation = source_charts.get(anchor)
+            return targets[anchor], chart_content_key(observation.chart) if observation else None
+
         target_keys: dict[str, _TargetKey] = {
             anchor: (
-                content,
+                target_key(anchor),
                 nodes[anchor].kind,
-                frozenset(Counter(targets[m] for m in prepared.members[anchor]).items())
+                frozenset(Counter(target_key(m) for m in prepared.members[anchor]).items())
                 if nodes[anchor].kind == "segment"
                 else frozenset(),
             )
-            for anchor, content in cut.items()
+            for anchor in cut
         }
-        content_table = _content_table(spec, unit_content, target_keys)
+        recall_keys = {u: chart_content_key(obs.chart) for u, obs in selected_charts.items()}
+        content_table = _content_table(spec, unit_content, target_keys, recall_keys)
     for selected in spec.units:
         unit_id = selected.unit
         content, selected_situation = unit_content[unit_id]
@@ -902,43 +1026,43 @@ def _price_account_rows(
             else _nominate(unit_id, selected_situation, content, selected, targets, postings, spec)
         )
         retrieval.append(nominated)
+        recall_chart = selected_charts.get(unit_id)
+
+        @cache
+        def compare_member(member: str) -> tuple[MemberGate, ComparedMember | None]:
+            return _member_comparison(
+                unit_id,
+                member,
+                content,
+                targets[member],
+                recall_chart,
+                source_charts.get(member),
+                reference is not None,
+            )
+
         costs = []
         for nomination in nominated.nominations:
             anchor = nomination.target
             target, node = targets[anchor], nodes[anchor]
-            gates: tuple[MemberGate, ...]
-            if node.kind == "situation":
-                facets = _contradictions(content, target)
-                gates = (
-                    MemberGate(
-                        target=anchor,
-                        engaged=bool(facets)
-                        or (
-                            content.predicate is not None and content.predicate == target.predicate
-                        ),
-                        facets=facets,
-                    ),
+            members = (anchor,) if node.kind == "situation" else prepared.members[anchor]
+            comparisons = tuple(compare_member(m) for m in members)
+            gates = tuple(gate for gate, _ in comparisons)
+            engaged = [gate for gate in gates if gate.engaged]
+            facets = (
+                tuple(sorted({facet for gate in engaged for facet in gate.facets}))
+                if engaged and all(gate.facets for gate in engaged)
+                else ()
+            )
+            chart = (
+                _chart_reduction(
+                    members,
+                    source_charts,
+                    recall_chart,
+                    tuple(report for _, report in comparisons if report is not None),
                 )
-            else:
-                gates = tuple(
-                    MemberGate(
-                        target=member,
-                        engaged=bool(cs)
-                        or (
-                            content.predicate is not None
-                            and content.predicate == targets[member].predicate
-                        ),
-                        facets=cs,
-                    )
-                    for member in prepared.members[anchor]
-                    for cs in [_contradictions(content, targets[member])]
-                )
-                engaged = [gate for gate in gates if gate.engaged]
-                facets = (
-                    tuple(sorted({facet for gate in engaged for facet in gate.facets}))
-                    if engaged and all(gate.facets for gate in engaged)
-                    else ()
-                )
+                if spec.charts is not None
+                else None
+            )
             state = SequenceState(
                 kind="distorted" if facets else "source",
                 anchor_kind=node.kind,
@@ -954,7 +1078,7 @@ def _price_account_rows(
                 )
             )
             cell = (
-                _measured_semantic_cell(unit_id, anchor, state, gates, semantic)
+                _measured_semantic_cell(unit_id, anchor, state, gates, semantic, chart)
                 if reference is not None and reference.pricing == "measured-semantic"
                 else _price(
                     unit_id,
@@ -968,6 +1092,7 @@ def _price_account_rows(
                     gates,
                     semantic,
                     spec.costs,
+                    chart,
                 )
             )
             cells.append(cell)
@@ -1010,6 +1135,9 @@ def _derive_local_evidence(
         ),
     )
     return LocalEvidenceResult(
+        schema_version="storymodel.local-evidence/v2"
+        if spec.charts
+        else "storymodel.local-evidence/v1",
         source_sha256=sequence.source_sha256,
         recall_sha256=sequence.recall_sha256,
         spec_sha256=digest(spec.model_dump(mode="json")),

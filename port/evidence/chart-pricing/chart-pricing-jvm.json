@@ -1,0 +1,982 @@
+{
+  "schema": "chart-pricing-jvm-oracle/v1",
+  "sourceRevision": "bb91417c6",
+  "inputs": [
+    {
+      "id": "straight",
+      "concepts": [
+        {
+          "id": "a",
+          "kind": "Entity",
+          "lemma": "anna",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "b",
+          "kind": "Entity",
+          "lemma": "brother",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "p",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Positive",
+          "embedding": []
+        }
+      ],
+      "relations": [
+        {
+          "from": "p",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "p",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reversed",
+      "concepts": [
+        {
+          "id": "a",
+          "kind": "Entity",
+          "lemma": "brother",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "b",
+          "kind": "Entity",
+          "lemma": "anna",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "p",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Positive",
+          "embedding": []
+        }
+      ],
+      "relations": [
+        {
+          "from": "p",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "p",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "negated",
+      "concepts": [
+        {
+          "id": "a",
+          "kind": "Entity",
+          "lemma": "anna",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "b",
+          "kind": "Entity",
+          "lemma": "brother",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "p",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Negative",
+          "embedding": []
+        }
+      ],
+      "relations": [
+        {
+          "from": "p",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "p",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "twin-a1-a2",
+      "concepts": [
+        {
+          "id": "a",
+          "kind": "Entity",
+          "lemma": "anna",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "a1",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Positive",
+          "embedding": []
+        },
+        {
+          "id": "a2",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Negative",
+          "embedding": []
+        },
+        {
+          "id": "b",
+          "kind": "Entity",
+          "lemma": "brother",
+          "polarity": "Unknown",
+          "embedding": []
+        }
+      ],
+      "relations": [
+        {
+          "from": "a1",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "a1",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        },
+        {
+          "from": "a2",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "a2",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "twin-a2-a1",
+      "concepts": [
+        {
+          "id": "a",
+          "kind": "Entity",
+          "lemma": "anna",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "a1",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Negative",
+          "embedding": []
+        },
+        {
+          "id": "a2",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Positive",
+          "embedding": []
+        },
+        {
+          "id": "b",
+          "kind": "Entity",
+          "lemma": "brother",
+          "polarity": "Unknown",
+          "embedding": []
+        }
+      ],
+      "relations": [
+        {
+          "from": "a2",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "a2",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        },
+        {
+          "from": "a1",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "a1",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tie-a1-a2",
+      "concepts": [
+        {
+          "id": "a",
+          "kind": "Entity",
+          "lemma": "anna",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "a1",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Negative",
+          "embedding": []
+        },
+        {
+          "id": "a2",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Positive",
+          "embedding": [
+            "Speech"
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "Entity",
+          "lemma": "brother",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "s",
+          "kind": "Predicate",
+          "lemma": "say",
+          "polarity": "Positive",
+          "embedding": []
+        }
+      ],
+      "relations": [
+        {
+          "from": "a1",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "a1",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        },
+        {
+          "from": "a2",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "a2",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        },
+        {
+          "from": "s",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tie-a2-a1",
+      "concepts": [
+        {
+          "id": "a",
+          "kind": "Entity",
+          "lemma": "anna",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "a1",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Positive",
+          "embedding": [
+            "Speech"
+          ]
+        },
+        {
+          "id": "a2",
+          "kind": "Predicate",
+          "lemma": "find",
+          "polarity": "Negative",
+          "embedding": []
+        },
+        {
+          "id": "b",
+          "kind": "Entity",
+          "lemma": "brother",
+          "polarity": "Unknown",
+          "embedding": []
+        },
+        {
+          "id": "s",
+          "kind": "Predicate",
+          "lemma": "say",
+          "polarity": "Positive",
+          "embedding": []
+        }
+      ],
+      "relations": [
+        {
+          "from": "a2",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "a2",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        },
+        {
+          "from": "a1",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        },
+        {
+          "from": "a1",
+          "role": {
+            "source": "ARG1",
+            "normalized": null
+          },
+          "to": {
+            "node": "b"
+          }
+        },
+        {
+          "from": "s",
+          "role": {
+            "source": "ARG0",
+            "normalized": null
+          },
+          "to": {
+            "node": "a"
+          }
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "mode": "Historical",
+      "left": "straight",
+      "right": "straight",
+      "conceptMatch": 1.0,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 1.0,
+      "matchedPredicates": [
+        [
+          "p",
+          "p"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": false,
+          "embeddingConflict": false,
+          "gated": false
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": false,
+      "embeddingConflict": false,
+      "gated": false,
+      "distance": 0.0
+    },
+    {
+      "mode": "OrderFree",
+      "left": "straight",
+      "right": "straight",
+      "conceptMatch": 1.0,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 1.0,
+      "matchedPredicates": [
+        [
+          "p",
+          "p"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": false,
+          "embeddingConflict": false,
+          "gated": false
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": false,
+      "embeddingConflict": false,
+      "gated": false,
+      "distance": 0.0
+    },
+    {
+      "mode": "Historical",
+      "left": "straight",
+      "right": "reversed",
+      "conceptMatch": 1.0,
+      "argumentMatch": 0.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 0.6,
+      "matchedPredicates": [
+        [
+          "p",
+          "p"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": true,
+          "polarityConflict": false,
+          "embeddingConflict": false,
+          "gated": true
+        }
+      ],
+      "roleReversal": true,
+      "polarityConflict": false,
+      "embeddingConflict": false,
+      "gated": true,
+      "distance": 0.4
+    },
+    {
+      "mode": "OrderFree",
+      "left": "straight",
+      "right": "reversed",
+      "conceptMatch": 1.0,
+      "argumentMatch": 0.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 0.6,
+      "matchedPredicates": [
+        [
+          "p",
+          "p"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": true,
+          "polarityConflict": false,
+          "embeddingConflict": false,
+          "gated": true
+        }
+      ],
+      "roleReversal": true,
+      "polarityConflict": false,
+      "embeddingConflict": false,
+      "gated": true,
+      "distance": 0.4
+    },
+    {
+      "mode": "Historical",
+      "left": "straight",
+      "right": "negated",
+      "conceptMatch": 1.0,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 1.0,
+      "matchedPredicates": [
+        [
+          "p",
+          "p"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": false,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": false,
+      "gated": true,
+      "distance": 0.0
+    },
+    {
+      "mode": "OrderFree",
+      "left": "straight",
+      "right": "negated",
+      "conceptMatch": 1.0,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 1.0,
+      "matchedPredicates": [
+        [
+          "p",
+          "p"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": false,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": false,
+      "gated": true,
+      "distance": 0.0
+    },
+    {
+      "mode": "Historical",
+      "left": "straight",
+      "right": "twin-a1-a2",
+      "conceptMatch": 1.0,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 1.0,
+      "matchedPredicates": [
+        [
+          "p",
+          "a1"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": false,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": false,
+      "gated": true,
+      "distance": 0.0
+    },
+    {
+      "mode": "OrderFree",
+      "left": "straight",
+      "right": "twin-a1-a2",
+      "conceptMatch": 1.0,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 1.0,
+      "matchedPredicates": [
+        [
+          "p",
+          "a1"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": false,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": false,
+      "gated": true,
+      "distance": 0.0
+    },
+    {
+      "mode": "Historical",
+      "left": "straight",
+      "right": "twin-a2-a1",
+      "conceptMatch": 1.0,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 1.0,
+      "matchedPredicates": [
+        [
+          "p",
+          "a2"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": false,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": false,
+      "gated": true,
+      "distance": 0.0
+    },
+    {
+      "mode": "OrderFree",
+      "left": "straight",
+      "right": "twin-a2-a1",
+      "conceptMatch": 1.0,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 1.0,
+      "matchedPredicates": [
+        [
+          "p",
+          "a2"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": false,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": false,
+      "gated": true,
+      "distance": 0.0
+    },
+    {
+      "mode": "Historical",
+      "left": "straight",
+      "right": "tie-a1-a2",
+      "conceptMatch": 0.8333333333333333,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 0.925,
+      "matchedPredicates": [
+        [
+          "p",
+          "a2"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": true,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": true,
+      "gated": true,
+      "distance": 0.07499999999999996
+    },
+    {
+      "mode": "OrderFree",
+      "left": "straight",
+      "right": "tie-a1-a2",
+      "conceptMatch": 0.8333333333333333,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 0.925,
+      "matchedPredicates": [
+        [
+          "p",
+          "a1"
+        ],
+        [
+          "p",
+          "a2"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": true,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": true,
+      "gated": true,
+      "distance": 0.07499999999999996
+    },
+    {
+      "mode": "Historical",
+      "left": "straight",
+      "right": "tie-a2-a1",
+      "conceptMatch": 0.8333333333333333,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 0.925,
+      "matchedPredicates": [
+        [
+          "p",
+          "a2"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": true,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": true,
+      "gated": true,
+      "distance": 0.07499999999999996
+    },
+    {
+      "mode": "OrderFree",
+      "left": "straight",
+      "right": "tie-a2-a1",
+      "conceptMatch": 0.8333333333333333,
+      "argumentMatch": 1.0,
+      "partialityPenalty": 0.0,
+      "structuralScore": 0.925,
+      "matchedPredicates": [
+        [
+          "p",
+          "a1"
+        ],
+        [
+          "p",
+          "a2"
+        ]
+      ],
+      "gateReadings": [
+        {
+          "roleReversal": false,
+          "polarityConflict": true,
+          "embeddingConflict": true,
+          "gated": true
+        }
+      ],
+      "roleReversal": false,
+      "polarityConflict": true,
+      "embeddingConflict": true,
+      "gated": true,
+      "distance": 0.07499999999999996
+    }
+  ],
+  "reductions": [
+    {
+      "target": "e5-find",
+      "leafOrder": [
+        "sit:e5-find"
+      ],
+      "estimate": {
+        "status": "missing",
+        "reason": "Excluded"
+      },
+      "sourceChartCoverage": {
+        "level": 0,
+        "withEvidence": 1,
+        "members": 1
+      },
+      "observedEstimateCoverage": {
+        "eligible": 0,
+        "observed": 0
+      },
+      "members": [],
+      "excluded": [
+        {
+          "member": "sit:e5-find",
+          "contradictions": [
+            "RoleReversal"
+          ]
+        }
+      ]
+    },
+    {
+      "target": "sc2-discovery",
+      "leafOrder": [
+        "sit:e3-search",
+        "sit:e4-enter",
+        "sit:e5-find"
+      ],
+      "estimate": {
+        "status": "observed",
+        "value": 0.0
+      },
+      "sourceChartCoverage": {
+        "level": 1,
+        "withEvidence": 2,
+        "members": 3
+      },
+      "observedEstimateCoverage": {
+        "eligible": 1,
+        "observed": 1
+      },
+      "members": [
+        {
+          "member": "sit:e4-enter",
+          "estimate": {
+            "status": "observed",
+            "value": 0.0
+          }
+        }
+      ],
+      "excluded": [
+        {
+          "member": "sit:e5-find",
+          "contradictions": [
+            "RoleReversal"
+          ]
+        }
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "target": "e5-find",
+      "contradictions": [
+        "RoleReversal"
+      ],
+      "faithful": false,
+      "facets": [
+        "RoleReversal"
+      ],
+      "modes": [
+        "Distorted(TreeSet(RoleReversal))"
+      ]
+    },
+    {
+      "target": "sc2-discovery",
+      "contradictions": [],
+      "faithful": true,
+      "facets": [],
+      "modes": [
+        "Faithful"
+      ]
+    }
+  ]
+}
