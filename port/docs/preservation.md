@@ -1112,8 +1112,14 @@ the input. On the synthetic installed-workflow inputs, preparing one transport r
 measurements for those inputs. Imported inspection records, multi-unit trajectories and
 additional clock maps remain open.
 
-The next shared algorithmic gap is deterministic proposition-chart comparison in local
-pricing. Scala's `ChartDistance.reduction` compares available leaf members and records
-which contributed to the aggregate. The current Python producer records chart evidence
-as missing. Adding a checked chart representation and this first consumer advances both
-construction and alignment. [Scala pricing](../../align/src/main/scala/storymodel4s/align/cost.scala)
+### Proposition charts and their evidence
+
+Commits `b996555b7` and `a7bae75d9` connect a checked proposition graph to source and recall accounts, event and scene pricing, and both inference paths. The synthetic example exports the role assignments and the exact text spans supporting a role-reversal decision. It preserves a whole-row citation when that is all the accepted account supplies. An entity reused in another occurrence keeps its identity while its local mention evidence can be empty. [Chart workflow](chart-alignment.md)
+
+The executable Scala/JVM witness at `bb91417c6` supplies seven chart inputs, 14 comparisons, a role-reversed leaf and a three-member scene. Two independently started JVM runs emitted identical JSON. The Python tests consume the emitted values and check matched predicates, joint gate readings, distances, admissibility and source coverage. Removing the compatibility check from the minimum changed an excluded identical-looking event into a measured distance of zero. Removing original-document validation accepted a span that split a UTF-16 surrogate pair. Each mutation failed its named assertion with two controls passing. [JVM probe and receipt](../evidence/chart-pricing/README.md)
+
+The integer assignment solver matched exhaustive solutions on 500 seeded matrices spanning 1–5 rows and columns. On CPython 3.12.11, 120 source states and 12 recall units yielded 36 nominated pairs. Across five local runs of the grounded workflow, building both chart inventories and the spec took a median 0.019 seconds. Producing the local prices took a median 0.042 seconds, with 2.57 MiB peak Python allocation traced in a separate pricing run. It supplies no comparison of development effort across languages.
+
+The installed wheel reproduced account inference and the strict local reference byte-for-byte. Projection v2 preserved the 12 earlier local prices, terms and modes while adding inspectable element evidence. The wheel also replayed the earlier v1 projection artifacts. Five chart-free reference, grid and transport-related products reproduced their prior bytes on the original chart-pricing change. The full suite after grounding passed 1,285 tests. Ruff and strict mypy passed. Cold reviews of the two implementation commits found no blocking defect.
+
+Remaining chart work includes admission of parser-produced graphs with typed provenance, competing proposals and confidence metadata, AMR interchange, and the independent structural-distance provider. The graph content key is for strict local scoring. It refuses unresolved symmetry beyond 4,096 permutations. Broader chart identity and interchange remain separate capabilities.
