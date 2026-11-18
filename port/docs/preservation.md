@@ -1307,7 +1307,11 @@ and rescales Gaussian weights before averaging. A positive bandwidth with a miss
 center and very distant observations can therefore return a finite value where
 direct exponentiation would lose all the weights. At bandwidth 0.01, the JVM reports
 no support for two equally distant observed values of 1 and 9. Python returns 5. Independent tests exercise both
-this case and a tiny weight multiplied by a large finite observation.
+this case and a tiny weight multiplied by a large finite observation. When two
+readings of 0 and 1e308 are one unit apart, the mean centered on 0 at bandwidth
+0.01 is strictly positive and smaller than binary64 can represent. Python reports
+`unrepresentable`. Opposing readings at the same distance can still cancel to
+an observed zero.
 A local Python 3.12 run measured 1,000 situations each citing one of 1,000 tokens.
 All 1,000 ordinary means took 0.030 s at half-width 1 and 0.049 s at half-width 499.
 The triangular kernel took 0.077 s at half-width 5, with 80.5 MiB peak process RSS

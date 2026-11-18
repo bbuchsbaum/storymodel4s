@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Iterable
+from decimal import Context, Decimal, localcontext
 from fractions import Fraction
 from heapq import heappop, heappush, merge
 from math import exp, sqrt
@@ -160,6 +161,33 @@ def _distances(members: tuple[FeatureOwner, ...], center: int) -> tuple[Distance
     return tuple(runs)
 
 
+def _wide_gaussian_mean(
+    bins: dict[int, tuple[int, int]], nearest: int, bandwidth: float, scale: int
+) -> tuple[WindowStatus, float | None]:
+    # Binary64 spans about 632 decimal orders from its largest value to its smallest.
+    # Extra digits keep cancellation across that range from hiding a finite reading.
+    with localcontext(Context(prec=700)):
+        width_squared = 2 * Decimal.from_float(bandwidth) ** 2
+        numerator = Decimal(0)
+        mass = Decimal(0)
+        for d, (count, total) in bins.items():
+            exponent = Decimal(nearest * nearest - d * d) / width_squared
+            # Even a maximum binary64 reading times every addressable token at this
+            # weight contributes less than half the smallest binary64 subnormal.
+            if exponent < -2000:
+                continue
+            weight = exponent.exp()
+            numerator += weight * total
+            mass += weight * count
+        if not numerator:
+            # Exact within-distance cancellations have already been grouped in bins.
+            if any(total for _, total in bins.values()):
+                return "unrepresentable", None
+            return "observed", 0.0
+        value = float(numerator / (scale * mass))
+        return ("observed", value) if value else ("unrepresentable", None)
+
+
 def _kernel_mean(
     index: _ScalarIndex, kernel: NarrativeKernel, runs: tuple[DistanceRun, ...]
 ) -> tuple[WindowStatus | Literal["outside-kernel-support"], float | None]:
@@ -180,6 +208,7 @@ def _kernel_mean(
         return _represent(Fraction(total, n * index.scale))
     weighted = Fraction()
     mass = Fraction()
+    absolute_sum = Fraction()
     for d, (count, total) in bins.items():
         weight: Fraction
         if kernel.shape == "rectangular":
@@ -191,16 +220,18 @@ def _kernel_mean(
             # This common factor cancels in a mean; the nearest bin always has weight 1.
             z = sqrt(d * d - nearest * nearest) / bw
             exponent = -0.5 * z * z
-            if exponent < -700:
-                # A tiny weight can still contribute when multiplied by a large reading.
-                # Scale in four exact factors beyond the normal binary64 exponent range.
-                weight = Fraction(exp(exponent / 4)) ** 4
-            else:
-                weight = Fraction(exp(exponent))
+            weight = Fraction(exp(exponent))
+            # Tiny weights can multiply large readings. Recompute in a wider exponent
+            # range even if other bins have ordinary weights.
+            if exponent < -700 and total:
+                return _wide_gaussian_mean(bins, nearest, bw, index.scale)
+            absolute_sum += weight * abs(total)
         weighted += weight * total
         mass += weight * count
     if not mass:
         return "outside-kernel-support", None
+    if kernel.shape == "gaussian" and absolute_sum and abs(weighted) * 1000 < absolute_sum:
+        return _wide_gaussian_mean(bins, nearest, bw, index.scale)
     return _represent(weighted / (mass * index.scale))
 
 

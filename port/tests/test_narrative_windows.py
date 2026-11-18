@@ -294,3 +294,29 @@ def test_all_scala_window_estimates_coverages_and_source_spans():
                 else:
                     assert row.status == "observed"
                     assert row.value == pytest.approx(expected["estimate"]["value"], rel=1e-14)
+
+
+def test_gaussian_positive_value_below_float_range_is_distinct_from_true_zero():
+    kernel = NarrativeKernel(shape="gaussian", bandwidth=0.01)
+    for values, expected in [
+        ((0, 1e308, None, None), ("unrepresentable", None)),
+        ((0, -1e308, None, None), ("unrepresentable", None)),
+        ((0, 0, None, None), ("observed", 0.0)),
+    ]:
+        account, spec = setup(members=((0,), (1,)), values=values)
+        row = narrative_windows(account, spec.model_copy(update={"kernel": kernel})).rows[0]
+        assert (row.status, row.value) == expected
+
+    # Two readings at the same distance cancel exactly even at vanishing weight.
+    account, spec = setup(members=((0,), (1,), (2,)), values=(1e308, 0, -1e308, None))
+    row = narrative_windows(account, spec.model_copy(update={"kernel": kernel})).rows[1]
+    assert (row.status, row.value) == ("observed", 0.0)
+
+
+def test_nearly_flat_gaussian_keeps_representable_difference_between_opposite_readings():
+    # With x = 1 / (2 b²), (1-exp(-x))/(1+exp(-x)) = x/2 + O(x³).
+    # At b=1e308 all higher terms are far below the binary64 range.
+    account, spec = setup(members=((0,), (1,)), values=(1e308, -1e308, None, None))
+    kernel = NarrativeKernel(shape="gaussian", bandwidth=1e308)
+    value = narrative_windows(account, spec.model_copy(update={"kernel": kernel})).rows[0].value
+    assert value == pytest.approx(2.5e-309, rel=1e-13, abs=0)
