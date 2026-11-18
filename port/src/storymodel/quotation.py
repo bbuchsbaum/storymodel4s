@@ -44,6 +44,8 @@ def enclosing_quotations(
     quotations: tuple[Span, ...], spans: tuple[Span, ...]
 ) -> tuple[Span, ...] | Span:
     """Return the shared outermost-first enclosure chain, or the quote crossed by the evidence."""
+    if not spans:
+        raise ValueError("quotation containment requires at least one evidence span")
     enclosing: list[Span] = []
     for quote in quotations:
         contained = tuple(quote.start <= span.start and span.end <= quote.end for span in spans)
