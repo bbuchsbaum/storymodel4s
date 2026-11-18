@@ -97,6 +97,26 @@ def test_jvm_graph_fact_counts_and_empty_sketch_correction():
     assert result.account.details == () and result.account.inventories[0].status == "search-limited"
     # The third JVM input supplies place/time labels outside a checked situation graph.
     assert anchors["input"]["predicate"] is None and anchors["output"]["detailCount"] == 2
+    args, prep, g = setup((anchors["input"]["token"],))
+    (unit,) = prep.units
+    ep = EpisodeReadings.bind(
+        prep,
+        origin="JVM supplied sketch",
+        cue="",
+        units={
+            unit.unit: UnitReading(
+                function="episodic-assertion",
+                locations=tuple(anchors["input"]["locations"]),
+                times=tuple(anchors["input"]["times"]),
+            )
+        },
+    )
+    exact = project_interview_details(*args, g, unit_readings=ep)
+    assert exact.account.details == ()
+    assert [(r.source[-1], r.outcome) for r in exact.facts] == [
+        ("L1", "no-unique-quote"),
+        ("K1", "no-unique-quote"),
+    ]
 
 
 def test_claim_specific_utf16_quotes_and_directed_relation_flow_through_scores():

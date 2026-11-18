@@ -29,3 +29,9 @@ The first graph supplies a predicate, one agent, place, and time without duplica
 participant. The second is an empty, cue-free `QQ` graph and must fall back to one Statement
 attribute detail. The third supplies place and time without a predicate, separating anchors from
 event projection. The tokens contain no lexical content corresponding to the supplied graph fields.
+
+
+On the identical `RR` input Python records two ungrounded anchor readings and produces zero
+details. On a separate input containing the literal labels `L1` and `K1` it produces the place
+and time details at their own spans without creating an event. The latter checks the Python
+grounding rule; use the `RR` comparison for the cross-language difference.
