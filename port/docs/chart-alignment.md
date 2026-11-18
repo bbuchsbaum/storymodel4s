@@ -39,3 +39,41 @@ for support in observation.supports_for(relation):
 ```
 
 Projection recipe v2 carries over the situation evidence for the predicate and the participation evidence for each role. An entity or context gets its own alignment only where its accepted evidence is contained in this occurrence. A role can therefore have support while the entity lacks a local mention. A whole-row citation stays a whole-row citation. Discontinuous supports retain their original UTF-16 intervals. Lookups recheck the account revision, graph targets and text boundaries. Supplied alignments can cite one structural relation or a set of concepts. Adding an alignment changes the observation identity but leaves the chart content available to the scorer unchanged. Saved projections using recipe v1 still replay.
+
+## Place a chart concept in context
+
+`place_chart_concept(account, inventory, observation_id, concept_id)` proposes where the
+concept's content belongs. It follows incoming embedding edges to the outermost container,
+then reads the canonical text's paired straight and curly double quotation marks. The
+result lists frames from outermost to innermost. A placed concept with an empty path has
+narrated placement under this reading. The account and chart keep their original IDs.
+
+Replay the existing offline parser example from `port/` in a new directory. Its first
+observation records a desire and the predicate that expresses its content.
+
+```sh
+python examples/interview_chart_projection.py data/placement-example
+cd data/placement-example
+obs=$(python -c 'import json; print(next(o["id"] for o in json.load(open("mental-charts.json"))["observations"] if o["chart"]["embedded"]))')
+storymodel place-chart-concept graph.json mental-charts.json "$obs" g --output placement.json
+storymodel verify-chart-placement graph.json mental-charts.json "$obs" g placement.json
+```
+
+The content concept `g` has one desire frame. The frame cites the predicate's own span,
+and lists `b` as a possible holder from the chart. Establishing that candidate's entity
+identity requires separate evidence. Holderless hypothetical and counterfactual frames
+have no holder question. For a holder-bearing embedding, all distinct agent and experiencer
+node candidates survive, along with the count of holder-role fillers lacking a node.
+
+The method gives a concept's individual alignments precedence over shared alignments and
+keeps discontinuous evidence in UTF-16 coordinates. A speech embedding that enters exactly
+one quotation records both sources of evidence on one frame. A belief crossing the same
+boundary retains a separate quotation frame. A quotation supported solely by marks has
+an unassessed speaker. Cross-sentence speaker inference requires a sentence axis and is
+outside this method.
+
+A refused proposal names the obstacle, including competing incoming embeddings, a cycle,
+an unknown embedding kind, missing concept alignment or incompatible quotations. It
+reports malformed quote marks with their offsets. An anchor that crosses an inner
+quotation is undecidable even if an outer quotation contains it. A quotation lying
+entirely in a gap between evidence spans does not place those spans inside speech.

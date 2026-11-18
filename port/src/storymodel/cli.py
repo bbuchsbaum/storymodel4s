@@ -921,6 +921,18 @@ def main(argv: list[str] | None = None) -> int:
         else:
             recorded_parser.add_argument("--inventory-only", action="store_true")
             recorded_parser.add_argument("--output")
+    for name in ("place-chart-concept", "verify-chart-placement"):
+        placement = commands.add_parser(
+            name, help="derive or verify a chart concept's context path"
+        )
+        placement.add_argument("account", type=Path)
+        placement.add_argument("inventory", type=Path)
+        placement.add_argument("observation")
+        placement.add_argument("concept")
+        if name == "place-chart-concept":
+            placement.add_argument("--output")
+        else:
+            placement.add_argument("result", type=Path)
     for name in ("export-penman", "verify-penman-export"):
         graph_export = commands.add_parser(
             name, help="export or verify an occurrence chart and its PENMAN round-trip audit"
@@ -1391,6 +1403,29 @@ def main(argv: list[str] | None = None) -> int:
                 emit({"valid": True, "study_sha256": evaluation["study_sha256"]}, None)
             else:
                 emit(evaluation, args.output)
+        elif args.command in ("place-chart-concept", "verify-chart-placement"):
+            from .chart_evidence import AccountCharts
+            from .chart_placement import place_chart_concept
+
+            chart_account = read_supported_account(args.account)
+            if (
+                args.command == "place-chart-concept"
+                and chart_account.export_permission != "allowed"
+            ):
+                raise PermissionError("producer denies chart placement export")
+            chart_inventory = AccountCharts.model_validate_json(
+                canonical(strict_json(args.inventory.read_bytes()))
+            )
+            chart_placement = place_chart_concept(
+                chart_account, chart_inventory, args.observation, args.concept
+            )
+            placed = chart_placement.model_dump(mode="json")
+            if args.command == "verify-chart-placement":
+                if canonical(strict_json(args.result.read_bytes())) != canonical(placed):
+                    raise ValueError("saved chart placement differs from replay")
+                emit({"valid": True, "account_sha256": chart_placement.account_sha256}, None)
+            else:
+                emit(placed, args.output)
         elif args.command in ("export-penman", "verify-penman-export"):
             from .amr_export import export_observation
             from .chart_evidence import AccountCharts

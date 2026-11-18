@@ -223,7 +223,9 @@ class AttributedSituation(Model):
     enclosing_holders: tuple[ContextHolder, ...] | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
-        description="Verified holder decisions for strict ancestors, nearest first, when requested.",
+        description=(
+            "Verified holder decisions for strict ancestors, nearest first, when requested."
+        ),
     )
     participants: tuple[Participation, ...]
     evidence: Evidence
