@@ -1,0 +1,210 @@
+"""Project checked Scala temporal relations while retaining non-projectable causal claims."""
+
+from __future__ import annotations
+
+from graphlib import CycleError, TopologicalSorter
+from typing import Literal, cast, get_args
+
+from ._base import Model, Name
+from .chronology import TemporalClaim, TemporalRelation
+from .model import Document, Relation, Support
+from .scala_source_nodes import SourceNodeBindings, SourceNodes, text_support_for
+from .scala_text_model import (
+    ScalaClaimMeta,
+    _array,
+    _claim,
+    _DecodedTextArchive,
+    _field,
+    _id,
+    _object,
+    _string,
+)
+
+CausalRelation = Literal["Causes", "Enables", "Prevents", "Terminates"]
+RetentionReason = Literal[
+    "relation-not-causes",
+    "status-not-surface-explicit",
+    "missing-positive-text-evidence",
+    "has-upstream-premises",
+    "cross-context",
+]
+
+
+class RetainedCausalClaim(Model):
+    """A checked causal record that cannot enter the legacy ``causes`` relation layer."""
+
+    cause: Name
+    relation: CausalRelation
+    effect: Name
+    meta: ScalaClaimMeta
+    reason: RetentionReason
+
+
+_TEMPORAL_RELATIONS: dict[str, TemporalRelation] = {
+    "Before": "before",
+    "Meets": "meets",
+    "Overlaps": "overlaps",
+    "During": "during",
+    "Contains": "contains",
+    "Starts": "starts",
+    "Finishes": "finishes",
+    "Equal": "equal",
+    "Unclear": "unclear",
+    "After": "after",
+    "MetBy": "met-by",
+    "OverlappedBy": "overlapped-by",
+    "StartedBy": "started-by",
+    "FinishedBy": "finished-by",
+}
+_CAUSAL_RELATIONS = frozenset(get_args(CausalRelation))
+
+
+def _text_evidence(meta: ScalaClaimMeta, doc: Document) -> tuple[Support, ...]:
+    spans = tuple(span for item in meta.evidence for span in item.spans or ())
+    return () if not spans else (text_support_for(spans, doc.id),)
+
+
+def build_source_relations(
+    decoded: _DecodedTextArchive, nodes: SourceNodes, doc: Document
+) -> tuple[
+    tuple[TemporalClaim, ...],
+    tuple[Relation, ...],
+    SourceNodeBindings,
+    tuple[RetainedCausalClaim, ...],
+]:
+    """Bind Scala relation claims without broadening their evidence or epistemic status."""
+    relations = _object(_field(decoded.wire["graph"], "relations", "$.graph"), "$.graph.relations")
+    temporal_wire = _array(_field(relations, "temporal", "$.graph.relations"), "temporal")
+    causal_wire = _array(_field(relations, "causal", "$.graph.relations"), "causal")
+    situations = nodes.bindings.situation_ids
+    situation_contexts = {event.id: event.context for event in nodes.events}
+    situation_contexts.update((state.id, state.context) for state in nodes.states)
+
+    claim_metadata = dict(nodes.bindings.claim_metadata)
+    claim_owners = dict(nodes.bindings.claim_owners)
+
+    def bind(meta: ScalaClaimMeta, owner: str) -> None:
+        if meta.id in claim_metadata:
+            raise ValueError(f"duplicate archived claim ID {meta.id!r}")
+        claim_metadata[meta.id] = meta
+        claim_owners[meta.id] = owner
+
+    raw_to_live = {
+        claim: situations[owner.removeprefix("situation:")]
+        for claim, owner in claim_owners.items()
+        if owner.startswith("situation:")
+    }
+
+    causes: list[Relation] = []
+    retained: list[RetainedCausalClaim] = []
+    for index, item in enumerate(causal_wire):
+        path = f"$.graph.relations.causal[{index}]"
+        record = _object(item, path)
+        cause = _id(_field(record, "cause", path), path + ".cause")
+        effect = _id(_field(record, "effect", path), path + ".effect")
+        relation_name = _string(_field(record, "relation", path), path + ".relation")
+        if relation_name not in _CAUSAL_RELATIONS:
+            raise ValueError("unknown archived causal relation")
+        causal_relation = cast(CausalRelation, relation_name)
+        if cause not in situations or effect not in situations or cause == effect:
+            raise ValueError("foreign or self causal endpoint")
+        meta = _claim(
+            _field(record, "meta", path), path + ".meta", decoded.units, decoded.endpoints
+        )
+        reason: RetentionReason
+        spans = tuple(s for evidence in meta.evidence for s in evidence.spans or ())
+        if causal_relation != "Causes":
+            reason = "relation-not-causes"
+        elif meta.status != "surface-explicit":
+            reason = "status-not-surface-explicit"
+        elif not spans or any(span.start == span.end for span in spans):
+            reason = "missing-positive-text-evidence"
+        elif any(item.upstream for item in meta.evidence):
+            reason = "has-upstream-premises"
+        elif situation_contexts[situations[cause]] != situation_contexts[situations[effect]]:
+            reason = "cross-context"
+        else:
+            projected = Relation(
+                kind="causes",
+                source=situations[cause],
+                target=situations[effect],
+                context=situation_contexts[situations[cause]],
+                evidence=(text_support_for(spans, doc.id),),
+            )
+            causes.append(projected)
+            raw_to_live[meta.id] = projected.id
+            bind(meta, f"causal:{projected.id}")
+            continue
+        retained.append(
+            RetainedCausalClaim(
+                cause=cause,
+                relation=causal_relation,
+                effect=effect,
+                meta=meta,
+                reason=reason,
+            )
+        )
+
+    raw_temporal: dict[str, tuple[str, str, TemporalRelation, str, ScalaClaimMeta]] = {}
+    for index, item in enumerate(temporal_wire):
+        path = f"$.graph.relations.temporal[{index}]"
+        record = _object(item, path)
+        source = _id(_field(record, "from", path), path + ".from")
+        target = _id(_field(record, "to", path), path + ".to")
+        relation_name = _string(_field(record, "relation", path), path + ".relation")
+        temporal_relation = _TEMPORAL_RELATIONS.get(relation_name)
+        if temporal_relation is None:
+            raise ValueError("unknown archived temporal relation")
+        context = _id(_field(record, "context", path), path + ".context")
+        if source not in situations or target not in situations or source == target:
+            raise ValueError("foreign or self temporal endpoint")
+        if context not in nodes.bindings.context_ids:
+            raise ValueError("foreign temporal context")
+        meta = _claim(
+            _field(record, "meta", path), path + ".meta", decoded.units, decoded.endpoints
+        )
+        if meta.id in raw_temporal or meta.id in claim_metadata:
+            raise ValueError(f"duplicate archived claim ID {meta.id!r}")
+        raw_temporal[meta.id] = (source, target, temporal_relation, context, meta)
+
+    dependencies: dict[str, set[str]] = {}
+    for _, _, _, _, meta in raw_temporal.values():
+        upstream = {claim for item in meta.evidence for claim in item.upstream}
+        if any(p not in raw_temporal and p not in raw_to_live for p in upstream):
+            raise ValueError("temporal claim names an ineligible or foreign premise")
+        dependencies[meta.id] = {p for p in upstream if p in raw_temporal}
+    try:
+        order = tuple(TopologicalSorter(dependencies).static_order())
+    except CycleError as error:
+        raise ValueError("cyclic temporal premise graph") from error
+
+    promoted_temporal: dict[str, TemporalClaim] = {}
+    for archive_claim in order:
+        source, target, relation, context, meta = raw_temporal[archive_claim]
+        premise_ids = tuple(
+            sorted(raw_to_live[item] for evidence in meta.evidence for item in evidence.upstream)
+        )
+        claim = TemporalClaim.create(
+            source=situations[source],
+            target=situations[target],
+            relation=relation,
+            context=nodes.bindings.context_ids[context],
+            status=meta.status,
+            evidence=_text_evidence(meta, doc),
+            premises=premise_ids,
+            origin=meta.provenance.software_version,
+            procedure=meta.provenance.config_hash,
+        )
+        promoted_temporal[archive_claim] = claim
+        raw_to_live[archive_claim] = claim.id
+        bind(meta, f"temporal:{claim.id}")
+
+    bindings = nodes.bindings.model_copy(
+        update={"claim_metadata": claim_metadata, "claim_owners": claim_owners}
+    )
+    return (
+        tuple(promoted_temporal[key] for key in raw_temporal),
+        tuple(causes),
+        bindings,
+        tuple(retained),
+    )

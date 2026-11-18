@@ -219,9 +219,25 @@ storymodel import-scala-source model.json --allow-export --part projection --out
 The live graph includes contexts, entities, supported participants, states, positive
 asserted events without an aspect, and primary segments. Holder assignments, scoped
 attributes, rival entity labels, mention IDs and original claim metadata are available
-in `source.bindings`. Populated auxiliary hierarchies, relation layers beyond
-participation, trajectories and feature layers appear by count in `source.archive_only`;
-the original bytes supply their records. Input that would collapse distinct node
+in `source.bindings`. Temporal claims retain their epistemic status, context, direct
+citations and bound premises. Inverse interval names are normalized on import.
+Only narrated-world `before` and `meets` contribute to the world-time transition
+layer. This lets recall inference use an ordering that differs from the order of
+the words in the source.
+
+A temporal premise must resolve to a recovered situation, temporal claim or live
+cause in scope. A structural derivation must follow uniquely from its cited
+interval constraints. Import fails if the archive cannot supply that proof.
+
+An explicit `Causes` claim with direct text evidence and both endpoints in the
+same context can supply a directed causal transition. The original score and
+provenance remain in the claim bindings. Inspect `source.retained_causal` for
+other causal records, including enabling, preventing and terminating claims,
+and the reason each stayed outside inference. `source.archive_only` counts these
+records, populated auxiliary hierarchies, other relation layers, trajectories
+and feature layers. Version 1 receipts replay with their original coverage.
+
+Input that would collapse distinct node
 identities, discard a live event qualifier or attach a child outside its parent's exact
 coverage fails construction. An archive with zero-width **summary** citations can
 still supply a source graph, while live occurrence extents require positive text spans.

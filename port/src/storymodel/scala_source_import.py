@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from collections import defaultdict
 from hashlib import sha256
-from typing import Any, Literal
+from typing import Any, Literal, Self
+
+from pydantic import Field, model_validator
 
 from ._base import Model, Name, _validate_instance
+from .chronology import TemporalClaim
 from .hierarchy import HierarchyGroup, HierarchyRef, HierarchySpec, build_hierarchy
-from .model import Document, Evidence, Recipe, acyclic
+from .model import Document, Evidence, Recipe, Relation, acyclic
 from .rich_account import RichAccount
 from .scala_source_nodes import SourceNodeBindings, build_source_nodes, text_support_for
+from .scala_source_relations import RetainedCausalClaim, build_source_relations
 from .scala_summary_import import (
     ScalaSummaryImportRequest,
     ScalaSummaryImportResult,
@@ -42,17 +46,30 @@ class ArchiveMembership(Model):
     meta: ScalaClaimMeta
 
 
+ImportVersion = Literal["storymodel.scala-source-import/v1", "storymodel.scala-source-import/v2"]
+
+
 class ScalaSourceImport(Model):
     """A reusable source account, original-to-Python identities and its inference projection."""
 
-    schema_version: Literal["storymodel.scala-source-import/v1"] = (
-        "storymodel.scala-source-import/v1"
-    )
+    schema_version: ImportVersion
     account: RichAccount
     bindings: SourceNodeBindings
     primary_membership: tuple[ArchiveMembership, ...]
     summaries: ScalaSummaryImportResult
     archive_only: dict[str, int]
+    # v1 receipts predate typed causal records. Preserve their exact wire shape.
+    retained_causal: tuple[RetainedCausalClaim, ...] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+    @model_validator(mode="after")
+    def check_receipt_version(self) -> Self:
+        if (self.retained_causal is None) != (
+            self.schema_version == "storymodel.scala-source-import/v1"
+        ):
+            raise ValueError("retained causal records require a version 2 receipt")
+        return self
 
 
 def _memberships(
@@ -122,6 +139,7 @@ def _check_claims(
     decoded: _DecodedTextArchive,
     bindings: SourceNodeBindings,
     memberships: tuple[ArchiveMembership, ...],
+    retained_causal: tuple[RetainedCausalClaim, ...],
 ) -> None:
     """Each live claim has a unique identity and a traceable basis inside the recovered graph."""
     live = list(bindings.claim_metadata.values())
@@ -132,9 +150,10 @@ def _check_claims(
             live.append(segment.meta)
         if isinstance(segment.summary, ScalaStated):
             described.append(segment.summary.meta.id)
-    live_ids = {claim.id for claim in live}
-    if len(live_ids) != len(live) or live_ids.intersection(described):
+    graph_ids = [claim.id for claim in live] + [row.meta.id for row in retained_causal]
+    if len(set(graph_ids)) != len(graph_ids) or set(graph_ids).intersection(described):
         raise ValueError("duplicate claim ID across archived graph records")
+    live_ids = {claim.id for claim in live}
     links: list[tuple[str, str]] = []
     for claim in live:
         if claim.status == "human-adjudicated":
@@ -160,26 +179,55 @@ def _check_claims(
 def import_scala_source(
     archive: bytes, *, export_permission: Literal["allowed", "denied"] = "denied"
 ) -> ScalaSourceImport:
-    """Recover source occurrences, their primary nesting and summaries without any recall input."""
+    """Recover a reusable source with scoped relations, primary nesting and summaries."""
+    return _import_source(archive, export_permission, "storymodel.scala-source-import/v2")
+
+
+def _import_source(
+    archive: bytes, export_permission: Literal["allowed", "denied"], version: ImportVersion
+) -> ScalaSourceImport:
     decoded = _decode_text_archive(archive)
     model = decoded.model
     archive_sha = sha256(archive).hexdigest()
     doc = Document.create(model.story_id, "source", model.canonical_text)
     nodes = build_source_nodes(decoded.wire["graph"], doc, decoded.units, decoded.endpoints)
-    account = RichAccount(
-        schema_version="storymodel.account/v5",
+    bindings = nodes.bindings
+    archive_only = _archive_only(decoded.wire)
+    retained: tuple[RetainedCausalClaim, ...] | None = None
+    relations: tuple[Relation, ...] = ()
+    temporal: tuple[TemporalClaim, ...] = ()
+    if version == "storymodel.scala-source-import/v2":
+        temporal, relations, bindings, retained = build_source_relations(decoded, nodes, doc)
+        archive_only.pop("graph.relations.temporal", None)
+        if retained:
+            archive_only["graph.relations.causal"] = len(retained)
+        else:
+            archive_only.pop("graph.relations.causal", None)
+    account_fields: dict[str, Any] = dict(
         documents=(doc,),
         units=(),
         contexts=nodes.contexts,
         entities=nodes.entities,
         events=nodes.events,
         states=nodes.states,
-        recipe=Recipe(name="scala-text-source/v1", input_sha256=(doc.sha256, archive_sha)),
+        recipe=Recipe(
+            name="scala-text-source/v2" if temporal or relations else "scala-text-source/v1",
+            input_sha256=(doc.sha256, archive_sha),
+        ),
+        relations=relations,
         export_permission=export_permission,
+    )
+    if temporal:
+        account_fields["temporal_relations"] = temporal
+    account = RichAccount.model_validate(
+        dict(
+            account_fields,
+            schema_version="storymodel.account/v7" if temporal else "storymodel.account/v5",
+        )
     )
     account_sha = digest(account.model_dump(mode="json"))
     memberships, children = _memberships(decoded, nodes.bindings.situation_ids)
-    _check_claims(decoded, nodes.bindings, memberships)
+    _check_claims(decoded, bindings, memberships, retained or ())
     groups = []
     scopes: dict[str, Evidence] = {}
     for key, segment in sorted(model.segments.items()):
@@ -209,11 +257,13 @@ def import_scala_source(
     )
     summaries = _apply_summary_bindings(account, model, request, hierarchy.groups, set())
     return ScalaSourceImport(
+        schema_version=version,
         account=account,
-        bindings=nodes.bindings,
+        bindings=bindings,
         primary_membership=memberships,
         summaries=summaries,
-        archive_only=_archive_only(decoded.wire),
+        archive_only=archive_only,
+        retained_causal=retained,
     )
 
 
@@ -225,7 +275,7 @@ def verify_scala_source(
 ) -> ScalaSourceImport:
     """Replay the account, crosswalk, graph membership and summaries against the original bytes."""
     actual = _validate_instance(ScalaSourceImport, result)
-    expected = import_scala_source(archive, export_permission=export_permission)
+    expected = _import_source(archive, export_permission, actual.schema_version)
     if expected != actual:
         raise ValueError("saved Scala source import differs from replay")
     return expected

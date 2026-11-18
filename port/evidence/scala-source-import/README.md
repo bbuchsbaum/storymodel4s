@@ -24,3 +24,24 @@ cmp reproduced.json "$evidence/source-0.7.0.json"
 
 The Java entry point calls the production Scala codec, trajectory derivation and validator.
 The Python integration tests read the saved bytes through the public archive importer.
+
+`relations-0.7.0.json` is a separate synthetic one-token (`caused`) relation archive. Its
+three asserted positive situations all inhabit the narrated-world context. Its production
+temporal edge is the supported hypothesis `condition Before segment-summary-archive:event`, despite
+the condition's support at [4, 6) following the event's [0, 2) surface support. Its independent causal edge is
+`segment-summary-archive:event Causes outcome`, in surface-forward direction, with the whole
+token as `SurfaceExplicit` evidence. The six-character synthetic token is a Scala
+`NarrativeConsistency.CausalCues` member; it is not participant or narrative text.
+
+The temporal edge deliberately has `Hypothesized` status and fixture-span evidence, rather than
+claiming that its reversed chronology follows from the source token. The pinned JVM structural
+validator accepted an earlier `StructurallyDerived` version with no upstream claims; the archive
+keeps the honest hypothesis because the Python importer rejects that bare inference. This fixture
+does not weaken that Python check.
+
+Reproduce it with the same pinned clone and classpath command, substituting the relation fixture:
+
+```sh
+java --class-path "$classpath" "$evidence/CheckArchive.java" "$evidence/relations-0.7.0.json" reproduced.json
+cmp reproduced.json "$evidence/relations-0.7.0.json"
+```

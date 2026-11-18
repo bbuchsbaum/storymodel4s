@@ -523,3 +523,13 @@ Determine the antecedent for each admitted detail before applying the repetition
 ## Interview graph projection (v1, provisional)
 
 Give one count to each admitted, representable occurrence under the projection convention. Preserve search-limited inventories for responses with no supported detail. Scala assigns a statement attribute and one count when its atom builder finds nothing, which makes missing graph coverage look like observed interview content. Use the evidence of each role or claim, keep the original situation and context, and require single-response ownership before admitting a detail. Surface a collision when the account's occurrence identity cannot distinguish two graph facts. [Projection rules and worked example](interview.md#project-a-recall-graph-into-interview-details)
+
+## Importing Scala relation claims (v2, provisional)
+
+Use the existing account chronology and transition models. Requiring explicit
+premises for an inferred interval caught a structurally derived ordering that
+Scala's graph validator admitted without a premise. A receipt can preserve
+prevention, enabling and termination individually. Collapsing these verbs into
+the existing `causes` edge would give each the same positive causal transition.
+Version 1 receipts retain their original replay semantics.
+[Archive workflow](local-evidence.md#build-a-source-account-from-a-scala-archive)

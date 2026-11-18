@@ -2409,15 +2409,18 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 emit(feature_result, args.output)
         elif args.command in ("import-scala-source", "verify-scala-source"):
-            from .scala_source_import import import_scala_source
+            from .scala_source_import import (
+                ScalaSourceImport,
+                import_scala_source,
+                verify_scala_source,
+            )
 
             exporting = args.command == "import-scala-source"
             if exporting and not args.allow_export:
                 raise PermissionError("export of an imported Scala source requires --allow-export")
-            from_archive = import_scala_source(
-                Path(args.archive).read_bytes(), export_permission="allowed"
-            )
+            archive = Path(args.archive).read_bytes()
             if exporting:
+                from_archive = import_scala_source(archive, export_permission="allowed")
                 selected_part = {
                     "result": from_archive,
                     "account": from_archive.account,
@@ -2426,6 +2429,11 @@ def main(argv: list[str] | None = None) -> int:
                 emit(selected_part.model_dump(mode="json"), args.output)
             else:
                 saved = strict_json(Path(args.result).read_bytes())
+                from_archive = verify_scala_source(
+                    archive,
+                    ScalaSourceImport.model_validate_json(canonical(saved)),
+                    export_permission="allowed",
+                )
                 if canonical(saved) != canonical(from_archive.model_dump(mode="json")):
                     raise ValueError("saved Scala source import differs from replay")
                 emit(

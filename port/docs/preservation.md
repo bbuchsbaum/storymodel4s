@@ -1486,8 +1486,11 @@ Python now also constructs the source account, contextualized situations, suppor
 participants and primary hierarchy directly from the archive. A Scala-validated
 two-situation case distinguishes coextensive story and scene occurrences, a source
 agent, and a negative hypothetical state. Group declarations can preserve a
-producer's wider extent while checking exact child containment. Remaining archive
-work includes live conversion of temporal, causal and other relation layers, qualified
-events and portable premise bindings for inferred summaries.
+producer's wider extent while checking exact child containment. The version 2
+source importer recovers scoped interval claims and directly evidenced, same-context
+explicit causes. It keeps other causal claims individually inspectable with their
+original subtype and provenance. Live support for these causal subtypes, the
+other archive relation layers, qualified events and inferred-summary premise
+bindings remains open.
 [Source-account example](local-evidence.md#build-a-source-account-from-a-scala-archive) ·
 [Scala graph validation](../evidence/scala-source-import/README.md). [Runnable import](local-evidence.md#import-a-scala-text-model-archive) · [Scala archive writers](../evidence/scala-summary-import/RERUN.md)
