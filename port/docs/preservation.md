@@ -1223,3 +1223,7 @@ The installed interview router now finds earlier detail occurrences under an opt
 ### Interview detail projection from evidenced recall graphs
 
 The Python projector feeds induced-address scoring and structural profiles from validated events, states, roles, circumstances and direct causal or temporal claims. Supplied unit place/time readings can also yield literal anchors without a predicate. Three JVM cases distinguish structured facts, standalone anchors and Scala's fallback count for an empty sketch. Python records an empty, search-limited response when no fact projects. Raw-text semantic parsing, lexical sensory and mental cues, and projection of embedded proposition charts remain separate capabilities. [Workflow](interview.md#project-a-recall-graph-into-interview-details) · [Witness](../evidence/interview-projection/RERUN.md)
+
+### Interview experience predicates
+
+An opt-in English predicate rule projects sensory and mental content from a graph situation with one evidenced experiencer. The receipt identifies the actual holder, and the scored situation keeps one count. The default v1 projection remains replayable. Synthetic checks trace both facets into traditional scores and their separate structural grains. Raw-text cue interpretation and embedded-chart projection remain open. [Workflow and supported predicates](interview.md#score-sensory-and-mental-predicates-with-an-identified-experiencer)

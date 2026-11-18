@@ -982,6 +982,11 @@ def main(argv: list[str] | None = None) -> int:
         projection_command.add_argument("participant")
         projection_command.add_argument("recall_account", type=Path)
         projection_command.add_argument(
+            "--experience-predicates",
+            action="store_true",
+            help="classify supported English graph predicates with an explicit experiencer",
+        )
+        projection_command.add_argument(
             "--boundary", choices=("turn", "transcript"), default="turn"
         )
         projection_command.add_argument(
@@ -1246,6 +1251,7 @@ def main(argv: list[str] | None = None) -> int:
                 projection_account,
                 boundary=args.boundary,
                 unit_readings=unit_readings,
+                experience_predicates=args.experience_predicates,
             )
             if args.command == "verify-interview-projection":
                 if canonical(strict_json(args.result.read_bytes())) != canonical(

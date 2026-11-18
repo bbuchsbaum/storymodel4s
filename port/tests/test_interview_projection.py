@@ -346,3 +346,117 @@ def test_optional_literal_alias_cannot_displace_an_admitted_graph_occurrence():
         "circumstance": "projected",
         "unit-time": "already-in-graph",
     }
+
+
+def test_experience_projection_preserves_holder_and_changes_facets_once(tmp_path):
+    from storymodel.cli import main
+
+    args, prep, g = setup(("😀 AA BB CC",))
+    doc = g.documents[0].id
+
+    def quote(a, b):
+        return Support(document=doc, spans=(Span(start=a, end=b),))
+
+    # Both claims are narrated by P. Their experiencer is a different named mention.
+    who = Entity.create(doc, "other", (quote(3, 5),))
+    role = Participation(entity=who.id, role="experiencer", evidence=who.evidence)
+    perception = event(g, "hear", quote(3, 8), roles=(role,))
+    belief = State(
+        side="recall",
+        context=perception.context,
+        predicate="believe",
+        participants=(role,),
+        evidence=(quote(3, 5), quote(9, 11)),
+        polarity="positive",
+        modality="asserted",
+    )
+    graph = enriched(g, events=(perception,), states=(belief,), entities=(who,))
+    old = project_interview_details(*args, graph)
+    out = project_interview_details(*args, graph, experience_predicates=True)
+    # The indistinguishable role citations are withheld in both methods.
+    assert sorted(d.kind for d in old.account.details) == ["attribute", "event"]
+    assert sorted(d.kind for d in out.account.details) == ["mental", "perceptual"]
+    assert sum(w.count_mass for w in out.weights.details.values()) == 2
+    receipts = {r.detail: r.source for r in out.facts if r.detail}
+    for d in out.account.details:
+        assert receipts[d.id] == ("experience", d.event, who.id)
+    assert {d.kind: d.content for d in out.account.details} == {
+        "mental": "AA … CC",
+        "perceptual": "AA BB",
+    }
+    ep = EpisodeReadings.bind(
+        prep,
+        origin="fixture",
+        cue="",
+        units={prep.units[0].unit: UnitReading(function="episodic-assertion")},
+    )
+    (branch,) = route_interview_details(*args, out.account, ep, out.weights).hypotheses
+    scores = branch.scores.pooled
+    assert scores.expected["internal-perceptual"].point == pytest.approx(0.85)
+    assert scores.expected["internal-thought-emotion"].point == pytest.approx(0.85)
+    profile = profile_interview_structure(*args, out.account, branch.assessments, out.structure)
+    assert profile.perceptual["auditory"].situations == (perception.id,)
+    assert profile.mental["belief"].units == (prep.units[0].unit,)
+
+    p, raw, participant = args
+    for name, obj in (("protocol", p), ("graph", graph)):
+        (tmp_path / name).write_text(obj.model_dump_json())
+    (tmp_path / "raw").write_bytes(raw)
+    cli = [str(tmp_path / "protocol"), str(tmp_path / "raw"), participant, str(tmp_path / "graph")]
+    saved = str(tmp_path / "saved")
+    assert (
+        main(["project-interview-details", *cli, "--experience-predicates", "--output", saved]) == 0
+    )
+    assert json.loads(Path(saved).read_bytes()) == out.model_dump(mode="json")
+    assert main(["verify-interview-projection", *cli, "--experience-predicates", saved]) == 0
+    assert main(["verify-interview-projection", *cli, saved]) != 0
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "no-holder",
+        "agent",
+        "two-holders",
+        "unlisted",
+        "reported",
+        "negative",
+        "unknown",
+        "possible",
+        "cross-response",
+    ],
+)
+def test_experience_requires_supported_predicate_and_single_narrated_holder(case):
+    from storymodel.model import Context
+
+    args, _, g = setup(("hear", "BB"))
+    a, b = (u.support for u in g.units)
+    other = Entity.create(g.documents[0].id, "Q", (a,))
+    also = Entity.create(g.documents[0].id, "R", (a,))
+    role = Participation(
+        entity=other.id, role="agent" if case == "agent" else "experiencer", evidence=(a,)
+    )
+    roles = () if case == "no-holder" else (role,)
+    if case == "two-holders":
+        roles += (Participation(entity=also.id, role="experiencer", evidence=(a,)),)
+    contexts = g.contexts
+    if case == "reported":
+        contexts += (Context(side="recall", kind="reported", parent=contexts[0].id, evidence=(a,)),)
+    state = State(
+        side="recall",
+        context=contexts[-1].id,
+        predicate="overhearer" if case == "unlisted" else "hear",
+        evidence=(a, b) if case == "cross-response" else (a,),
+        participants=roles,
+        polarity=case if case in {"negative", "unknown"} else "positive",
+        modality="possible" if case == "possible" else "asserted",
+    )
+    graph = enriched(g, states=(state,), contexts=contexts, entities=(other, also))
+    out = project_interview_details(*args, graph, experience_predicates=True)
+    assert not {d.kind for d in out.account.details} & {"mental", "perceptual"}
+    if case == "cross-response":
+        (receipt,) = (r for r in out.facts if r.source[0] == "experience")
+        assert receipt.outcome == "outside-response"
+    else:
+        (ordinary,) = (d for d in out.account.details if d.kind == "attribute")
+        assert ordinary.event == state.id

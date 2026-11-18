@@ -24,6 +24,10 @@ from .interview_routing import DetailWeight, InterviewDetailWeights
 from .interview_scores import Facet
 from .interview_scoring import _unit_details
 from .interview_structure import (
+    MentalFact,
+    MentalKind,
+    Modality,
+    PerceptualFact,
     Reading,
     RelationFact,
     SituationFact,
@@ -37,6 +41,7 @@ from .model import (
     Evidence,
     Recipe,
     Span,
+    State,
     Support,
     text_evidence,
     text_support,
@@ -44,13 +49,29 @@ from .model import (
 from .rich_account import RichAccount, SupportedAccount, require_text_account, upgrade_account
 from .serialization import canonical, digest
 
-_METHOD = "interview graph projection/v1"
+# These are graph predicate lemmas. Transcript words and entity labels do not classify a fact.
+_SENSES: dict[str, Modality] = {
+    "see": "visual",
+    "hear": "auditory",
+    "smell": "olfactory",
+    "taste": "gustatory",
+}
+_MENTAL: dict[str, MentalKind] = {
+    "think": "thought",
+    "believe": "belief",
+    "intend": "intention",
+    "fear": "emotion",
+    "doubt": "uncertainty",
+}
 
-type _Kind = Literal["event", "participant", "spatial", "temporal", "attribute", "relation"]
+type _Kind = Literal[
+    "event", "participant", "spatial", "temporal", "attribute", "relation", "perceptual", "mental"
+]
 type _Source = (
     tuple[Literal["event", "state", "circumstance", "relation", "temporal-claim"], Name]
     | tuple[Literal["role"], Name, Name, Name]
     | tuple[Literal["unit-time", "unit-place"], Name, Name]
+    | tuple[Literal["experience"], Name, Name]
 )
 
 
@@ -74,9 +95,9 @@ class ProjectedFact(Model):
 class InterviewProjection(Model):
     """An admitted detail account and the inputs to its traditional and structural profiles."""
 
-    schema_version: Literal["storymodel.interview-projection/v1"] = (
-        "storymodel.interview-projection/v1"
-    )
+    schema_version: Literal[
+        "storymodel.interview-projection/v1", "storymodel.interview-projection/v2"
+    ] = "storymodel.interview-projection/v1"
     interview_sha256: Digest
     graph_sha256: Digest
     unit_readings_sha256: Digest | None
@@ -97,12 +118,31 @@ class _Fact:
     anchor: str | None = None
 
 
-def _facts(graph: RichAccount) -> Iterator[_Fact | ProjectedFact]:
+def _experience(s: Event | State) -> _Fact | None:
+    if isinstance(s, State) and (s.polarity != "positive" or s.modality != "asserted"):
+        return None
+    holders = [p.entity for p in s.participants if p.role == "experiencer"]
+    if len(holders) != 1:
+        return None
+    source: _Source = ("experience", s.id, holders[0])
+    lemma = s.predicate.casefold()
+    if lemma in _SENSES:
+        perception = PerceptualFact(modality=_SENSES[lemma], situation=s.id)
+        return _Fact(source, s.evidence, "perceptual", "perceptual", perception, s.id)
+    if lemma in _MENTAL:
+        mental = MentalFact(state=_MENTAL[lemma])
+        return _Fact(source, s.evidence, "mental", "thought-emotion", mental, s.id)
+    return None
+
+
+def _facts(graph: RichAccount, experience_predicates: bool) -> Iterator[_Fact | ProjectedFact]:
     entities = {e.id: e.label for e in graph.entities}
+    narrated = {c.id for c in graph.contexts if c.kind == "narrated"}
     for s in graph._situations():
         reading = SituationFact(kind="situation", situation=s.id)
         event = isinstance(s, Event)
-        yield _Fact(
+        experience = _experience(s) if experience_predicates and s.context in narrated else None
+        yield experience or _Fact(
             ("event" if event else "state", s.id),
             s.evidence,
             "event" if event else "attribute",
@@ -231,9 +271,17 @@ def project_interview_details(
     *,
     boundary: Boundary = "turn",
     unit_readings: EpisodeReadings | None = None,
+    experience_predicates: bool = False,
 ) -> InterviewProjection:
     """Project graph claims whose complete support belongs to a single participant response."""
     prepared = prepare_interview(protocol, raw, participant, boundary=boundary)
+    if not isinstance(experience_predicates, bool):
+        raise ValueError("experience_predicates must be a boolean")
+    method = (
+        "interview graph projection with English experience predicates/v1"
+        if experience_predicates
+        else "interview graph projection/v1"
+    )
     checked = require_text_account(recall_account)
     population = _unit_details(prepared, checked)
     if checked.details:
@@ -254,7 +302,7 @@ def project_interview_details(
     receipts: dict[_Source, ProjectedFact] = {}
     grouped: dict[tuple[str, _Kind, Support], list[_Fact]] = defaultdict(list)
     graph_anchors = set()
-    for fact in _facts(graph):
+    for fact in _facts(graph, experience_predicates):
         if isinstance(fact, ProjectedFact):
             receipts[fact.source] = fact
             continue
@@ -358,7 +406,7 @@ def project_interview_details(
         projected.model_copy(
             update={
                 "recipe": Recipe(
-                    name=_METHOD,
+                    name=method,
                     input_sha256=(
                         *(d.sha256 for d in graph.documents),
                         graph_sha,
@@ -371,13 +419,18 @@ def project_interview_details(
         )
     )
     return InterviewProjection(
+        schema_version=(
+            "storymodel.interview-projection/v2"
+            if experience_predicates
+            else "storymodel.interview-projection/v1"
+        ),
         interview_sha256=interview_sha,
         graph_sha256=graph_sha,
         unit_readings_sha256=readings_sha,
         facts=tuple(receipts[k] for k in sorted(receipts)),
         account=projected,
         weights=InterviewDetailWeights.bind(
-            projected, origin=_METHOD, details=weights, export_permission=permission
+            projected, origin=method, details=weights, export_permission=permission
         ),
-        structure=StructuralReadings.bind(projected, origin=_METHOD, readings=readings),
+        structure=StructuralReadings.bind(projected, origin=method, readings=readings),
     )

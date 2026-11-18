@@ -253,3 +253,29 @@ The structural projection uses these rules.
 | Causal or temporal relation | A directly represented cause contributes a relational detail with the event facet. An ordering contributes a relational detail with the time facet. The structural reading points to the original directed claim. For typed chronology, only determinate surface-explicit or human-adjudicated claims with evidence qualify. |
 
 Start from the graph revision before detail admission. Projection refuses an already populated detail account and preserves completed empty inventories. A graph fact's complete evidence must fit inside one response. A child role or time anchor with local support can still qualify when its parent situation spans responses. Distinct claims that would produce an identical detail ID (same response, kind and quoted spans) are individually identified as `indistinguishable` and withheld from scoring. The graph keeps precedence when a unit label repeats its anchor or would generate exactly the same detail occurrence under a different label. Export requires the protocol, graph and optional unit-readings grants. [JVM comparison](../evidence/interview-projection/RERUN.md)
+
+### Score sensory and mental predicates with an identified experiencer
+
+Add `--experience-predicates` to both projection and verification, or pass
+`experience_predicates=True` in Python. This produces a v2 projection. The default
+command still produces and verifies v1 artifacts.
+
+The rule reads an English predicate lemma on a graph situation and requires exactly one
+evidenced `experiencer` role. It applies in the narrated context. A state must also have
+positive polarity and asserted modality. The receipt records the situation and the holder's
+entity ID, which leads back to the original role evidence. A participant can describe someone
+else's experience. The resulting score measures content in that participant's response.
+
+| Exact graph lemma (case-insensitive) | Structural reading | Traditional facet |
+|---|---|---|
+| see, hear, smell, taste | Visual, auditory, olfactory, gustatory, respectively | Perceptual |
+| think, believe, intend, fear, doubt | Thought, belief, intention, emotion, uncertainty, respectively | Thought/emotion |
+
+A qualifying situation contributes one reclassified occurrence. Its original evidence and
+situation link survive, and participant roles retain their ordinary separate projection.
+For example, `hear` with one experiencer produces one perceptual detail for the situation
+and a participant detail for the role. An ambiguous holder, a hypothetical context or an
+unrecognized predicate retains the ordinary situation classification. Surface words alone
+supply no classification. Use the rule on graphs whose predicate lemmas carry these meanings.
+The perceptual profile counts distinct situations by modality, and the mental profile counts
+distinct target responses by state kind.
