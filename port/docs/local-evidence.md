@@ -235,12 +235,38 @@ provenance remain in the claim bindings. Inspect `source.retained_causal` for
 other causal records, including enabling, preventing and terminating claims,
 and the reason each stayed outside inference. `source.archive_only` counts these
 records, populated auxiliary hierarchies, other relation layers, trajectories
-and feature layers. Version 1 receipts replay with their original coverage.
+and feature layers. Version 1 and 2 receipts replay with their original coverage.
 
-Input that would collapse distinct node
-identities, discard a live event qualifier or attach a child outside its parent's exact
-coverage fails construction. An archive with zero-width **summary** citations can
-still supply a source graph, while live occurrence extents require positive text spans.
+Input that would collapse distinct node identities, discard a live event qualifier
+or attach a child outside its parent's exact coverage fails construction. An archive
+with zero-width **summary** citations can still supply a source graph, while live
+occurrence extents require positive text spans.
+
+### Follow a person across a group occurrence
+
+In the Scala group fixture a person participates in one event and a two-person
+group participates in another. The version 3 importer carries directly evidenced,
+surface-explicit `MemberOf` declarations into the projection policy. Each declaration's
+`origin` identifies the original claim in `bindings.claim_metadata`. Other entity
+relations and their reasons for exclusion are available in `retained_entity_relations`.
+
+```python
+from pathlib import Path
+from storymodel.scala_source_import import import_scala_source
+
+source = import_scala_source(Path("evidence/scala-source-import/groups-0.7.0.json").read_bytes())
+projection = source.summaries.projection
+ids = source.bindings.situation_ids
+weights = {(e.source, e.target): e.weight for e in projection.edges if e.layer == "entity"}
+assert weights[ids["segment-summary-archive:event"], ids["outcome"]] == 2 / 3
+```
+
+The first expanded cast contains the person and group. The second contains both
+people and the group. Their intersection contains two of the three distinct
+entities. Inference uses the presence of this edge for `same-entity-thread`.
+The Jaccard weight remains available for inspection. To examine cast turnover in
+discourse order, pass the same `projection.policy.entity_memberships` to
+`TrajectoryRequest.memberships` and supply the assessed cast completeness.
 
 ### Import a Scala text-model archive
 

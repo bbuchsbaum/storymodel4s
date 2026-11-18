@@ -10,11 +10,17 @@ from pydantic import Field, model_validator
 
 from ._base import Model, Name, _validate_instance
 from .chronology import TemporalClaim
+from .entity_membership import EntityMembership
 from .hierarchy import HierarchyGroup, HierarchyRef, HierarchySpec, build_hierarchy
 from .model import Document, Evidence, Recipe, Relation, acyclic
 from .rich_account import RichAccount
 from .scala_source_nodes import SourceNodeBindings, build_source_nodes, text_support_for
-from .scala_source_relations import RetainedCausalClaim, build_source_relations
+from .scala_source_relations import (
+    RetainedCausalClaim,
+    RetainedEntityClaim,
+    build_entity_memberships,
+    build_source_relations,
+)
 from .scala_summary_import import (
     ScalaSummaryImportRequest,
     ScalaSummaryImportResult,
@@ -46,7 +52,11 @@ class ArchiveMembership(Model):
     meta: ScalaClaimMeta
 
 
-ImportVersion = Literal["storymodel.scala-source-import/v1", "storymodel.scala-source-import/v2"]
+ImportVersion = Literal[
+    "storymodel.scala-source-import/v1",
+    "storymodel.scala-source-import/v2",
+    "storymodel.scala-source-import/v3",
+]
 
 
 class ScalaSourceImport(Model):
@@ -62,13 +72,20 @@ class ScalaSourceImport(Model):
     retained_causal: tuple[RetainedCausalClaim, ...] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    retained_entity_relations: tuple[RetainedEntityClaim, ...] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def check_receipt_version(self) -> Self:
         if (self.retained_causal is None) != (
             self.schema_version == "storymodel.scala-source-import/v1"
         ):
-            raise ValueError("retained causal records require a version 2 receipt")
+            raise ValueError("retained causal records require receipt v2 or later")
+        if (self.retained_entity_relations is not None) != (
+            self.schema_version == "storymodel.scala-source-import/v3"
+        ):
+            raise ValueError("retained entity relations require receipt v3")
         return self
 
 
@@ -139,7 +156,7 @@ def _check_claims(
     decoded: _DecodedTextArchive,
     bindings: SourceNodeBindings,
     memberships: tuple[ArchiveMembership, ...],
-    retained_causal: tuple[RetainedCausalClaim, ...],
+    retained_ids: tuple[str, ...],
 ) -> None:
     """Each live claim has a unique identity and a traceable basis inside the recovered graph."""
     live = list(bindings.claim_metadata.values())
@@ -150,7 +167,7 @@ def _check_claims(
             live.append(segment.meta)
         if isinstance(segment.summary, ScalaStated):
             described.append(segment.summary.meta.id)
-    graph_ids = [claim.id for claim in live] + [row.meta.id for row in retained_causal]
+    graph_ids = [claim.id for claim in live] + list(retained_ids)
     if len(set(graph_ids)) != len(graph_ids) or set(graph_ids).intersection(described):
         raise ValueError("duplicate claim ID across archived graph records")
     live_ids = {claim.id for claim in live}
@@ -180,7 +197,7 @@ def import_scala_source(
     archive: bytes, *, export_permission: Literal["allowed", "denied"] = "denied"
 ) -> ScalaSourceImport:
     """Recover a reusable source with scoped relations, primary nesting and summaries."""
-    return _import_source(archive, export_permission, "storymodel.scala-source-import/v2")
+    return _import_source(archive, export_permission, "storymodel.scala-source-import/v3")
 
 
 def _import_source(
@@ -196,13 +213,23 @@ def _import_source(
     retained: tuple[RetainedCausalClaim, ...] | None = None
     relations: tuple[Relation, ...] = ()
     temporal: tuple[TemporalClaim, ...] = ()
-    if version == "storymodel.scala-source-import/v2":
+    if version != "storymodel.scala-source-import/v1":
         temporal, relations, bindings, retained = build_source_relations(decoded, nodes, doc)
         archive_only.pop("graph.relations.temporal", None)
         if retained:
             archive_only["graph.relations.causal"] = len(retained)
         else:
             archive_only.pop("graph.relations.causal", None)
+    entity_memberships: tuple[EntityMembership, ...] = ()
+    retained_entities: tuple[RetainedEntityClaim, ...] | None = None
+    if version == "storymodel.scala-source-import/v3":
+        entity_memberships, bindings, retained_entities = build_entity_memberships(
+            decoded, bindings, doc
+        )
+        if retained_entities:
+            archive_only["graph.relations.entityRelations"] = len(retained_entities)
+        else:
+            archive_only.pop("graph.relations.entityRelations", None)
     account_fields: dict[str, Any] = dict(
         documents=(doc,),
         units=(),
@@ -227,7 +254,10 @@ def _import_source(
     )
     account_sha = digest(account.model_dump(mode="json"))
     memberships, children = _memberships(decoded, nodes.bindings.situation_ids)
-    _check_claims(decoded, bindings, memberships, retained or ())
+    withheld = tuple(row.meta.id for row in (retained or ())) + tuple(
+        row.meta.id for row in (retained_entities or ())
+    )
+    _check_claims(decoded, bindings, memberships, withheld)
     groups = []
     scopes: dict[str, Evidence] = {}
     for key, segment in sorted(model.segments.items()):
@@ -252,8 +282,12 @@ def _import_source(
         document=doc.id,
         bindings=hierarchy.groups,
         projection=SourceProjectionPolicy(
-            recipe="account-source-layers/v3", hierarchy=hierarchy_spec
-        ),
+            recipe="account-source-layers/v5",
+            hierarchy=hierarchy_spec,
+            entity_memberships=entity_memberships,
+        )
+        if entity_memberships
+        else SourceProjectionPolicy(recipe="account-source-layers/v3", hierarchy=hierarchy_spec),
     )
     summaries = _apply_summary_bindings(account, model, request, hierarchy.groups, set())
     return ScalaSourceImport(
@@ -264,6 +298,7 @@ def _import_source(
         summaries=summaries,
         archive_only=archive_only,
         retained_causal=retained,
+        retained_entity_relations=retained_entities,
     )
 
 

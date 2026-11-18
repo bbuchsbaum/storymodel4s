@@ -212,6 +212,50 @@
         "title": "ClaimCredence",
         "type": "object"
       },
+      "EntityMembership": {
+        "additionalProperties": false,
+        "description": "An evidenced member-to-group declaration used to expand observed casts.",
+        "properties": {
+          "member": {
+            "minLength": 1,
+            "title": "Member",
+            "type": "string"
+          },
+          "group": {
+            "minLength": 1,
+            "title": "Group",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Support"
+                },
+                {
+                  "$ref": "#/$defs/PlaybackSupport"
+                }
+              ]
+            },
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "origin": {
+            "minLength": 1,
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member",
+          "group",
+          "evidence",
+          "origin"
+        ],
+        "title": "EntityMembership",
+        "type": "object"
+      },
       "FillTarget": {
         "additionalProperties": false,
         "description": "A requested leaf for one recall unit and assigned group, without invented mass.",
@@ -1069,7 +1113,8 @@
               "storymodel.source-projection/v1",
               "storymodel.source-projection/v2",
               "storymodel.source-projection/v3",
-              "storymodel.source-projection/v4"
+              "storymodel.source-projection/v4",
+              "storymodel.source-projection/v5"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -1108,24 +1153,75 @@
       },
       "SourceProjectionPolicy": {
         "additionalProperties": false,
-        "description": "Declare scoring coordinates and primary containment instead of inferring either silently.",
-        "else": {
-          "not": {
-            "required": [
-              "summaries"
-            ]
-          }
-        },
-        "if": {
-          "properties": {
-            "recipe": {
-              "const": "account-source-layers/v4"
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "recipe": {
+                  "const": "account-source-layers/v4"
+                }
+              },
+              "required": [
+                "recipe"
+              ]
+            },
+            "then": {
+              "properties": {
+                "summaries": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "summaries"
+              ]
             }
           },
-          "required": [
-            "recipe"
-          ]
-        },
+          {
+            "else": {
+              "not": {
+                "required": [
+                  "entity_memberships"
+                ]
+              }
+            },
+            "if": {
+              "properties": {
+                "recipe": {
+                  "const": "account-source-layers/v5"
+                }
+              },
+              "required": [
+                "recipe"
+              ]
+            },
+            "then": {
+              "required": [
+                "entity_memberships"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "recipe": {
+                  "enum": [
+                    "account-source-layers/v1",
+                    "account-source-layers/v2",
+                    "account-source-layers/v3"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "summaries"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Declare scoring coordinates and primary containment instead of inferring either silently.",
         "properties": {
           "recipe": {
             "default": "account-source-layers/v1",
@@ -1133,7 +1229,8 @@
               "account-source-layers/v1",
               "account-source-layers/v2",
               "account-source-layers/v3",
-              "account-source-layers/v4"
+              "account-source-layers/v4",
+              "account-source-layers/v5"
             ],
             "title": "Recipe",
             "type": "string"
@@ -1159,6 +1256,14 @@
               }
             ],
             "default": null
+          },
+          "entity_memberships": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/EntityMembership"
+            },
+            "title": "Entity Memberships",
+            "type": "array"
           },
           "scoring_documents": {
             "default": [],
@@ -1194,16 +1299,6 @@
             "title": "Semantic Links",
             "type": "array"
           }
-        },
-        "then": {
-          "properties": {
-            "summaries": {
-              "type": "object"
-            }
-          },
-          "required": [
-            "summaries"
-          ]
         },
         "title": "SourceProjectionPolicy",
         "type": "object"
@@ -1812,6 +1907,50 @@
           "gate_readings"
         ],
         "title": "CompatibilityReport",
+        "type": "object"
+      },
+      "EntityMembership": {
+        "additionalProperties": false,
+        "description": "An evidenced member-to-group declaration used to expand observed casts.",
+        "properties": {
+          "member": {
+            "minLength": 1,
+            "title": "Member",
+            "type": "string"
+          },
+          "group": {
+            "minLength": 1,
+            "title": "Group",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Support"
+                },
+                {
+                  "$ref": "#/$defs/PlaybackSupport"
+                }
+              ]
+            },
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "origin": {
+            "minLength": 1,
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member",
+          "group",
+          "evidence",
+          "origin"
+        ],
+        "title": "EntityMembership",
         "type": "object"
       },
       "FillTarget": {
@@ -3447,7 +3586,8 @@
               "storymodel.source-projection/v1",
               "storymodel.source-projection/v2",
               "storymodel.source-projection/v3",
-              "storymodel.source-projection/v4"
+              "storymodel.source-projection/v4",
+              "storymodel.source-projection/v5"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -3486,24 +3626,75 @@
       },
       "SourceProjectionPolicy": {
         "additionalProperties": false,
-        "description": "Declare scoring coordinates and primary containment instead of inferring either silently.",
-        "else": {
-          "not": {
-            "required": [
-              "summaries"
-            ]
-          }
-        },
-        "if": {
-          "properties": {
-            "recipe": {
-              "const": "account-source-layers/v4"
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "recipe": {
+                  "const": "account-source-layers/v4"
+                }
+              },
+              "required": [
+                "recipe"
+              ]
+            },
+            "then": {
+              "properties": {
+                "summaries": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "summaries"
+              ]
             }
           },
-          "required": [
-            "recipe"
-          ]
-        },
+          {
+            "else": {
+              "not": {
+                "required": [
+                  "entity_memberships"
+                ]
+              }
+            },
+            "if": {
+              "properties": {
+                "recipe": {
+                  "const": "account-source-layers/v5"
+                }
+              },
+              "required": [
+                "recipe"
+              ]
+            },
+            "then": {
+              "required": [
+                "entity_memberships"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "recipe": {
+                  "enum": [
+                    "account-source-layers/v1",
+                    "account-source-layers/v2",
+                    "account-source-layers/v3"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "summaries"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Declare scoring coordinates and primary containment instead of inferring either silently.",
         "properties": {
           "recipe": {
             "default": "account-source-layers/v1",
@@ -3511,7 +3702,8 @@
               "account-source-layers/v1",
               "account-source-layers/v2",
               "account-source-layers/v3",
-              "account-source-layers/v4"
+              "account-source-layers/v4",
+              "account-source-layers/v5"
             ],
             "title": "Recipe",
             "type": "string"
@@ -3537,6 +3729,14 @@
               }
             ],
             "default": null
+          },
+          "entity_memberships": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/EntityMembership"
+            },
+            "title": "Entity Memberships",
+            "type": "array"
           },
           "scoring_documents": {
             "default": [],
@@ -3572,16 +3772,6 @@
             "title": "Semantic Links",
             "type": "array"
           }
-        },
-        "then": {
-          "properties": {
-            "summaries": {
-              "type": "object"
-            }
-          },
-          "required": [
-            "summaries"
-          ]
         },
         "title": "SourceProjectionPolicy",
         "type": "object"

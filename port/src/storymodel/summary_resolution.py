@@ -324,9 +324,7 @@ def _resolve_summaries(
     }
     entries.update((segment, _summary(decision)) for segment, decision in decisions.items())
     catalog = SegmentSummaries(account_sha256=checked_request.account_sha256, entries=entries)
-    projected_policy = policy.model_copy(
-        update={"recipe": "account-source-layers/v4", "summaries": catalog}
-    )
+    projected_policy = policy.with_summaries(catalog)
     projection = project_source(checked, projected_policy)
     return SummaryResolutionResult(
         request_sha256=digest(checked_request.model_dump(mode="json")),

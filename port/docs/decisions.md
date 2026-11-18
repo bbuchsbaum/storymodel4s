@@ -533,3 +533,13 @@ prevention, enabling and termination individually. Collapsing these verbs into
 the existing `causes` edge would give each the same positive causal transition.
 Version 1 receipts retain their original replay semantics.
 [Archive workflow](local-evidence.md#build-a-source-account-from-a-scala-archive)
+
+## Group membership in source inference (v5, provisional)
+
+Trajectory and inference share the same cast expansion. A participating member
+brings in its containing groups, transitively. A participating group brings in
+its direct members. Scala's story matrix includes this evidence, but its alignment
+adapter builds a fresh participant index and loses the group connection. The Python
+projection builds its bounded neighbor index and computes Jaccard weights from the
+same expanded cast. Direct participant roles retain their original evidence.
+[Worked example](local-evidence.md#follow-a-person-across-a-group-occurrence)

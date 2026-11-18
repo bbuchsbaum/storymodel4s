@@ -1,4 +1,4 @@
-"""Project checked Scala temporal relations while retaining non-projectable causal claims."""
+"""Recover live relation evidence and retain the meaning of claims outside each projection."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Literal, cast, get_args
 
 from ._base import Model, Name
 from .chronology import TemporalClaim, TemporalRelation
+from .entity_membership import EntityMembership
 from .model import Document, Relation, Support
 from .scala_source_nodes import SourceNodeBindings, SourceNodes, text_support_for
 from .scala_text_model import (
@@ -21,13 +22,12 @@ from .scala_text_model import (
 )
 
 CausalRelation = Literal["Causes", "Enables", "Prevents", "Terminates"]
-RetentionReason = Literal[
-    "relation-not-causes",
+BasisGap = Literal[
     "status-not-surface-explicit",
     "missing-positive-text-evidence",
     "has-upstream-premises",
-    "cross-context",
 ]
+RetentionReason = BasisGap | Literal["relation-not-causes", "cross-context"]
 
 
 class RetainedCausalClaim(Model):
@@ -38,6 +38,22 @@ class RetainedCausalClaim(Model):
     effect: Name
     meta: ScalaClaimMeta
     reason: RetentionReason
+
+
+class CustomEntityRelation(Model):
+    type: Literal["Custom"]
+    namespace: str
+    label: str
+
+
+class RetainedEntityClaim(Model):
+    """An archived entity relation with its original endpoints and attribution."""
+
+    source: Name
+    target: Name
+    relation: Literal["MemberOf", "PartOf", "SameAs"] | CustomEntityRelation
+    meta: ScalaClaimMeta
+    reason: BasisGap | Literal["relation-not-membership"]
 
 
 _TEMPORAL_RELATIONS: dict[str, TemporalRelation] = {
@@ -62,6 +78,67 @@ _CAUSAL_RELATIONS = frozenset(get_args(CausalRelation))
 def _text_evidence(meta: ScalaClaimMeta, doc: Document) -> tuple[Support, ...]:
     spans = tuple(span for item in meta.evidence for span in item.spans or ())
     return () if not spans else (text_support_for(spans, doc.id),)
+
+
+def _basis_gap(meta: ScalaClaimMeta) -> BasisGap | None:
+    if meta.status != "surface-explicit":
+        return "status-not-surface-explicit"
+    spans = tuple(s for evidence in meta.evidence for s in evidence.spans or ())
+    if not spans or any(span.start == span.end for span in spans):
+        return "missing-positive-text-evidence"
+    if any(evidence.upstream for evidence in meta.evidence):
+        return "has-upstream-premises"
+    return None
+
+
+def build_entity_memberships(
+    decoded: _DecodedTextArchive, bindings: SourceNodeBindings, doc: Document
+) -> tuple[tuple[EntityMembership, ...], SourceNodeBindings, tuple[RetainedEntityClaim, ...]]:
+    """Only directly licensed MemberOf edges enlarge a situation's cast."""
+    path = "$.graph.relations"
+    relations = _object(_field(decoded.wire["graph"], "relations", "$.graph"), path)
+    members = []
+    retained = []
+    metadata = dict(bindings.claim_metadata)
+    owners = dict(bindings.claim_owners)
+    for i, item in enumerate(_array(_field(relations, "entityRelations", path), path)):
+        key = f"{path}.entityRelations[{i}]"
+        row = _object(item, key)
+        source = _id(_field(row, "from", key), key + ".from")
+        target = _id(_field(row, "to", key), key + ".to")
+        if (
+            source == target
+            or source not in bindings.entity_ids
+            or target not in bindings.entity_ids
+        ):
+            raise ValueError(f"{key} requires two distinct existing entities")
+        relation = _field(row, "relation", key)
+        meta = _claim(_field(row, "meta", key), key + ".meta", decoded.units, decoded.endpoints)
+        reason = _basis_gap(meta) if relation == "MemberOf" else "relation-not-membership"
+        if reason is not None:
+            retained.append(
+                RetainedEntityClaim.model_validate(
+                    dict(source=source, target=target, relation=relation, meta=meta, reason=reason)
+                )
+            )
+            continue
+        if meta.id in metadata:
+            raise ValueError(f"duplicate archived claim ID {meta.id!r}")
+        members.append(
+            EntityMembership(
+                member=bindings.entity_ids[source],
+                group=bindings.entity_ids[target],
+                evidence=_text_evidence(meta, doc),
+                origin=meta.id,
+            )
+        )
+        metadata[meta.id] = meta
+        owners[meta.id] = f"entity-membership:{i}"
+    return (
+        tuple(members),
+        bindings.model_copy(update={"claim_metadata": metadata, "claim_owners": owners}),
+        tuple(retained),
+    )
 
 
 def build_source_relations(
@@ -112,15 +189,10 @@ def build_source_relations(
             _field(record, "meta", path), path + ".meta", decoded.units, decoded.endpoints
         )
         reason: RetentionReason
-        spans = tuple(s for evidence in meta.evidence for s in evidence.spans or ())
         if causal_relation != "Causes":
             reason = "relation-not-causes"
-        elif meta.status != "surface-explicit":
-            reason = "status-not-surface-explicit"
-        elif not spans or any(span.start == span.end for span in spans):
-            reason = "missing-positive-text-evidence"
-        elif any(item.upstream for item in meta.evidence):
-            reason = "has-upstream-premises"
+        elif (gap := _basis_gap(meta)) is not None:
+            reason = gap
         elif situation_contexts[situations[cause]] != situation_contexts[situations[effect]]:
             reason = "cross-context"
         else:
@@ -129,7 +201,7 @@ def build_source_relations(
                 source=situations[cause],
                 target=situations[effect],
                 context=situation_contexts[situations[cause]],
-                evidence=(text_support_for(spans, doc.id),),
+                evidence=_text_evidence(meta, doc),
             )
             causes.append(projected)
             raw_to_live[meta.id] = projected.id

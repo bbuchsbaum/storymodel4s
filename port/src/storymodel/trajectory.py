@@ -10,19 +10,11 @@ from ._coordinates import tick
 from .boundary_scores import BoundaryRequest, BoundaryResult, boundary_scores
 from .chronology import TemporalPolicy, TemporalRow
 from .chronology_workflow import temporal_table
+from .entity_membership import EntityMembership, _expand_entity_memberships
 from .hierarchy import _union
-from .model import AnySupport, Evidence, Side, Support, acyclic, support_origin
-from .rich_account import SupportedAccount, _validate_citations, validate_supported_account
+from .model import AnySupport, Side, Support, support_origin
+from .rich_account import SupportedAccount, validate_supported_account
 from .serialization import digest
-
-
-class EntityMembership(Model):
-    """An evidenced member-to-group declaration used to expand the observed cast."""
-
-    member: Name
-    group: Name
-    evidence: Evidence
-    origin: Name
 
 
 class TrajectoryRequest(Model):
@@ -110,33 +102,16 @@ def _occurrences(
         raise ValueError("trajectory requires distinct existing situations")
     if request.cast.keys() - keys:
         raise ValueError("cast declarations must refer to selected situations")
-    origins = {d.id for d in account.documents if d.side == side}
-    origins.update(m.id for m in account._media_sources() if m.side == side)
-    entities = {e.id for e in account.entities if e.origin_source in origins}
-    groups: dict[str, set[str]] = defaultdict(set)
-    members: dict[str, set[str]] = defaultdict(set)
-    for link in request.memberships:
-        if link.group not in entities or link.member not in entities:
-            raise ValueError("group and member must be existing entities on the selected side")
-        groups[link.member].add(link.group)
-        members[link.group].add(link.member)
-    acyclic(
-        ((child, parent) for child, parents in groups.items() for parent in parents),
-        "entity membership",
+    direct_by_situation = {
+        key: tuple(sorted({participant.entity for participant in situations[key].participants}))
+        for key in selected
+    }
+    expansions = _expand_entity_memberships(
+        account,
+        request.memberships,
+        side,
+        (entity for direct in direct_by_situation.values() for entity in direct),
     )
-    _validate_citations(account, (e for link in request.memberships for e in link.evidence), side)
-
-    @cache
-    def expanded(entity: str) -> frozenset[str]:
-        # Scala includes transitive containing groups and direct members of a participating group.
-        ancestors: set[str] = set()
-        pending = list(groups.get(entity, ()))
-        while pending:
-            parent = pending.pop()
-            if parent not in ancestors:
-                ancestors.add(parent)
-                pending.extend(groups.get(parent, ()))
-        return frozenset((entity,)).union(ancestors, members.get(entity, ()))
 
     result = []
     for key in selected:
@@ -145,14 +120,16 @@ def _occurrences(
         if not refs or s.side != side:
             raise ValueError(f"selected situation {key} lacks support on the trajectory axis")
         (support,) = _union(refs)
-        direct = tuple(sorted({p.entity for p in s.participants}))
+        direct = direct_by_situation[key]
         result.append(
             FlowOccurrence(
                 situation=key,
                 context=s.context,
                 support=support,
                 participants=direct,
-                expanded=tuple(sorted({p for ent in direct for p in expanded(ent)})),
+                expanded=tuple(
+                    sorted({member for entity in direct for member in expansions[entity]})
+                ),
                 cast=request.cast.get(key, "unassessed"),
             )
         )

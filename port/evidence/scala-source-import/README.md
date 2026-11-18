@@ -12,10 +12,12 @@ validate the complete graph and write the canonical file. The validator rejected
 intermediate two-situation input with its obsolete empty trajectory.
 
 To reproduce the canonical bytes, use a standalone clone at
-`14f713ad469e24ca567b7a0d8e17c21f6392ed90`. Set `evidence` to the absolute path
-of this evidence directory and run the following in that clone.
+`14f713ad469e24ca567b7a0d8e17c21f6392ed90`. From that clone's root, set `evidence`
+to this directory relative to the clone (the example assumes the source checkout is a sibling)
+and run:
 
 ```sh
+evidence=../storymodel4s/port/evidence/scala-source-import
 sbt -Dsbt.supershell=false 'export fixturesJVM/Test/fullClasspath' > classpath.log
 classpath=$(cat fixtures/.jvm/target/streams/test/fullClasspath/_global/streams/export)
 java --class-path "$classpath" "$evidence/CheckArchive.java" "$evidence/source-0.7.0.json" reproduced.json
@@ -44,4 +46,31 @@ Reproduce it with the same pinned clone and classpath command, substituting the 
 ```sh
 java --class-path "$classpath" "$evidence/CheckArchive.java" "$evidence/relations-0.7.0.json" reproduced.json
 cmp reproduced.json "$evidence/relations-0.7.0.json"
+```
+
+`groups-0.7.0.json` is the same six-character `caused` source with the original three
+situations, temporal chronology, source token, and occurrence IDs retained. It adds a
+surface-explicit `Group` named `group` as the `Patient` of `outcome`, plus direct,
+surface-explicit `person MemberOf group` and `peer MemberOf group` links. The group and peer
+are independently grounded with distinct labels and supports ([4, 6) and [2, 4), respectively),
+so source import must preserve three distinct entity identities. `condition` remains the
+unrelated negative control.
+
+The story-native expanded casts are `{person, group}` for
+`segment-summary-archive:event` and `{group, person, peer}` for `outcome`: intersection 2,
+union 3, and `AlignmentSource.relationMatrix(EntityContinuity)` therefore reports exact Jaccard
+`2.0 / 3.0`. This is intentionally distinct from `align.bridge.StorySourceView`, whose bounded
+continuity implementation reads direct participants only; for this fixture its corresponding
+edge is absent (weight `0.0`). The Python integration resolves that documented boundary.
+
+The pinned JVM archive at `14f713ad469e24ca567b7a0d8e17c21f6392ed90` reproduces the canonical
+archive byte-for-byte through production decoding, trajectory derivation, validation, and
+encoding. From its root, with the source checkout as a sibling:
+
+```sh
+evidence=../storymodel4s/port/evidence/scala-source-import
+classpath=$(cat fixtures/.jvm/target/streams/test/fullClasspath/_global/streams/export)
+java --class-path "$classpath" "$evidence/CheckArchive.java" "$evidence/groups-0.7.0.json" reproduced.json
+cmp reproduced.json "$evidence/groups-0.7.0.json"
+java --class-path "$classpath" "$evidence/GroupContinuity.java" "$evidence/groups-0.7.0.json"
 ```

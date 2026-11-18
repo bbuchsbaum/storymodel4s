@@ -285,12 +285,7 @@ def _apply_summary_bindings(
             ImportedSegment(segment=segment, target=target, matching=matching, status=status)
         )
     catalog = SegmentSummaries(account_sha256=account_sha, entries=entries)
-    projection = project_source(
-        checked,
-        request.projection.model_copy(
-            update={"recipe": "account-source-layers/v4", "summaries": catalog}
-        ),
-    )
+    projection = project_source(checked, request.projection.with_summaries(catalog))
     return ScalaSummaryImportResult(
         archive_version=model.schema_version,
         archive_sha256=archive_sha,

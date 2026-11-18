@@ -18,6 +18,7 @@ from pydantic import (
     model_validator,
 )
 
+from .entity_membership import EntityMembership, _expand_entity_memberships
 from .hierarchy import HierarchySpec, build_hierarchy
 from .model import Digest, Model, Name, Support, _validate_instance, contained_in, text_evidence
 from .rich_account import RichAccount, SupportedAccount, require_text_account
@@ -80,12 +81,40 @@ class SourceProjectionPolicy(Model):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "if": {
-                "required": ["recipe"],
-                "properties": {"recipe": {"const": "account-source-layers/v4"}},
-            },
-            "then": {"required": ["summaries"], "properties": {"summaries": {"type": "object"}}},
-            "else": {"not": {"required": ["summaries"]}},
+            "allOf": [
+                {
+                    "if": {
+                        "required": ["recipe"],
+                        "properties": {"recipe": {"const": "account-source-layers/v4"}},
+                    },
+                    "then": {
+                        "required": ["summaries"],
+                        "properties": {"summaries": {"type": "object"}},
+                    },
+                },
+                {
+                    "if": {
+                        "required": ["recipe"],
+                        "properties": {"recipe": {"const": "account-source-layers/v5"}},
+                    },
+                    "then": {"required": ["entity_memberships"]},
+                    "else": {"not": {"required": ["entity_memberships"]}},
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "recipe": {
+                                "enum": [
+                                    "account-source-layers/v1",
+                                    "account-source-layers/v2",
+                                    "account-source-layers/v3",
+                                ]
+                            }
+                        },
+                    },
+                    "then": {"not": {"required": ["summaries"]}},
+                },
+            ]
         }
     )
     recipe: Literal[
@@ -93,9 +122,11 @@ class SourceProjectionPolicy(Model):
         "account-source-layers/v2",
         "account-source-layers/v3",
         "account-source-layers/v4",
+        "account-source-layers/v5",
     ] = "account-source-layers/v1"
     hierarchy: HierarchySpec | None = None
     summaries: SegmentSummaries | None = None
+    entity_memberships: tuple[EntityMembership, ...] = ()
     scoring_documents: tuple[Name, ...] = ()
     # Each situation has at most one declared primary row parent. Row/scene parents
     # already live in the account. Generic situation part_of is deliberately not read.
@@ -109,7 +140,13 @@ class SourceProjectionPolicy(Model):
             if self.summaries is None:
                 raise ValueError("source projection v4 requires a segment summary catalog")
         elif "summaries" in self.model_fields_set or self.summaries is not None:
-            raise ValueError("summaries field requires source projection v4")
+            if self.recipe != "account-source-layers/v5":
+                raise ValueError("summaries field requires source projection v4 or v5")
+        if self.recipe == "account-source-layers/v5":
+            if "entity_memberships" not in self.model_fields_set:
+                raise ValueError("source projection v5 requires explicit entity memberships")
+        elif "entity_memberships" in self.model_fields_set or self.entity_memberships:
+            raise ValueError("entity memberships field requires source projection v5")
         if self.recipe == "account-source-layers/v1":
             if "hierarchy" in self.model_fields_set or self.hierarchy is not None:
                 raise ValueError("hierarchy field requires source projection v2")
@@ -126,9 +163,24 @@ class SourceProjectionPolicy(Model):
         data: dict[str, Any] = handler(self)
         if self.recipe == "account-source-layers/v1":
             data.pop("hierarchy", None)
-        if self.recipe != "account-source-layers/v4":
+        if self.recipe not in ("account-source-layers/v4", "account-source-layers/v5"):
             data.pop("summaries", None)
+        if self.recipe != "account-source-layers/v5":
+            data.pop("entity_memberships", None)
         return data
+
+    def with_summaries(self, catalog: SegmentSummaries) -> SourceProjectionPolicy:
+        """Attach a checked summary catalog, upgrading legacy projection recipes to v4."""
+        checked = _validate_instance(SourceProjectionPolicy, self)
+        recipe = (
+            checked.recipe
+            if checked.recipe == "account-source-layers/v5"
+            else "account-source-layers/v4"
+        )
+        return _validate_instance(
+            SourceProjectionPolicy,
+            checked.model_copy(update={"recipe": recipe, "summaries": catalog}),
+        )
 
 
 class SourceNode(Model):
@@ -157,6 +209,7 @@ class SourceProjection(Model):
         "storymodel.source-projection/v2",
         "storymodel.source-projection/v3",
         "storymodel.source-projection/v4",
+        "storymodel.source-projection/v5",
     ] = "storymodel.source-projection/v1"
     account_sha256: Digest
     policy: SourceProjectionPolicy
@@ -384,7 +437,20 @@ def _project_source_and_supports(
         )
     for a, b in _cover(before):
         add("world-time", a, b)
-    entities = {s.id: {p.entity for p in s.participants} for s in situations.values()}
+    direct_entities = {s.id: {p.entity for p in s.participants} for s in situations.values()}
+    if selected.entity_memberships:
+        expansions = _expand_entity_memberships(
+            checked,
+            selected.entity_memberships,
+            "source",
+            (entity for members in direct_entities.values() for entity in members),
+        )
+        entities = {
+            anchor: set().union(*(expansions[entity] for entity in direct)) if direct else set()
+            for anchor, direct in direct_entities.items()
+        }
+    else:
+        entities = direct_entities
     by_entity: dict[str, list[str]] = defaultdict(list)
     for anchor, entity_ids in entities.items():
         for entity in entity_ids:
@@ -418,6 +484,8 @@ def _project_source_and_supports(
         schema_version=(
             "storymodel.source-projection/v4"
             if selected.recipe == "account-source-layers/v4"
+            else "storymodel.source-projection/v5"
+            if selected.recipe == "account-source-layers/v5"
             else "storymodel.source-projection/v3"
             if selected.recipe == "account-source-layers/v3"
             else "storymodel.source-projection/v2"

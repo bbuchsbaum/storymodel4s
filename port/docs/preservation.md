@@ -1491,6 +1491,9 @@ source importer recovers scoped interval claims and directly evidenced, same-con
 explicit causes. It keeps other causal claims individually inspectable with their
 original subtype and provenance. Live support for these causal subtypes, the
 other archive relation layers, qualified events and inferred-summary premise
-bindings remains open.
+bindings remains open. Source import v3 now carries explicit group memberships into
+entity continuity and retains `PartOf`, `SameAs`, custom relations and qualified
+membership claims for inspection. The same expanded cast drives trajectory turnover
+and sparse source transitions.
 [Source-account example](local-evidence.md#build-a-source-account-from-a-scala-archive) ·
 [Scala graph validation](../evidence/scala-source-import/README.md). [Runnable import](local-evidence.md#import-a-scala-text-model-archive) · [Scala archive writers](../evidence/scala-summary-import/RERUN.md)
