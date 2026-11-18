@@ -503,3 +503,7 @@ A membership needs one detail carrying at least half its address weight for that
 ## Interview situation profiles (v1, provisional)
 
 Select individual details by their target address share before building the sparse situation graph. Expanding a target response into all its details can pull an unrelated episode into the graph. Preserve directed claims for inspection and use weak connectivity for the fragmentation measure. The complement count divided by the node count computes the fraction outside the largest component directly. A separate structural-readings artifact keeps this optional annotation off the unit-profile and traditional-scoring paths. [Measures and workflow](interview.md#measure-situation-structure)
+
+## Interview phenomenology (v1, provisional)
+
+Attach first-person cues and source statements directly to evidenced responses. Copying a response-level cue to every detail tied the availability of language measurements to the detail extractor. Give each cue strand its own observed denominator and carry the searched source vocabulary. Record every matching English phrase because a response can mention several sources. Preserve an explicit reliving, vividness or confidence rating on its reported scale, independently of language cues. [Workflow and definitions](interview.md#profile-experiential-evidence)

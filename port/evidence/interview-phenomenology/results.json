@@ -1,0 +1,134 @@
+{
+  "schema": "storymodel4s/interview-phenomenology-jvm-witness/v1",
+  "referenceSha": "2ea4ad3d93b04095b068bf4d8471f7cbf3dfd588",
+  "input": [
+    {
+      "unit": "direct",
+      "id": "direct-a",
+      "firstPerson": true,
+      "sourceMonitoring": "DirectMemory",
+      "experientialSourceMonitoring": [
+        "DirectMemory",
+        "Photo"
+      ],
+      "detailRating": {
+        "state": "Observed",
+        "value": 5.0
+      }
+    },
+    {
+      "unit": "direct",
+      "id": "direct-b",
+      "firstPerson": false,
+      "sourceMonitoring": "DirectMemory",
+      "experientialSourceMonitoring": [
+        "DirectMemory"
+      ],
+      "detailRating": null
+    },
+    {
+      "unit": "inferred",
+      "id": "inferred-a",
+      "firstPerson": false,
+      "sourceMonitoring": "Inference",
+      "experientialSourceMonitoring": [
+        "Inference",
+        "Unknown"
+      ],
+      "detailRating": null
+    },
+    {
+      "unit": "uncued",
+      "id": "uncued-a",
+      "firstPerson": false,
+      "sourceMonitoring": null,
+      "experientialSourceMonitoring": [],
+      "detailRating": null
+    }
+  ],
+  "participantUnits": 5,
+  "ratings": {
+    "reliving": {
+      "state": "Observed",
+      "value": 0.0
+    }
+  },
+  "output": {
+    "explicitRating": {
+      "state": "Observed",
+      "value": 0.0
+    },
+    "firstPersonRate": {
+      "state": "Observed",
+      "value": 0.3333333333333333
+    },
+    "firstPersonCoverage": {
+      "eligible": 5,
+      "observed": 3
+    },
+    "sourceMonitoringUnitCounts": {
+      "DirectMemory": 1,
+      "Inference": 1,
+      "Photo": 1,
+      "Unknown": 1
+    },
+    "sourceMonitoringRate": {
+      "state": "Observed",
+      "value": 0.6666666666666666
+    },
+    "sourceMonitoringCoverage": {
+      "eligible": 5,
+      "observed": 3
+    }
+  },
+  "ratingWithoutAssessments": {
+    "participantUnits": 2,
+    "ratings": {
+      "reliving": {
+        "state": "Observed",
+        "value": 4.0
+      }
+    },
+    "output": {
+      "explicitRating": {
+        "state": "Observed",
+        "value": 4.0
+      },
+      "firstPersonRate": {
+        "state": "Missing",
+        "reason": "Excluded"
+      },
+      "firstPersonCoverage": {
+        "eligible": 2,
+        "observed": 0
+      },
+      "sourceMonitoringUnitCounts": {},
+      "sourceMonitoringRate": {
+        "state": "Missing",
+        "reason": "Excluded"
+      },
+      "sourceMonitoringCoverage": {
+        "eligible": 2,
+        "observed": 0
+      }
+    }
+  },
+  "lexicalInduction": {
+    "input": {
+      "joinedCueFragments": [
+        "I remember",
+        "photo",
+        "my mom said"
+      ]
+    },
+    "output": {
+      "assessmentCount": 2,
+      "firstPersonFlags": [
+        true
+      ],
+      "monitoringKinds": [
+        "Hearsay"
+      ]
+    }
+  }
+}

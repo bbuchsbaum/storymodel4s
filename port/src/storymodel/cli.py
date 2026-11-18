@@ -938,19 +938,27 @@ def main(argv: list[str] | None = None) -> int:
             calibration.add_argument("--output")
         else:
             calibration.add_argument("result", type=Path)
-    for name in ("prepare-interview", "verify-interview"):
-        interview = commands.add_parser(
-            name, help="prepare or verify one participant's interview units"
-        )
+    interview_commands = {
+        "prepare-interview": "prepare one participant's interview units",
+        "verify-interview": "verify prepared interview units",
+        "scan-interview-cues": "locate English first-person and source cues in participant speech",
+        "profile-interview-experience": "measure response-level cues and retain reported ratings",
+        "verify-interview-experience": "verify a saved interview experience profile",
+    }
+    for name, help_text in interview_commands.items():
+        interview = commands.add_parser(name, help=help_text)
         interview.add_argument("protocol", type=Path)
         interview.add_argument("transcript", type=Path)
         interview.add_argument("participant")
         interview.add_argument("--boundary", choices=("turn", "transcript"), default="turn")
         if name == "prepare-interview":
             interview.add_argument("--account-only", action="store_true")
-            interview.add_argument("--output")
-        else:
+        if name in ("profile-interview-experience", "verify-interview-experience"):
+            interview.add_argument("readings", type=Path)
+        if name.startswith("verify-"):
             interview.add_argument("result", type=Path)
+        else:
+            interview.add_argument("--output")
     score_commands = ("score-interview", "verify-interview-scores")
     profile_commands = ("profile-interview", "verify-interview-profile")
     for name in (*score_commands, *profile_commands):
@@ -1061,7 +1069,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 ai_result = score_interview(*score_inputs, policy=ai_policy, boundary=args.boundary)
                 emit(ai_result.model_dump(mode="json"), args.output)
-        elif args.command in ("prepare-interview", "verify-interview"):
+        elif args.command in interview_commands:
             from .interview import prepare_interview, verify_interview
             from .interview_protocol import InterviewProtocol
 
@@ -1071,7 +1079,41 @@ def main(argv: list[str] | None = None) -> int:
             if protocol.export_permission != "allowed":
                 raise PermissionError("protocol denies transcript export")
             transcript = args.transcript.read_bytes()
-            if args.command == "verify-interview":
+            if args.command == "scan-interview-cues":
+                from .interview_phenomenology import scan_interview_cues
+
+                scan = scan_interview_cues(
+                    protocol, transcript, args.participant, boundary=args.boundary
+                )
+                emit(scan.model_dump(mode="json"), args.output)
+            elif args.command in ("profile-interview-experience", "verify-interview-experience"):
+                from .interview_phenomenology import (
+                    ExperientialReadings,
+                    profile_interview_experience,
+                    verify_interview_experience,
+                )
+
+                cues = ExperientialReadings.model_validate_json(
+                    canonical(strict_json(args.readings.read_bytes()))
+                )
+                if cues.export_permission != "allowed":
+                    raise PermissionError("experiential readings deny export")
+                if args.command == "verify-interview-experience":
+                    experience = verify_interview_experience(
+                        protocol,
+                        transcript,
+                        args.participant,
+                        cues,
+                        args.result.read_bytes(),
+                        boundary=args.boundary,
+                    )
+                    emit({"valid": True, "readings_sha256": experience.readings_sha256}, None)
+                else:
+                    experience = profile_interview_experience(
+                        protocol, transcript, args.participant, cues, boundary=args.boundary
+                    )
+                    emit(experience.model_dump(mode="json"), args.output)
+            elif args.command == "verify-interview":
                 checked_interview = verify_interview(
                     protocol,
                     transcript,

@@ -109,3 +109,31 @@ In Python, use `StructuralReadings.bind` and `profile_interview_structure` in `s
 For a perceptual reading, an explicit `situation: null` means the annotator identified nonsituational perceptual content. It counts once per response for that modality, even when the account groups several details under one event. Use an `unassessed` reading if the content is unknown. A supplied situation ID instead counts once per situation for that modality.
 
 Each component lists its member IDs. The source and target of each edge, its supporting detail, and the detail IDs behind each anchor remain inspectable. Graph fractions are conditional on the observed target situations and are unavailable for an empty graph. `unassessed` records target details with a missing structural interpretation. A `no-situation` reading records an assessed detail with nonsituational content. The profile does not estimate an interview’s true fragmentation from missing readings. [JVM inputs and outputs](../evidence/interview-structure/RERUN.md)
+
+## Profile experiential evidence
+
+A participant may explicitly rate reliving, vividness or confidence. Those reports and the language used in the interview answer different questions. The experience profile preserves the reports in their original scales and measures two language cues over the participant’s responses. It needs a protocol and transcript. You can use it before extracting details or assigning episodes.
+
+From `port/`, run the supplied-coding example on the synthetic interview prepared above.
+
+```sh
+interview=data/interview-example
+experience=data/interview-experience
+python examples/interview_phenomenology.py "$interview" "$experience"
+storymodel verify-interview-experience "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$experience/readings.json" "$experience/profile.json"
+storymodel scan-interview-cues "$interview/protocol.json" "$interview/transcript.txt" P \
+  --output "$experience/lexical.json"
+storymodel profile-interview-experience "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$experience/lexical.json" --output "$experience/lexical-profile.json"
+```
+
+**Supplied coding.** Use `ExperientialReadings.bind` to attach a `UnitCues` record to a selected response. Record the UTF-16 span of each first-person cue and each identified source statement. The source vocabulary includes direct memory, inference, hearsay, photo, diary, family story, rehearsal and explicitly unknown source. Supply `source_kinds` if your coding protocol searches a subset. A response mentioning a photo twice counts once for photo. A response mentioning a photo and hearsay counts once for each kind and once toward the overall source-cue rate.
+
+Each strand has its own denominator. An empty array means the response was checked for that strand and no cue was found. A null field means unchecked. An omitted response remains in the eligible population. In the supplied example, one of two responses has a first-person cue. Only one response was checked for source statements, and it contains one. The two rates are therefore 1/2 and 1/1. The participant’s explicit reliving rating remains zero.
+
+**Participant reports.** `ReportedRating` records a finite value, a scale name and a source such as a questionnaire item. Optional scale bounds are checked together. An optional `RatingCitation` must resolve to a span inside the identified response. An external form reference records the annotator’s provenance assertion. Replay checks the supplied artifact and transcript. `UnavailableRating` distinguishes a missing response from an inapplicable item and retains the reason. An omitted rating is unsupplied. No language cue generates a rating.
+
+**English lexical scan.** `scan_interview_cues` applies the English expressions retained from Scala to every selected response. It keeps the exact spans of all matches, including several source kinds on the same response. The pinned JVM extractor returned hearsay alone for a response matching hearsay, photo and direct-memory expressions. Python retains all three and counts the response once. A cue must be a complete word or phrase within one response on the original transcript. The method identifier `english-cues/v1` and its three source kinds travel with the result. Its rates describe matched expressions: a mention of a picture can match even if the participant never used the picture to recall the event. Use supplied coding for an adjudicated interpretation. The scan and supplied profiles can cover different populations if an annotator left responses unchecked.
+
+`profile_interview_experience` and `verify_interview_experience` rebuild participant ownership and check every citation. For a recorded lexical scan they also regenerate the matches. CLI export requires the protocol and readings to allow it. [Pinned Scala comparison](../evidence/interview-phenomenology/RERUN.md)
