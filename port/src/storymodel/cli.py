@@ -903,9 +903,50 @@ def main(argv: list[str] | None = None) -> int:
             organization.add_argument("--output")
         if name == "organize-accounts":
             organization.add_argument("--inference")
+    for name in ("replay-parser", "verify-parser-replay"):
+        recorded_parser = commands.add_parser(
+            name, help="admit recorded parser charts on the original text axis"
+        )
+        for argument in ("account", "binding", "request", "response"):
+            recorded_parser.add_argument(argument)
+        if name == "verify-parser-replay":
+            recorded_parser.add_argument("result")
+        else:
+            recorded_parser.add_argument("--inventory-only", action="store_true")
+            recorded_parser.add_argument("--output")
     args = parser.parse_args(argv)
     try:
-        if args.command == "example":
+        if args.command in ("replay-parser", "verify-parser-replay"):
+            from .parser_replay import (
+                ParserBinding,
+                ParserReplay,
+                replay_parser,
+                verify_parser_replay,
+            )
+
+            parser_account = read_supported_account(Path(args.account))
+            if args.command == "replay-parser" and parser_account.export_permission != "allowed":
+                raise PermissionError("producer denies parser evidence export")
+            binding = ParserBinding.model_validate_json(
+                canonical(strict_json(Path(args.binding).read_bytes()))
+            )
+            request_bytes = Path(args.request).read_bytes()
+            response_bytes = Path(args.response).read_bytes()
+            if args.command == "verify-parser-replay":
+                stored = ParserReplay.model_validate_json(
+                    canonical(strict_json(Path(args.result).read_bytes()))
+                )
+                verified = verify_parser_replay(
+                    parser_account, binding, request_bytes, response_bytes, stored
+                )
+                emit({"valid": True, "binding_sha256": verified.binding_sha256}, None)
+            else:
+                admitted = replay_parser(parser_account, binding, request_bytes, response_bytes)
+                emit(
+                    (admitted.charts if args.inventory_only else admitted).model_dump(mode="json"),
+                    args.output,
+                )
+        elif args.command == "example":
             emit(example_account().model_dump(mode="json"), args.output)
         elif args.command in (
             "organization-readout",
