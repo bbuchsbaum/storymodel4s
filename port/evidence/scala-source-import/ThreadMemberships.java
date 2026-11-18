@@ -51,6 +51,6 @@ class ThreadMemberships {
       .toOption().get();
     var checked = StoryValidator$.MODULE$.validate(regenerated);
     if (checked.validated().isEmpty()) throw new IllegalArgumentException(checked.report().toString());
-    Files.writeString(Path.of(args[1]), codec.encode(checked.validated().get()) + "\\n");
+    Files.writeString(Path.of(args[1]), codec.encode(checked.validated().get()) + "\n");
   }
 }
