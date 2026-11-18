@@ -265,3 +265,11 @@ and run the two commands below.
 storymodel evidence-features account.json spec.json --output features.json
 storymodel verify-evidence-features account.json spec.json features.json
 ```
+
+To characterize the propositions in an existing `proposition_reference` result, use its
+recall account and check that the account digest matches `placement.recall_sha256`.
+For one utterance, set `targets=tuple(c.situation for c in placement.units[0].claims)`.
+Each feature row then joins to the corresponding reference by the situation ID and retains
+the same citations. With the two-proposition example and a synthetic norm of 2 for PP and
+8 for QQ, each claim had one measured word in three eligible words. Their means were 2
+and 8 even though both claims belonged to the same utterance.
