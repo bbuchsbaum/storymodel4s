@@ -26,9 +26,9 @@ from .source_transitions import (
 class ScalaSummaryImportRequest(Model):
     """Pin both input snapshots and any explicit occurrence correspondences."""
 
-    schema_version: Literal["storymodel.scala-summary-import-request/v1"] = (
-        "storymodel.scala-summary-import-request/v1"
-    )
+    schema_version: Literal[
+        "storymodel.scala-summary-import-request/v1", "storymodel.scala-summary-import-request/v2"
+    ] = "storymodel.scala-summary-import-request/v1"
     account_sha256: Digest
     archive_sha256: Digest
     document: Name
@@ -46,10 +46,14 @@ class ScalaSummaryImportRequest(Model):
         document: str,
         bindings: Mapping[str, str] | None = None,
         projection: SourceProjectionPolicy | None = None,
+        bind_recovered_premises: bool = False,
     ) -> ScalaSummaryImportRequest:
         """Declare the target document; supplied bindings must pass the same geometry checks."""
         checked = require_text_account(source)
         return cls(
+            schema_version="storymodel.scala-summary-import-request/v2"
+            if bind_recovered_premises
+            else "storymodel.scala-summary-import-request/v1",
             account_sha256=digest(checked.model_dump(mode="json")),
             archive_sha256=sha256(archive).hexdigest(),
             document=document,
@@ -83,9 +87,9 @@ class ImportedSegment(Model):
 class ScalaSummaryImportResult(Model):
     """The projection consumed by inference and one accountable outcome per archive segment."""
 
-    schema_version: Literal["storymodel.scala-summary-import/v1"] = (
-        "storymodel.scala-summary-import/v1"
-    )
+    schema_version: Literal[
+        "storymodel.scala-summary-import/v1", "storymodel.scala-summary-import/v2"
+    ] = "storymodel.scala-summary-import/v1"
     archive_version: Name
     archive_sha256: Digest
     request_sha256: Digest
@@ -182,17 +186,25 @@ def _bind(
 
 
 def _transfer(
-    segment: ScalaSegment, document: str, archive_sha: str
+    segment: ScalaSegment,
+    document: str,
+    archive_sha: str,
+    claim_ids: Mapping[str, str],
 ) -> tuple[SegmentSummary | None, ImportStatus]:
     claim = segment.summary
     if not isinstance(claim, ScalaStated):
         return claim, "imported"
     if claim.meta.status == "human-adjudicated":
         return None, "unknown-adjudicator"
-    if any(e.upstream for e in claim.meta.evidence) or claim.meta.status in (
-        "structurally-derived",
-        "world-knowledge-inferred",
-        "linguistically-entailed",
+    upstream = {p for e in claim.meta.evidence for p in e.upstream}
+    if any(p not in claim_ids for p in upstream) or (
+        not upstream
+        and claim.meta.status
+        in (
+            "structurally-derived",
+            "world-knowledge-inferred",
+            "linguistically-entailed",
+        )
     ):
         return None, "unbound-premises"
     supports = []
@@ -206,14 +218,15 @@ def _transfer(
                     document=document, spans=tuple(Span(start=a, end=b) for a, b in coordinates)
                 )
             )
-    if not supports:
+    if not supports and (not upstream or claim.meta.status == "surface-explicit"):
         return None, "no-direct-evidence"
     return StatedSummary(
         text=claim.text,
         status=claim.meta.status,
         evidence=tuple(supports),
+        premises=tuple(sorted({claim_ids[p] for p in upstream})),
         origin=f"scala:{archive_sha}:{claim.meta.id}",
-        procedure="scala-summary-import/v1",
+        procedure="scala-summary-import/v2" if upstream else "scala-summary-import/v1",
         credence=claim.meta.credence,
         alternatives=claim.alternatives,
     ), "imported"
@@ -226,12 +239,50 @@ def import_scala_summaries(
     checked = require_text_account(source)
     account_sha = digest(checked.model_dump(mode="json"))
     archive_sha = sha256(archive).hexdigest()
+    claim_ids: dict[str, str] = {}
+    recovered_targets: dict[str, str] | None = None
     if request is not None:
         request = _validate_instance(ScalaSummaryImportRequest, request)
         if (request.account_sha256, request.archive_sha256) != (account_sha, archive_sha):
             raise ValueError(
                 "Scala summary import request belongs to a different account or archive"
             )
+        if request.schema_version == "storymodel.scala-summary-import-request/v2":
+            # Reconstruct the owners from the same bytes before allowing an archived
+            # claim ID to resolve. Coincident text coordinates cannot establish ownership.
+            from .scala_source_import import _import_source
+
+            recovered = _import_source(
+                archive, checked.export_permission, "storymodel.scala-source-import/v4"
+            )
+            if recovered.account != checked or request.document != recovered.summaries.document:
+                raise ValueError(
+                    "archive premises require the exact reconstructed source account and document"
+                )
+            default_projection = request.projection == SourceProjectionPolicy(
+                recipe="account-source-layers/v3"
+            )
+            if (
+                default_projection
+                or request.projection.hierarchy == recovered.summaries.projection.policy.hierarchy
+            ):
+                recovered_targets = {
+                    row.segment.id: row.target
+                    for row in recovered.summaries.segments
+                    if row.target is not None
+                }
+                if any(
+                    recovered_targets.get(key) != target for key, target in request.bindings.items()
+                ):
+                    raise ValueError(
+                        "explicit binding disagrees with the recovered segment occurrence"
+                    )
+            if default_projection:
+                # Recover primary memberships even for segments with identical spans.
+                return recovered.summaries.model_copy(
+                    update={"request_sha256": digest(request.model_dump(mode="json"))}
+                )
+            claim_ids = recovered.bindings._summary_premises()
     model = parse_scala_text_model(archive)
     documents = [
         d.id for d in checked.documents if d.side == "source" and d.text == model.canonical_text
@@ -247,8 +298,19 @@ def import_scala_summaries(
     if request.document not in documents:
         raise ValueError("selected source document differs from the Scala canonical edition")
     base, supports = _project_source_and_supports(checked, request.projection)
-    bound, ambiguous = _bind(model, request, base, supports)
-    return _apply_summary_bindings(checked, model, request, bound, ambiguous)
+    if recovered_targets is None:
+        bound, ambiguous = _bind(model, request, base, supports)
+    else:
+        bound, ambiguous = recovered_targets, set()
+    return _apply_summary_bindings(
+        checked,
+        model,
+        request,
+        bound,
+        ambiguous,
+        claim_ids,
+        recovered_primary=recovered_targets is not None,
+    )
 
 
 def _apply_summary_bindings(
@@ -257,6 +319,9 @@ def _apply_summary_bindings(
     request: ScalaSummaryImportRequest,
     bound: dict[str, str],
     ambiguous: set[str],
+    claim_ids: Mapping[str, str],
+    *,
+    recovered_primary: bool = False,
 ) -> ScalaSummaryImportResult:
     """Apply proven occurrence bindings from either an external or archive-built hierarchy."""
     account_sha, archive_sha = request.account_sha256, request.archive_sha256
@@ -270,8 +335,10 @@ def _apply_summary_bindings(
         if target is None:
             status = "ambiguous" if old in ambiguous else "unmatched"
         else:
-            matching = "explicit" if old in request.bindings else "unique-support"
-            summary, status = _transfer(segment, request.document, archive_sha)
+            matching = (
+                "explicit" if recovered_primary or old in request.bindings else "unique-support"
+            )
+            summary, status = _transfer(segment, request.document, archive_sha, claim_ids)
             if summary is not None:
                 if target in entries:
                     status = (
@@ -287,6 +354,9 @@ def _apply_summary_bindings(
     catalog = SegmentSummaries(account_sha256=account_sha, entries=entries)
     projection = project_source(checked, request.projection.with_summaries(catalog))
     return ScalaSummaryImportResult(
+        schema_version="storymodel.scala-summary-import/v2"
+        if request.schema_version == "storymodel.scala-summary-import-request/v2"
+        else "storymodel.scala-summary-import/v1",
         archive_version=model.schema_version,
         archive_sha256=archive_sha,
         request_sha256=digest(request.model_dump(mode="json")),

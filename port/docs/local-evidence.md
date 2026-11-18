@@ -235,7 +235,8 @@ provenance remain in the claim bindings. Inspect `source.retained_causal` for
 other causal records, including enabling, preventing and terminating claims,
 and the reason each stayed outside inference. `source.archive_only` counts these
 records, populated auxiliary hierarchies, other relation layers, trajectories
-and feature layers. Version 1 and 2 receipts replay with their original coverage.
+and feature layers. Source import receipts through version 3 replay with their
+original coverage.
 
 Input that would collapse distinct node identities, discard a live event qualifier
 or attach a child outside its parent's exact coverage fails construction. An archive
@@ -309,9 +310,11 @@ An existing Python description survives a conflicting import.
 
 Each row retains the archived segment, including its claim metadata, evidence
 identifiers and units. A stated summary can enter scoring with direct text evidence.
-Claims citing upstream Scala IDs or requiring an identifiable human adjudicator
-remain inspectable until those identities can be bound. They do not become empty
-summaries. Scala permits zero-width text spans. An archived segment carrying one
+Source import v4 also resolves upstream claim IDs for reconstructed situations,
+temporal claims, live causes and literal time or manner phrases. Every cited
+claim must resolve. A missing owner leaves the complete summary inspectable as
+`unbound-premises`. A human-adjudicated summary still requires an identifiable
+adjudicator. Scala permits zero-width text spans. An archived segment carrying one
 remains unmatched, and a summary citing one remains inspectable with the status
 `empty-evidence-span`. The importer checks the source, atlas and segment records it consumes.
 Unrelated graph layers retain their Scala validation boundary.
@@ -322,6 +325,34 @@ storymodel verify-scala-summaries source.json model.json imported.json
 ```
 
 Pass `--spec bindings.json` to both commands for an explicit import request.
+
+### Trace a summary through its premises
+
+The JVM fixture below has a summary with no direct text citation. It cites two
+situations and their two circumstances. The importer verifies each literal phrase
+against its UTF-16 selectors, the claim's own evidence and its situation. It
+retains normalized or unsupported labels in `circumstance_records` with a reason.
+A time phrase supplies wording, without assigning a numeric clock value.
+
+```python
+from pathlib import Path
+from storymodel.scala_source_import import import_scala_source
+
+raw = Path("evidence/scala-source-import/summary-premises-0.7.0.json").read_bytes()
+source = import_scala_source(raw)
+root = next(row for row in source.summaries.segments if row.segment.id.endswith(":root"))
+summary = source.summaries.projection.policy.summaries.entries[root.target]
+assert summary.status == "linguistically-entailed"
+assert len(summary.premises) == 4 and summary.evidence == ()
+assert {(c.kind, c.label) for c in source.account.circumstances} == {("manner", "ca"), ("time", "ed")}
+```
+
+For a separate summary import, pass `bind_recovered_premises=True` to
+`ScalaSummaryImportRequest.for_source` and give the same request to
+`import_scala_summaries` and `verify_scala_summary_import`. This mode checks
+the supplied account against a fresh reconstruction and uses the producer's
+primary segment identities by default. The ordinary independent-account
+import continues to match segments by checked support and primary ancestry.
 
 ### Lexical retrieval
 

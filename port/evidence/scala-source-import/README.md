@@ -74,3 +74,36 @@ java --class-path "$classpath" "$evidence/CheckArchive.java" "$evidence/groups-0
 cmp reproduced.json "$evidence/groups-0.7.0.json"
 java --class-path "$classpath" "$evidence/GroupContinuity.java" "$evidence/groups-0.7.0.json"
 ```
+
+`summary-premises-0.7.0.json` is the same synthetic `caused` archive, retained from
+`groups-0.7.0.json` with no new story text. It preserves source ID
+`story:35e1036abb38`, the original occurrence IDs
+`segment-summary-archive:event`, `condition`, and `outcome`, and segment IDs `scene` and
+`segment-summary-archive:root`.
+
+It adds two distinct surface-explicit circumstance claims. The `Manner` row belongs to
+`segment-summary-archive:event`, has literal label `ca`, and uses exactly that situation's
+`[0, 2)` support. The `Time` row belongs to `outcome`, has literal label `ed`, and uses
+exactly that situation's `[4, 6)` support. Their claim/evidence ID pairs are
+`cause-manner-circumstance` / `cause-manner-circumstance-evidence` and
+`outcome-time-circumstance` / `outcome-time-circumstance-evidence`, respectively. The
+existing situation claim IDs are `cause-claim` and `outcome-claim`.
+
+The stated root summary remains `violetmarker`, but its claim
+`segment-summary-archive:summary` is now `LinguisticallyEntailed`. Its sole evidence,
+`segment-summary-archive:evidence:summary-premises`, has no direct spans and cites only
+the four upstream premise claims: `cause-claim`, `cause-manner-circumstance`,
+`outcome-claim`, and `outcome-time-circumstance`. Thus the synthetic summary's provenance
+records both its situation premises and the separate Time/Manner premise class, without
+mistaking either circumstance for a participant or source text.
+
+The following uses the pinned JVM canonical writer, not a Python re-encoder. In the
+standalone clone at `14f713ad469e24ca567b7a0d8e17c21f6392ed90`, after the classpath has
+been exported as above:
+
+```sh
+evidence=../storymodel4s/port/evidence/scala-source-import
+classpath=$(cat fixtures/.jvm/target/streams/test/fullClasspath/_global/streams/export)
+java --class-path "$classpath" "$evidence/CheckArchive.java" "$evidence/summary-premises-0.7.0.json" reproduced.json
+cmp reproduced.json "$evidence/summary-premises-0.7.0.json"
+```

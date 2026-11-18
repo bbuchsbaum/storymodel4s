@@ -13,11 +13,13 @@ from .chronology import TemporalClaim
 from .entity_membership import EntityMembership
 from .hierarchy import HierarchyGroup, HierarchyRef, HierarchySpec, build_hierarchy
 from .model import Document, Evidence, Recipe, Relation, acyclic
-from .rich_account import RichAccount
+from .rich_account import Circumstance, RichAccount
 from .scala_source_nodes import SourceNodeBindings, build_source_nodes, text_support_for
 from .scala_source_relations import (
+    ArchiveCircumstance,
     RetainedCausalClaim,
     RetainedEntityClaim,
+    build_circumstances,
     build_entity_memberships,
     build_source_relations,
 )
@@ -56,6 +58,7 @@ ImportVersion = Literal[
     "storymodel.scala-source-import/v1",
     "storymodel.scala-source-import/v2",
     "storymodel.scala-source-import/v3",
+    "storymodel.scala-source-import/v4",
 ]
 
 
@@ -75,6 +78,9 @@ class ScalaSourceImport(Model):
     retained_entity_relations: tuple[RetainedEntityClaim, ...] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    circumstance_records: tuple[ArchiveCircumstance, ...] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def check_receipt_version(self) -> Self:
@@ -83,9 +89,14 @@ class ScalaSourceImport(Model):
         ):
             raise ValueError("retained causal records require receipt v2 or later")
         if (self.retained_entity_relations is not None) != (
-            self.schema_version == "storymodel.scala-source-import/v3"
+            self.schema_version
+            in ("storymodel.scala-source-import/v3", "storymodel.scala-source-import/v4")
         ):
-            raise ValueError("retained entity relations require receipt v3")
+            raise ValueError("retained entity relations require receipt v3 or later")
+        if (self.circumstance_records is not None) != (
+            self.schema_version == "storymodel.scala-source-import/v4"
+        ):
+            raise ValueError("circumstance records require receipt v4")
         return self
 
 
@@ -126,11 +137,12 @@ def _memberships(
     return tuple(memberships), children
 
 
-def _archive_only(wire: dict[str, Any]) -> dict[str, int]:
+def _archive_only(wire: dict[str, Any], admitted: dict[str, int]) -> dict[str, int]:
     """Count populated layers left in the archive, using the producer's collection names."""
     relations = _object(_field(wire["graph"], "relations", "$.graph"), "$.graph.relations")
     counts = {
         f"graph.relations.{key}": len(_array(value, f"$.graph.relations.{key}"))
+        - admitted.get(key, 0)
         for key, value in relations.items()
         if key != "participants"
     }
@@ -197,7 +209,7 @@ def import_scala_source(
     archive: bytes, *, export_permission: Literal["allowed", "denied"] = "denied"
 ) -> ScalaSourceImport:
     """Recover a reusable source with scoped relations, primary nesting and summaries."""
-    return _import_source(archive, export_permission, "storymodel.scala-source-import/v3")
+    return _import_source(archive, export_permission, "storymodel.scala-source-import/v4")
 
 
 def _import_source(
@@ -209,27 +221,22 @@ def _import_source(
     doc = Document.create(model.story_id, "source", model.canonical_text)
     nodes = build_source_nodes(decoded.wire["graph"], doc, decoded.units, decoded.endpoints)
     bindings = nodes.bindings
-    archive_only = _archive_only(decoded.wire)
     retained: tuple[RetainedCausalClaim, ...] | None = None
     relations: tuple[Relation, ...] = ()
     temporal: tuple[TemporalClaim, ...] = ()
     if version != "storymodel.scala-source-import/v1":
         temporal, relations, bindings, retained = build_source_relations(decoded, nodes, doc)
-        archive_only.pop("graph.relations.temporal", None)
-        if retained:
-            archive_only["graph.relations.causal"] = len(retained)
-        else:
-            archive_only.pop("graph.relations.causal", None)
     entity_memberships: tuple[EntityMembership, ...] = ()
     retained_entities: tuple[RetainedEntityClaim, ...] | None = None
-    if version == "storymodel.scala-source-import/v3":
+    if version in ("storymodel.scala-source-import/v3", "storymodel.scala-source-import/v4"):
         entity_memberships, bindings, retained_entities = build_entity_memberships(
             decoded, bindings, doc
         )
-        if retained_entities:
-            archive_only["graph.relations.entityRelations"] = len(retained_entities)
-        else:
-            archive_only.pop("graph.relations.entityRelations", None)
+    circumstances: tuple[Circumstance, ...] = ()
+    circumstance_records: tuple[ArchiveCircumstance, ...] | None = None
+    recover_basis = version == "storymodel.scala-source-import/v4"
+    if recover_basis:
+        circumstances, bindings, circumstance_records = build_circumstances(decoded, bindings, doc)
     account_fields: dict[str, Any] = dict(
         documents=(doc,),
         units=(),
@@ -238,10 +245,15 @@ def _import_source(
         events=nodes.events,
         states=nodes.states,
         recipe=Recipe(
-            name="scala-text-source/v2" if temporal or relations else "scala-text-source/v1",
+            name="scala-text-source/v3"
+            if circumstances
+            else "scala-text-source/v2"
+            if temporal or relations
+            else "scala-text-source/v1",
             input_sha256=(doc.sha256, archive_sha),
         ),
         relations=relations,
+        circumstances=circumstances,
         export_permission=export_permission,
     )
     if temporal:
@@ -254,8 +266,10 @@ def _import_source(
     )
     account_sha = digest(account.model_dump(mode="json"))
     memberships, children = _memberships(decoded, nodes.bindings.situation_ids)
-    withheld = tuple(row.meta.id for row in (retained or ())) + tuple(
-        row.meta.id for row in (retained_entities or ())
+    withheld = (
+        tuple(row.meta.id for row in (retained or ()))
+        + tuple(row.meta.id for row in (retained_entities or ()))
+        + tuple(row.meta.id for row in (circumstance_records or ()) if row.live_id is None)
     )
     _check_claims(decoded, bindings, memberships, withheld)
     groups = []
@@ -277,6 +291,9 @@ def _import_source(
     )
     hierarchy = build_hierarchy(account, hierarchy_spec)
     request = ScalaSummaryImportRequest(
+        schema_version="storymodel.scala-summary-import-request/v2"
+        if recover_basis
+        else "storymodel.scala-summary-import-request/v1",
         account_sha256=account_sha,
         archive_sha256=archive_sha,
         document=doc.id,
@@ -289,16 +306,34 @@ def _import_source(
         if entity_memberships
         else SourceProjectionPolicy(recipe="account-source-layers/v3", hierarchy=hierarchy_spec),
     )
-    summaries = _apply_summary_bindings(account, model, request, hierarchy.groups, set())
+    summaries = _apply_summary_bindings(
+        account,
+        model,
+        request,
+        hierarchy.groups,
+        set(),
+        bindings._summary_premises() if recover_basis else {},
+    )
     return ScalaSourceImport(
         schema_version=version,
         account=account,
         bindings=bindings,
         primary_membership=memberships,
         summaries=summaries,
-        archive_only=archive_only,
+        archive_only=_archive_only(
+            decoded.wire,
+            {
+                "temporal": len(temporal),
+                "causal": len(relations),
+                "entityRelations": len(entity_memberships),
+                "circumstances": sum(
+                    row.live_id is not None for row in (circumstance_records or ())
+                ),
+            },
+        ),
         retained_causal=retained,
         retained_entity_relations=retained_entities,
+        circumstance_records=circumstance_records,
     )
 
 

@@ -1489,11 +1489,12 @@ agent, and a negative hypothetical state. Group declarations can preserve a
 producer's wider extent while checking exact child containment. The version 2
 source importer recovers scoped interval claims and directly evidenced, same-context
 explicit causes. It keeps other causal claims individually inspectable with their
-original subtype and provenance. Live support for these causal subtypes, the
-other archive relation layers, qualified events and inferred-summary premise
-bindings remains open. Source import v3 now carries explicit group memberships into
+original subtype and provenance. Live support for these causal subtypes, other
+archive relation layers and qualified events remains open. Source import v3 carries explicit group memberships into
 entity continuity and retains `PartOf`, `SameAs`, custom relations and qualified
 membership claims for inspection. The same expanded cast drives trajectory turnover
-and sparse source transitions.
+and sparse source transitions. Version 4 recovers literal time and manner phrases
+and translates summary premises to the actual recovered graph records. Archive
+claims with no corresponding live owner remain unresolved.
 [Source-account example](local-evidence.md#build-a-source-account-from-a-scala-archive) ·
 [Scala graph validation](../evidence/scala-source-import/README.md). [Runnable import](local-evidence.md#import-a-scala-text-model-archive) · [Scala archive writers](../evidence/scala-summary-import/RERUN.md)

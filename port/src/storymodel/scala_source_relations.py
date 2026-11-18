@@ -8,16 +8,19 @@ from typing import Literal, cast, get_args
 from ._base import Model, Name
 from .chronology import TemporalClaim, TemporalRelation
 from .entity_membership import EntityMembership
-from .model import Document, Relation, Support
+from .model import Document, Relation, Support, contained_in
+from .rich_account import Circumstance
 from .scala_source_nodes import SourceNodeBindings, SourceNodes, text_support_for
 from .scala_text_model import (
     ScalaClaimMeta,
+    ScalaTextInterval,
     _array,
     _claim,
     _DecodedTextArchive,
     _field,
     _id,
     _object,
+    _spans,
     _string,
 )
 
@@ -28,6 +31,9 @@ BasisGap = Literal[
     "has-upstream-premises",
 ]
 RetentionReason = BasisGap | Literal["relation-not-causes", "cross-context"]
+CircumstanceRetentionReason = (
+    BasisGap | Literal["label-not-witnessed", "label-outside-claim-evidence"]
+)
 
 
 class RetainedCausalClaim(Model):
@@ -54,6 +60,18 @@ class RetainedEntityClaim(Model):
     relation: Literal["MemberOf", "PartOf", "SameAs"] | CustomEntityRelation
     meta: ScalaClaimMeta
     reason: BasisGap | Literal["relation-not-membership"]
+
+
+class ArchiveCircumstance(Model):
+    """One archived circumstance, whether or not its literal text basis admits a live row."""
+
+    situation: Name
+    kind: Literal["time", "manner"]
+    label: str
+    support: tuple[ScalaTextInterval, ...]
+    meta: ScalaClaimMeta
+    live_id: Name | None
+    reason: CircumstanceRetentionReason | None
 
 
 _TEMPORAL_RELATIONS: dict[str, TemporalRelation] = {
@@ -89,6 +107,95 @@ def _basis_gap(meta: ScalaClaimMeta) -> BasisGap | None:
     if any(evidence.upstream for evidence in meta.evidence):
         return "has-upstream-premises"
     return None
+
+
+def _label_witnessed(label: str, support: Support, text_utf16: bytes) -> bool:
+    """Require every merged selector to be exactly the label, without crossing a text gap."""
+    label_utf16 = label.encode("utf-16-le")
+    return bool(support.spans) and all(
+        text_utf16[2 * span.start : 2 * span.end] == label_utf16 for span in support.spans
+    )
+
+
+def build_circumstances(
+    decoded: _DecodedTextArchive, bindings: SourceNodeBindings, doc: Document
+) -> tuple[tuple[Circumstance, ...], SourceNodeBindings, tuple[ArchiveCircumstance, ...]]:
+    """Project only directly witnessed Time/Manner labels while retaining every archive record."""
+    path = "$.graph.relations"
+    relations = _object(_field(decoded.wire["graph"], "relations", "$.graph"), path)
+    metadata = dict(bindings.claim_metadata)
+    owners = dict(bindings.claim_owners)
+    live: dict[str, Circumstance] = {}
+    archive: list[ArchiveCircumstance] = []
+    text_utf16 = doc.text.encode("utf-16-le")
+    for index, item in enumerate(_array(_field(relations, "circumstances", path), path)):
+        record_path = f"{path}.circumstances[{index}]"
+        record = _object(item, record_path)
+        situation = _id(_field(record, "situation", record_path), record_path + ".situation")
+        if situation not in bindings.situation_ids:
+            raise ValueError(f"{record_path} names a foreign situation")
+        kind_name = _string(_field(record, "kind", record_path), record_path + ".kind")
+        if kind_name not in ("Time", "Manner"):
+            raise ValueError("unknown archived circumstance kind")
+        kind = cast(Literal["time", "manner"], kind_name.lower())
+        label = _string(_field(record, "label", record_path), record_path + ".label")
+        support = _spans(
+            _field(record, "support", record_path),
+            record_path + ".support",
+            decoded.units,
+            decoded.endpoints,
+        )
+        meta = _claim(
+            _field(record, "meta", record_path),
+            record_path + ".meta",
+            decoded.units,
+            decoded.endpoints,
+        )
+        if meta.id in metadata:
+            raise ValueError(f"duplicate archived claim ID {meta.id!r}")
+
+        reason: CircumstanceRetentionReason | None = _basis_gap(meta)
+        normalized_support: Support | None = None
+        if reason is None and any(span.start == span.end for span in support):
+            reason = "missing-positive-text-evidence"
+        if reason is None:
+            normalized_support = text_support_for(support, doc.id)
+            if not _label_witnessed(label, normalized_support, text_utf16):
+                reason = "label-not-witnessed"
+            elif not contained_in(normalized_support, _text_evidence(meta, doc)):
+                reason = "label-outside-claim-evidence"
+
+        live_id: Name | None = None
+        if reason is None:
+            assert normalized_support is not None
+            projected = Circumstance(
+                situation=bindings.situation_ids[situation],
+                kind=kind,
+                label=label,
+                evidence=(normalized_support,),
+            )
+            # Independent archive claims can cite the same phrase at the same occurrence.
+            # The account stores its content identity once; each claim keeps its own receipt.
+            live[projected.id] = projected
+            live_id = projected.id
+            metadata[meta.id] = meta
+            owners[meta.id] = f"circumstance:{projected.id}"
+        archive.append(
+            ArchiveCircumstance(
+                situation=situation,
+                kind=kind,
+                label=label,
+                support=support,
+                meta=meta,
+                live_id=live_id,
+                reason=reason,
+            )
+        )
+    return (
+        tuple(live.values()),
+        bindings.model_copy(update={"claim_metadata": metadata, "claim_owners": owners}),
+        tuple(archive),
+    )
 
 
 def build_entity_memberships(

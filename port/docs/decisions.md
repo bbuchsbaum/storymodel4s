@@ -546,3 +546,13 @@ group eligible as neighbors. For two people who share only that group, the
 intersection has one entity and the union has three. Scala's native candidate
 index can omit this pair. Direct participant roles retain their original evidence.
 [Worked example](local-evidence.md#follow-a-person-across-a-group-occurrence)
+
+## Reconstructing summary evidence (source import v4, provisional)
+
+An archive claim ID acquires a Python premise ID through the recovered owner of
+that claim. Matching labels or overlapping spans could bind the wrong occurrence.
+A summary that cites even one unbound claim stays out of retrieval. Multiple
+archived claims about the same literal phrase retain separate provenance records
+and can ground a single account fact. The import preserves the producer's
+epistemic status and its selected wording.
+[Worked example](local-evidence.md#trace-a-summary-through-its-premises)

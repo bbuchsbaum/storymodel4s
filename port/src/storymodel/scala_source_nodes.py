@@ -86,6 +86,17 @@ class SourceNodeBindings(Model):
     entity_descriptions: dict[Name, EntityDescription]
     situation_descriptions: dict[Name, SituationDescription]
 
+    def _summary_premises(self) -> dict[str, str]:
+        """Translate only claim owners represented in the Python summary premise vocabulary."""
+        result = {}
+        for archive_claim, owner in self.claim_owners.items():
+            kind, _, key = owner.partition(":")
+            if kind == "situation":
+                result[archive_claim] = self.situation_ids[key]
+            elif kind in ("temporal", "causal", "circumstance"):
+                result[archive_claim] = key
+        return result
+
 
 class SourceNodes(Model):
     contexts: tuple[Context | ExtendedContext, ...]
