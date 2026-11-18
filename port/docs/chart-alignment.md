@@ -77,3 +77,8 @@ an unknown embedding kind, missing concept alignment or incompatible quotations.
 reports malformed quote marks with their offsets. An anchor that crosses an inner
 quotation is undecidable even if an outer quotation contains it. A quotation lying
 entirely in a gap between evidence spans does not place those spans inside speech.
+
+A pinned JVM comparison exercises the same two-level embedding path, ambiguous and cyclic
+parents, and nested quotation marks. Scala and Python agree on the ordinary nested span.
+On a span crossing the inner opening mark, Scala returns the outer quotation and Python
+reports the inner boundary. [Probe, results and rerun instructions](../evidence/chart-placement/RERUN.md)

@@ -200,3 +200,53 @@ def test_deeply_nested_content_is_iterative_and_an_unrelated_cycle_is_local():
     path = place_chart_concept(account, inv, obs.id, nodes[-1]).result
     assert tuple(s.embedding for s in path.steps) == edges
     assert all(s.holders.nodes == () and s.holders.unresolved_fillers == 0 for s in path.steps)
+
+
+def test_pinned_jvm_graph_paths_refusals_and_nested_quote_crossing():
+    from pathlib import Path
+
+    from storymodel.quotation import enclosing_quotations, scan_quotations
+
+    ref = json.loads(
+        (Path(__file__).parents[1] / "evidence/chart-placement/results.json").read_bytes()
+    )
+    cases = ref["heldChain"]
+    # A/B/C are local labels for say/think/content. Scala heldChain walks toward
+    # the root; the returned proposal orders frames from root to content.
+    names = {"A": "say", "B": "think", "C": "content"}
+    args = specimen("A B C", [("A", "speech", "B"), ("B", "belief", "C")])
+    steps = place_chart_concept(*args, "C").result.steps
+    assert [
+        (names[s.embedding.container], s.embedding.kind.value, names[s.embedding.content])
+        for s in reversed(steps)
+    ] == [(s["container"], s["kind"].lower(), s["content"]) for s in cases["ordered"]["steps"]]
+    ambiguous = place_chart_concept(
+        *specimen("A B C", [("A", "speech", "C"), ("B", "belief", "C")]), "C"
+    ).result
+    assert f"{ambiguous.reason}:{names[ambiguous.at]}" == cases["ambiguous"]["refusal"]
+    cyclic = place_chart_concept(
+        *specimen("A B", [("A", "speech", "B"), ("B", "belief", "A")]), "B"
+    ).result
+    cycle_nodes = {"A": "left", "B": "right"}
+    assert f"{cyclic.reason}:{cycle_nodes[cyclic.at]}" == cases["cyclic"]["refusal"]
+
+    def spans(items):
+        return tuple(Span(start=s["start"], end=s["endExclusive"]) for s in items)
+
+    nested = ref["quotation"]["nested"]
+    scanned = scan_quotations(nested["text"])
+    assert scanned == spans(nested["spans"])
+    ordinary = nested["ordinaryNested"]
+    assert enclosing_quotations(scanned, spans([ordinary["span"]])) == spans(
+        ordinary["containment"]["enclosing"]
+    )
+    crossing = nested["innerBoundaryCrossing"]
+    assert spans(crossing["containment"]["enclosing"]) == (scanned[0],)
+    assert enclosing_quotations(scanned, spans([crossing["span"]])) == scanned[1]
+    split = ref["quotation"]["utf16Split"]
+    (invalid,) = spans([split["span"]])
+    assert split["startCutsSurrogatePair"] is True
+    with pytest.raises(ValueError, match="surrogate pair"):
+        place_chart_concept(
+            *specimen(split["text"], [], extra=((("B",), invalid.start, invalid.end),)), "B"
+        )

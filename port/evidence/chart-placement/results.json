@@ -1,0 +1,104 @@
+{
+  "schema": "storymodel4s/chart-placement-jvm-witness/v1",
+  "referenceSha": "373142421b49ab2e74555828816e1ff7d23807da",
+  "quotation": {
+    "nested": {
+      "text": "“A “B” C”",
+      "spans": [
+        {
+          "start": 0,
+          "endExclusive": 9
+        },
+        {
+          "start": 3,
+          "endExclusive": 6
+        }
+      ],
+      "innerBoundaryCrossing": {
+        "span": {
+          "start": 1,
+          "endExclusive": 5
+        },
+        "containment": {
+          "kind": "Inside",
+          "enclosing": [
+            {
+              "start": 0,
+              "endExclusive": 9
+            }
+          ]
+        }
+      },
+      "ordinaryNested": {
+        "span": {
+          "start": 4,
+          "endExclusive": 5
+        },
+        "containment": {
+          "kind": "Inside",
+          "enclosing": [
+            {
+              "start": 0,
+              "endExclusive": 9
+            },
+            {
+              "start": 3,
+              "endExclusive": 6
+            }
+          ]
+        }
+      }
+    },
+    "utf16Split": {
+      "text": "😀“A”",
+      "textLength": 5,
+      "quotationSpans": [
+        {
+          "start": 2,
+          "endExclusive": 5
+        }
+      ],
+      "span": {
+        "start": 1,
+        "endExclusive": 3
+      },
+      "startCutsSurrogatePair": true,
+      "sliceCodeUnits": [
+        56832,
+        8220
+      ],
+      "containment": {
+        "kind": "Straddling",
+        "quotation": {
+          "start": 2,
+          "endExclusive": 5
+        }
+      }
+    }
+  },
+  "heldChain": {
+    "ordered": {
+      "result": "Right",
+      "steps": [
+        {
+          "container": "think",
+          "kind": "Belief",
+          "content": "content"
+        },
+        {
+          "container": "say",
+          "kind": "Speech",
+          "content": "think"
+        }
+      ]
+    },
+    "ambiguous": {
+      "result": "Left",
+      "refusal": "ambiguous-embedding:content"
+    },
+    "cyclic": {
+      "result": "Left",
+      "refusal": "cyclic-embedding:left"
+    }
+  }
+}
