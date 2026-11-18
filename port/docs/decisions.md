@@ -479,3 +479,7 @@ The v3 scorer measures directed WL distance from sparse per-chart colour counts.
 ## Frame lexicons in parser replay (2026-11-18, provisional)
 
 A v2 binding embeds a complete versioned set of frame senses and arguments. Each admitted chart receipt identifies the canonical lexicon content. We rejected a process-wide mutable dictionary and a version-label-only lookup because the same parser recording could then yield different interpretations under an identical receipt. A v1 binding retains the historical starter. [Replay contract](parser-replay.md#replay-with-a-particular-frame-lexicon)
+
+## Checked PENMAN export (2026-11-18, provisional)
+
+Strict export reads the emitted graph with the actual decoder and lexicon. We rejected maintaining a second set of rules predicting which fields the decoder would regenerate. Reimport detects added roles and embeddings as well as dropped information. The variable map makes this check possible without testing general graph isomorphism. An account-bound export carries the original observation alongside the PENMAN string so a researcher can resolve graph elements back to evidence. [Export workflow](parser-replay.md#export-a-chart-to-penman)

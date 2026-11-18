@@ -914,9 +914,56 @@ def main(argv: list[str] | None = None) -> int:
         else:
             recorded_parser.add_argument("--inventory-only", action="store_true")
             recorded_parser.add_argument("--output")
+    for name in ("export-penman", "verify-penman-export"):
+        graph_export = commands.add_parser(
+            name, help="export or verify an occurrence chart and its PENMAN round-trip audit"
+        )
+        graph_export.add_argument("account")
+        graph_export.add_argument("inventory")
+        graph_export.add_argument("observation")
+        graph_export.add_argument("--frame-lexicon", type=Path)
+        graph_export.add_argument(
+            "--lossy", action="store_true", help="allow reported changes in the exported graph"
+        )
+        if name == "export-penman":
+            graph_export.add_argument("--output")
+        else:
+            graph_export.add_argument("result", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command in ("replay-parser", "verify-parser-replay"):
+        if args.command in ("export-penman", "verify-penman-export"):
+            from .amr_export import export_observation
+            from .chart_evidence import AccountCharts
+            from .frame_lexicon import FrameLexicon
+
+            graph_account = read_supported_account(Path(args.account))
+            inventory = AccountCharts.model_validate_json(
+                canonical(strict_json(Path(args.inventory).read_bytes()))
+            )
+            frames = (
+                FrameLexicon.model_validate_json(
+                    canonical(strict_json(args.frame_lexicon.read_bytes()))
+                )
+                if args.frame_lexicon
+                else None
+            )
+            exported_chart = export_observation(
+                graph_account,
+                inventory,
+                args.observation,
+                lexicon=frames,
+                policy="lossy" if args.lossy else "strict",
+            )
+            if args.command == "verify-penman-export":
+                saved_export = strict_json(args.result.read_bytes())
+                if canonical(saved_export) != canonical(exported_chart.model_dump(mode="json")):
+                    raise ValueError(
+                        "saved PENMAN export differs from the bound observation or export settings"
+                    )
+                emit({"valid": True, "observation": exported_chart.observation.id}, None)
+            else:
+                emit(exported_chart.model_dump(mode="json"), args.output)
+        elif args.command in ("replay-parser", "verify-parser-replay"):
             from .parser_replay import (
                 ParserBinding,
                 ParserReplay,

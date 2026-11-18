@@ -1,0 +1,28 @@
+{
+  "schema": "amr-export-jvm-witness-result/v1",
+  "sourceRevision": "de5801e4fc5bfee217f1c7917fc04a87359a0dc8",
+  "command": "sbt -batch 'amrInteropJVM/Test/runMain storymodel4s.amr.AmrExportJvmWitness'",
+  "actual": {
+    "sharedActor": true,
+    "inverseLocation": true,
+    "extensionRole": true,
+    "embeddings": [
+      "Desire",
+      "Speech"
+    ],
+    "graphIsomorphic": true,
+    "penmanReparseIsomorphic": true,
+    "chartIsomorphic": true,
+    "strictOmission": {
+      "normalizedBefore": [],
+      "strictRefused": false,
+      "reasons": [],
+      "lossyAccepted": true,
+      "normalizedAfter": [
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    "penman": "(h / hit-01\n   :ARG0 (a / actor\n      :ARG0-of (s / say-01\n         :ARG1 (w / want-01\n            :ARG0 a\n            :ARG1 (g / go-02\n               :ARG0 a))\n         :ns.custom (x / x-thing)\n         :ARG1-of h\n         :location-of (c / city))))"
+  }
+}

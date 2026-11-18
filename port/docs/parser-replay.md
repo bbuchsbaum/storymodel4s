@@ -26,7 +26,7 @@ For an admitted proposal, the chart preserves predicate frames, role direction, 
 
 For runs from different parsers or repeated samples, pass the recorded triples to `replay_parser_pool(account, recordings)`. Each run retains its own request IDs and byte receipts. The pool lists the observation IDs for each unresolved occurrence. To select one, pass `choices={owner_id: observation_id}`. A loss or reversal in the scorer can be traced through these IDs to the original exchange. The pool does not estimate the probability of any proposal.
 
-This path handles offline PENMAN proposals with the explicit-index-list marker dialect. Live model dispatch, graph-to-PENMAN export and other adapter dialects remain open. [Scala wire fixture](../evidence/parser-replay/README.md) · [Chart scoring](chart-alignment.md)
+This path handles offline PENMAN proposals with the explicit-index-list marker dialect. Live model dispatch and other adapter dialects remain open. Checked chart export is described below. [Scala wire fixture](../evidence/parser-replay/README.md) · [Chart scoring](chart-alignment.md)
 
 ## Replay with a particular frame lexicon
 
@@ -58,3 +58,21 @@ assert lexicon.check(chart) == ()
 The supplied definitions replace the starter for that binding. An absent frame or unlicensed argument leaves the numbered role unnormalized. Each proposed attempt records its schema findings, including an empty list for a checked proposal with no findings. Unknown frames and missing required arguments are warnings. Duplicate and unlicensed arguments have error severity in the schema checker. Both remain inspectable on the admitted proposal. Replay still enforces the graph and grounding requirements.
 
 The binding embeds the definitions needed to reproduce the interpretation. Its output and each observation receipt bind their content digest, including glosses, aliases and untagged arguments. Frame and argument order are canonicalized. Repeating a frame ID or argument number refuses the lexicon. Two lexicons with the same version label can therefore be distinguished during replay and pool resolution. Earlier v1 bindings continue to use the bundled starter and their original receipt format.
+
+## Export a chart to PENMAN
+
+Use `encode_penman(chart, lexicon=lexicon)` from `storymodel.amr_export` to get a PENMAN string and a map from chart concept IDs to PENMAN variables. Strict mode reads the emitted graph back under the selected lexicon. It compares focus, concepts, polarity, relations with both source and normalized roles, and embedded propositions. Relation order and variable names do not affect the comparison. Present and absent declarations of unknown polarity carry the same chart meaning.
+
+For instance, an input chart can have `want-01 ARG1` with no normalized role. Under the starter lexicon, the same PENMAN edge reads back with the role `patient`. Strict export raises `InexpressibleChart`. Its `differences` attribute identifies the original and recovered readings. To accept such changes, call `encode_penman(chart, lexicon=lexicon, policy="lossy")` and inspect `result.differences`. An empty graph or a disconnected component still prevents producing a single rooted graph.
+
+For a recorded proposal, the account-bound command bundles the original observation, including its text spans and producer receipt, with the graph and audit. Use the observation ID from the replay inventory. Run these commands from `port/` after the parser example above.
+
+```sh
+storymodel replay-parser data/parser-custom/recall.json data/parser-custom/recall-binding.json evidence/parser-replay/request.json evidence/parser-replay/result.json --inventory-only --output data/parser-custom/inventory.json
+obs=$(python -c 'import json; print(json.load(open("data/parser-custom/inventory.json"))["observations"][0]["id"])')
+storymodel export-penman data/parser-custom/recall.json data/parser-custom/inventory.json "$obs" --frame-lexicon src/storymodel/starter-lexicon.json --output data/parser-custom/graph.json
+storymodel verify-penman-export data/parser-custom/recall.json data/parser-custom/inventory.json "$obs" data/parser-custom/graph.json --frame-lexicon src/storymodel/starter-lexicon.json
+python -c 'import json; print(json.load(open("data/parser-custom/graph.json"))["graph"]["penman"])'
+```
+
+The `graph.penman` field is the text for another AMR tool. The surrounding JSON preserves the occurrence-specific evidence that plain PENMAN omits. The verifier resolves the observation against its account again and recomputes the export using the supplied lexicon and policy.

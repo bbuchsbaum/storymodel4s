@@ -1134,7 +1134,7 @@ The installed wheel regenerated the Python replay and inference files byte-for-b
 
 On CPython 3.12.11 a synthetic batch of 150 sentences and 450 tokens, returned in reverse, took a median 0.024 seconds across five runs of account-to-replay admission. A separate run peaked at 2.58 MiB of traced Python allocation. The measurement covers the explicit-marker replay path on small graphs. It supplies no live parser throughput or accuracy estimate.
 
-Graph export and live parser transport remain on the phase plan. Injected lexicons are covered below.
+Live parser transport remains on the phase plan. Injected lexicons and graph export are covered below.
 
 ### Structural graph distance in local pricing
 
@@ -1154,8 +1154,14 @@ The AMR decoder, offline parser replay and chart alignment now accept an explici
 
 The pinned JVM export contains 63 starter frames and 149 arguments. All 70 previously normalized frame/argument pairs retained their exact role. Python replayed the JVM's six role outcomes and four schema findings. Identical version labels with different definitions have different receipts, including when only a gloss changes. Removing the lexicon digest from the observation receipt caused that regression to fail, with two controls passing. [Executable JVM evidence](../evidence/frame-lexicon/README.md)
 
-The installed wheel verified the stored parser result and the downstream structural alignment. Its starter flagged the unlisted frame `sleep-01` in the second proposal while retaining that proposal and its evidence. All eight historical v1 example files reproduced their prior bytes. The bundled inventory is Scala's starter. A complete PropBank release, role-level credence interchange and graph export remain open.
+The installed wheel verified the stored parser result and the downstream structural alignment. Its starter flagged the unlisted frame `sleep-01` in the second proposal while retaining that proposal and its evidence. All eight historical v1 example files reproduced their prior bytes. The bundled inventory is Scala's starter. A complete PropBank release and role-level credence interchange remain open.
 
 Cold review identified a custom-tag collision. Python’s Unicode trimming interpreted a tag containing nonbreaking spaces as Agent. The corrected parser preserves those characters and reproduces Scala’s custom role. Restoring the broad trim failed its regression with two controls passing. In installed replay, changing only the recall-side `want-01 ARG0` tag from agent to patient moved its structural distance from 0 to 0.46497. The historical chart distance and the other exact match stayed at zero.
 
 The corrected implementation at `a29aa0d1b` passed the independent review and all 1,349 Python tests. Ruff and strict mypy passed. Two JVM runs emitted the same custom-tag result, and the final wheel reproduced the v1 and v2 workflow artifacts byte for byte. Finding categories and severities agree on the checked examples. Python orders findings by node ID for deterministic output.
+
+### Checked chart export to PENMAN
+
+A checked proposition chart can now be exported under its frame lexicon. The output records a bijection from original concept IDs to PENMAN variables. Strict mode reads the text back and checks concepts, focus, polarity, directed relations and embedded propositions. The account-bound command keeps the original observation, its spans and producer receipt alongside the graph. [Installed workflow](parser-replay.md#export-a-chart-to-penman)
+
+The pinned Scala JVM round-tripped a shared actor, inverse location, extension role, and nested speech and desire. On a second chart, Scala strict export accepted two deliberately unnormalized arguments of `hit-01`. Reimport silently assigned both roles. Python refuses this change by default. Explicit lossy export records both the removed relations and their replacements in original chart coordinates. Plain PENMAN carries no occurrence evidence. Live parser transport and additional marker dialects remain open. [Probe and JVM output](../evidence/amr-export/README.md)
