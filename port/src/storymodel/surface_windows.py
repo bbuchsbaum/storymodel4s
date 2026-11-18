@@ -1,5 +1,6 @@
 """Sliding lexical feature tracks on the surface-token axis of one account document."""
 
+from bisect import bisect_left
 from collections import deque
 from collections.abc import Iterable, Sequence
 from fractions import Fraction
@@ -9,6 +10,7 @@ from typing import Annotated, Literal, NamedTuple, Self, overload
 from pydantic import Field, FiniteFloat, field_validator, model_validator
 
 from ._base import Digest, Identified, Model, Name, _validate_instance
+from .feature_reduction import Kernel, _distance_mean, _KernelStatus, _represent
 from .feature_windows import LexicalLedger, Lexicon
 from .model import Document, Span, _utf16_offsets
 from .recall_intake import _paragraph_spans, _sentence_spans, _token_spans
@@ -57,7 +59,7 @@ class SurfaceWindowSpec(_WindowPolicy):
     document: Name
     measure: Literal["length", "type-frequency", "lexicon"] = "length"
     lexicon: Lexicon | None = None
-    reducer: WindowReducer = "mean"
+    reducer: WindowReducer | Kernel = "mean"
 
     @model_validator(mode="after")
     def check_lexicon(self) -> Self:
@@ -114,7 +116,7 @@ class MeasuredWindowSpec(_WindowPolicy):
     )
     track: TokenFeatureTrack
     eligibility: Literal["lexical-tokens", "all-tokens"] = "lexical-tokens"
-    reducer: WindowReducer | Literal["weighted-mean"] = "mean"
+    reducer: WindowReducer | Literal["weighted-mean"] | Kernel = "mean"
 
 
 class SurfaceSample(Model):
@@ -153,7 +155,7 @@ class SurfaceWindow(Model):
     padding: int
     eligible: int
     observed: int
-    status: WindowStatus
+    status: WindowStatus | Literal["outside-kernel-support"]
     value: FiniteFloat | None
 
 
@@ -256,16 +258,6 @@ def _scale(values: Iterable[float]) -> tuple[int, list[int]]:
     return scale, [n * (scale // d) for n, d in ratios]
 
 
-def _represent(value: Fraction) -> tuple[WindowStatus, float | None]:
-    try:
-        rounded = float(value)
-    except OverflowError:
-        return "unrepresentable", None
-    if not rounded and value:
-        return "unrepresentable", None
-    return "observed", rounded
-
-
 type _Reducer = WindowReducer | Literal["weighted-mean"]
 type _TokenRuns = tuple[tuple[int, int], ...]
 
@@ -356,6 +348,67 @@ class _ScalarIndex:
         return _Reduction(total, n, status, value)
 
 
+class _TokenKernelIndex:
+    """Query one kernel over sliding half-open intervals of document token ordinals."""
+
+    def __init__(self, scalar: _ScalarIndex, kernel: Kernel) -> None:
+        self.scalar = scalar
+        self.kernel = kernel
+        self.width_num, self.width_den = kernel.bandwidth.as_integer_ratio()
+        if kernel.bandwidth == 0 or kernel.shape == "gaussian":
+            self.positions = [i for i, s in enumerate(scalar.samples) if s.value is not None]
+        elif kernel.shape == "triangular":
+            self.position_counts = list(
+                accumulate(
+                    (i if s.value is not None else 0 for i, s in enumerate(scalar.samples)),
+                    initial=0,
+                )
+            )
+            self.position_values = list(
+                accumulate((i * v for i, v in enumerate(scalar.values)), initial=0)
+            )
+
+    def mean(self, lo: int, hi: int) -> tuple[_KernelStatus, float | None]:
+        center = lo + hi - 1  # Twice the center ordinal, including half-token centers.
+        if self.kernel.bandwidth == 0 or self.kernel.shape == "gaussian":
+            start = bisect_left(self.positions, lo)
+            end = bisect_left(self.positions, hi, start)
+            if self.kernel.bandwidth == 0:
+                pivot = bisect_left(self.positions, (center + 1) // 2, start, end)
+                start, end = max(start, pivot - 1), min(end, pivot + 1)
+            bins: dict[int, tuple[int, int]] = {}
+            for offset in range(start, end):
+                i = self.positions[offset]
+                distance = abs(2 * i - center)
+                count, total = bins.get(distance, (0, 0))
+                bins[distance] = count + 1, total + self.scalar.values[i]
+            return _distance_mean(bins, self.kernel, self.scalar.scale, units=2)
+
+        # Compact kernels query exact prefix sums inside their positive or boundary support.
+        radius = 2 * self.width_num // self.width_den
+        left = max(lo, (center - radius + 1) // 2)
+        right = min(hi, (center + radius) // 2 + 1)
+        if self.kernel.shape == "rectangular":
+            mass = self.scalar.observed[right] - self.scalar.observed[left]
+            total = self.scalar.value_sums[right] - self.scalar.value_sums[left]
+        else:
+            mid = center // 2 + 1
+
+            def triangle(prefix: list[int], moment: list[int]) -> int:
+                # Sum x_i * (2*b - |2*i - center|), scaled by the bandwidth denominator.
+                a, b = prefix[mid] - prefix[left], prefix[right] - prefix[mid]
+                distance_sum = center * (a - b) + 2 * (
+                    moment[right] - 2 * moment[mid] + moment[left]
+                )
+                return 2 * self.width_num * (a + b) - self.width_den * distance_sum
+
+            mass = triangle(self.scalar.observed, self.position_counts)
+            total = triangle(self.scalar.value_sums, self.position_values)
+        if not mass:
+            return "outside-kernel-support", None
+        return _represent(Fraction(total, mass * self.scalar.scale))
+
+
 def _basis_bounds(
     document: Document, samples: tuple[SurfaceSample, ...], basis: WindowBasis
 ) -> tuple[Sequence[int], Sequence[int]]:
@@ -389,7 +442,9 @@ def _reduce_windows(
     spec: SurfaceWindowSpec | MeasuredWindowSpec,
 ) -> tuple[SurfaceWindow, ...]:
     first, last = _basis_bounds(document, samples, spec.basis)
-    index = _ScalarIndex(samples, spec.reducer)
+    reducer = spec.reducer
+    index = _ScalarIndex(samples, "mean" if isinstance(reducer, Kernel) else reducer)
+    kernel_index = _TokenKernelIndex(index, reducer) if isinstance(reducer, Kernel) else None
     maxima: deque[int] = deque()
     scanned = 0
     windows = []
@@ -414,6 +469,10 @@ def _reduce_windows(
             f"window [{lo}, {hi})",
             maximum=index.values[maxima[0]] if maxima else None,
         )
+        status: WindowStatus | Literal["outside-kernel-support"] = reduced.status
+        value = reduced.value
+        if kernel_index is not None and status in ("observed", "unrepresentable"):
+            status, value = kernel_index.mean(lo, hi)
         windows.append(
             SurfaceWindow(
                 token_start=lo,
@@ -421,8 +480,8 @@ def _reduce_windows(
                 support=Span(start=samples[lo].span.start, end=samples[hi - 1].span.end),
                 eligible=reduced.eligible,
                 observed=reduced.observed,
-                status=reduced.status,
-                value=reduced.value,
+                status=status,
+                value=value,
                 complete=not short,
                 padding=short if spec.edge == "pad" else 0,
             )

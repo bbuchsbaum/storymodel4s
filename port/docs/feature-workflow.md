@@ -361,3 +361,42 @@ token range and exact UTF-16 text support. To join a width-one row to another
 annotation, use the document ID and support. Repeated sentence text has different
 occurrence coordinates. The existing `surface-windows` and `verify-surface-windows`
 commands accept these recipes.
+
+## Smooth measurements by distance in tokens
+
+Pass a `Kernel` as the reducer to `surface_windows`. The basis chooses the window
+endpoints. The kernel measures distance from the midpoint of the first and last
+actual token ordinals inside those endpoints. This applies to token, lexical and
+sentence windows. Punctuation occupies a position even if the measurement excludes
+it, and padding contributes neither positions nor readings.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.feature_reduction import Kernel
+from storymodel.feature_windows import Lexicon
+from storymodel.model import Document
+from storymodel.surface_windows import SurfaceWindowSpec, surface_windows
+
+doc = Document.create("token-kernel", "source", "AA BB CC DD")
+account = make_account((doc,), export_permission="allowed")
+ratings = Lexicon(name="control", units="points", entries={"aa": 50, "bb": 3, "cc": 9, "dd": 90})
+spec = SurfaceWindowSpec(
+    document=doc.id, width=4, measure="lexicon", lexicon=ratings,
+    reducer=Kernel(shape="triangular", bandwidth=1),
+)
+row = surface_windows(account, spec).windows[0]
+assert (row.observed, row.eligible, row.value) == (4, 4, 6)
+```
+
+BB and CC are each half a token from the center. AA and DD are outside this kernel.
+All four readings contribute to the coverage check, then BB and CC receive equal
+weight. A rectangular kernel includes its boundary. A triangular kernel assigns
+zero at a positive bandwidth's boundary. Both report `outside-kernel-support` when
+all observed readings fall outside their positive weights. Zero bandwidth pools the
+nearest observed readings, including ties. Gaussian weights are relative to the
+nearest observed distance to preserve support at narrow bandwidths.
+
+The same reducer works on a `MeasuredWindowSpec`. Distance determines the kernel
+weights independently of provider-supplied observation weights. Use the existing
+`surface-windows` and `verify-surface-windows` commands to export and replay
+either kind of recipe.

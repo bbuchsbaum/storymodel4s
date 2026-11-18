@@ -1,0 +1,778 @@
+{
+  "schema": "storymodel4s/token-kernels-jvm-witness/v1",
+  "referenceSha": "bf6f571592f208064d65dc1f4c53bcaa5cf04d01",
+  "source": "Go go ٢,١ _1 _.",
+  "tokens": [
+    {
+      "ordinal": 0,
+      "text": "Go",
+      "start": 0,
+      "endExclusive": 2,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 1.0
+      }
+    },
+    {
+      "ordinal": 1,
+      "text": "go",
+      "start": 3,
+      "endExclusive": 5,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 7.0
+      }
+    },
+    {
+      "ordinal": 2,
+      "text": "٢,١",
+      "start": 6,
+      "endExclusive": 9,
+      "lexical": true,
+      "reading": {
+        "state": "Missing",
+        "reason": "NotInLexicon"
+      }
+    },
+    {
+      "ordinal": 3,
+      "text": "_1",
+      "start": 10,
+      "endExclusive": 12,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 13.0
+      }
+    },
+    {
+      "ordinal": 4,
+      "text": "_",
+      "start": 13,
+      "endExclusive": 14,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 19.0
+      }
+    },
+    {
+      "ordinal": 5,
+      "text": ".",
+      "start": 14,
+      "endExclusive": 15,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 23.0
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "odd-lexical",
+      "recipe": {
+        "shape": "triangular",
+        "bandwidth": 1.0,
+        "basis": "LexicalTokens",
+        "eligibility": "LexicalTokens",
+        "edge": "KeepPartial",
+        "width": 3,
+        "step": 1
+      },
+      "rows": [
+        {
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 3
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 7.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 1,
+            "endExclusive": 4
+          },
+          "support": [
+            {
+              "start": 3,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "Undefined(OutsideKernelSupport)"
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 4
+          },
+          "support": [
+            {
+              "start": 6,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 3,
+            "endExclusive": 4
+          },
+          "support": [
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "even-all",
+      "recipe": {
+        "shape": "rectangular",
+        "bandwidth": 0.5,
+        "basis": "AllTokens",
+        "eligibility": "AllTokens",
+        "edge": "KeepPartial",
+        "width": 2,
+        "step": 1
+      },
+      "rows": [
+        {
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 2
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 4.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 1,
+            "endExclusive": 3
+          },
+          "support": [
+            {
+              "start": 3,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 7.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 4
+          },
+          "support": [
+            {
+              "start": 6,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 3,
+            "endExclusive": 5
+          },
+          "support": [
+            {
+              "start": 10,
+              "endExclusive": 14
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 16.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 4,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 13,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 21.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 5,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 14,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 23.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "zero-tie",
+      "recipe": {
+        "shape": "gaussian",
+        "bandwidth": 0.0,
+        "basis": "AllTokens",
+        "eligibility": "AllTokens",
+        "edge": "KeepPartial",
+        "width": 3,
+        "step": 1
+      },
+      "rows": [
+        {
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 3
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 7.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 1,
+            "endExclusive": 4
+          },
+          "support": [
+            {
+              "start": 3,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 7.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 5
+          },
+          "support": [
+            {
+              "start": 6,
+              "endExclusive": 14
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 3,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 10,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 19.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 4,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 13,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 19.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 5,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 14,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 23.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "tiny-gaussian",
+      "recipe": {
+        "shape": "gaussian",
+        "bandwidth": 0.01,
+        "basis": "AllTokens",
+        "eligibility": "AllTokens",
+        "edge": "KeepPartial",
+        "width": 3,
+        "step": 1
+      },
+      "rows": [
+        {
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 3
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 7.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 1,
+            "endExclusive": 4
+          },
+          "support": [
+            {
+              "start": 3,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "Undefined(OutsideKernelSupport)"
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 5
+          },
+          "support": [
+            {
+              "start": 6,
+              "endExclusive": 14
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 3,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 10,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 19.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 4,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 13,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "Undefined(OutsideKernelSupport)"
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 5,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 14,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 23.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "normal-gaussian",
+      "recipe": {
+        "shape": "gaussian",
+        "bandwidth": 1.25,
+        "basis": "AllTokens",
+        "eligibility": "AllTokens",
+        "edge": "KeepPartial",
+        "width": 4,
+        "step": 1
+      },
+      "rows": [
+        {
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 4
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 6.999999999999999
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 1,
+            "endExclusive": 5
+          },
+          "support": [
+            {
+              "start": 3,
+              "endExclusive": 14
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 6,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 17.460474827996585
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 3,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 10,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 18.407780771245633
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 4,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 13,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 21.000000000000004
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 5,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 14,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 1,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 23.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "pad",
+      "recipe": {
+        "shape": "rectangular",
+        "bandwidth": 1.0,
+        "basis": "AllTokens",
+        "eligibility": "LexicalTokens",
+        "edge": "Pad",
+        "width": 3,
+        "step": 2
+      },
+      "rows": [
+        {
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 3
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 4.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 2,
+            "endExclusive": 5
+          },
+          "support": [
+            {
+              "start": 6,
+              "endExclusive": 14
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        },
+        {
+          "tokenRange": {
+            "start": 4,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 13,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Ineligible"
+          }
+        }
+      ]
+    }
+  ]
+}

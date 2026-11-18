@@ -1316,7 +1316,7 @@ A local Python 3.12 run measured 1,000 situations each citing one of 1,000 token
 All 1,000 ordinary means took 0.030 s at half-width 1 and 0.049 s at half-width 499.
 The triangular kernel took 0.077 s at half-width 5, with 80.5 MiB peak process RSS
 across the three runs. Each timing includes account validation and result construction.
-Kernels on the token axis and the feature derivation ledger remain open.
+The feature derivation ledger remains open.
 [Python workflow](feature-workflow.md#windows-over-ordered-narrative-units) ·
 [JVM comparison](../evidence/narrative-windows/RERUN.md)
 
@@ -1344,3 +1344,25 @@ width one and 0.083 s for width 1,000, including account validation and result
 construction. Peak process RSS across both runs was 87.2 MiB.
 [Python example](feature-workflow.md#measure-each-sentence-or-group-of-sentences) ·
 [JVM comparison](../evidence/sentence-windows/RERUN.md)
+
+### Token-distance kernels on surface windows
+
+Python accepts a kernel as the reducer in v1 built-in and v2 supplied-measurement
+recipes. Plain scalar recipes retain their serialized form. The kernel distance is
+measured in document token ordinals for every window basis. The pinned Scala
+`Windowed.apply` comparison covers 31 rows, with agreement on all token bounds,
+UTF-16 supports and coverage counts. Four estimates differ intentionally. In two
+windows Scala's zero-bandwidth fallback selects the first of two equally near
+observations. In the same two windows a positive narrow Gaussian loses all
+support to underflow. Python returns the symmetric means 10 and 21 in both cases.
+All 27 other outcomes agree (relative tolerance 1e-14 for the ordinary Gaussian). Narrative and token kernels share the rule for
+ties and the numerical handling of Gaussian tails and cancellation.
+
+Rectangular and triangular windows query prefix counts, sums and first moments.
+A local Python 3.12 run computed 5,000 triangular means in 0.077 s for width
+100 and 0.103 s for width 2,500 (step 1), including account validation and output
+construction. Gaussian windows visit observed positions inside each interval.
+Their cost depends on the number of those observations. The high-precision
+fallback reuses weights at repeated distances.
+[Worked example](feature-workflow.md#smooth-measurements-by-distance-in-tokens) ·
+[JVM comparison](../evidence/token-kernels/RERUN.md)
