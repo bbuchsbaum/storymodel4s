@@ -1013,6 +1013,11 @@ def main(argv: list[str] | None = None) -> int:
         weights = routing.add_mutually_exclusive_group(required=True)
         weights.add_argument("--detail-weights", type=Path)
         weights.add_argument("--count-admitted", action="store_true")
+        routing.add_argument(
+            "--repetition-readings",
+            type=Path,
+            help="use supplied repetition predicates when routing detail readings",
+        )
         routing.add_argument("--boundary", choices=("turn", "transcript"), default="turn")
         routing.add_argument("--policy", type=Path)
         if name == "route-interview-details":
@@ -1048,35 +1053,51 @@ def main(argv: list[str] | None = None) -> int:
             )
             if any(
                 item.export_permission != "allowed"
-                for item in (
-                    routing_protocol,
-                    routing_account,
-                    routing_episodes,
-                    routing_weights,
-                )
+                for item in (routing_protocol, routing_account, routing_episodes, routing_weights)
             ):
                 raise PermissionError(
                     "interview, detail-account, episode readings and detail weights grants "
                     "are required for export"
                 )
-            routing_result = route_interview_details(
+            routing_args = (
                 routing_protocol,
                 args.transcript.read_bytes(),
                 args.participant,
                 routing_account,
                 routing_episodes,
                 routing_weights,
-                policy=routing_policy,
-                boundary=args.boundary,
             )
-            if args.command == "verify-interview-routing":
-                if canonical(strict_json(args.result.read_bytes())) != canonical(
-                    routing_result.model_dump(mode="json")
-                ):
-                    raise ValueError("saved interview routing differs from the recomputed routing")
-                emit({"valid": True, "readings_sha256": routing_result.readings_sha256}, None)
+            if args.repetition_readings:
+                from .interview_repetition import RepetitionReadings, route_interview_repetitions
+
+                repetition_readings = RepetitionReadings.model_validate_json(
+                    canonical(strict_json(args.repetition_readings.read_bytes()))
+                )
+                if repetition_readings.export_permission != "allowed":
+                    raise PermissionError("repetition readings deny export")
+                repetition_result = route_interview_repetitions(
+                    *routing_args,
+                    repetition_readings,
+                    policy=routing_policy,
+                    boundary=args.boundary,
+                )
+                routing_payload = repetition_result.model_dump(mode="json")
+                routing_digests = {
+                    "readings_sha256": repetition_result.routing.readings_sha256,
+                    "repetition_readings_sha256": repetition_result.repetition_readings_sha256,
+                }
             else:
-                emit(routing_result.model_dump(mode="json"), args.output)
+                routing_result = route_interview_details(
+                    *routing_args, policy=routing_policy, boundary=args.boundary
+                )
+                routing_payload = routing_result.model_dump(mode="json")
+                routing_digests = {"readings_sha256": routing_result.readings_sha256}
+            if args.command == "verify-interview-routing":
+                if canonical(strict_json(args.result.read_bytes())) != canonical(routing_payload):
+                    raise ValueError("saved interview routing differs from the recomputed routing")
+                emit({"valid": True, **routing_digests}, None)
+            else:
+                emit(routing_payload, args.output)
         elif args.command in (*score_commands, *profile_commands):
             from .interview_protocol import InterviewProtocol
             from .interview_scores import ScorePolicy

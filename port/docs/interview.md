@@ -183,3 +183,34 @@ Use `--detail-weights FILE` for measured counts, missing counts, supplied facets
 **Routing rule v1.** A firmly assigned target detail gives its episode a weight of 0.85. With close competitors, they share 0.045 equally and 0.105 stays unresolved. Without competitors, 0.15 stays unresolved. A firm other-episode placement gives 0.80 to that episode, 0.12 to the target and 0.08 to unresolved. A response continuous with both groups gives each 0.30 and leaves 0.40 unresolved. An unattached response gives its new cluster 0.45 and leaves 0.55 unresolved. These are heuristic shares. The output stores equivalent relative weights and labels its expectations as raw.
 
 The method estimates episode addresses from the interview unit reading. The account's coarse address proposal remains available in the original account. A detail specifically coded as inference, repair or commentary gets its own discourse route. A supplied repetition reference must resolve to an earlier detail in the same interview. A detail marked as a repetition without an antecedent stays unresolved. Event and participant details default to the event facet, spatial details to place, temporal details to time, perceptual details to perception and mental details to thought/emotion. Dialogue, knowledge and discourse default to other. Attributes and relations require supplied facet weights because their coarse kind omits the subtype necessary to assign a facet. [Measured Scala distributions](../evidence/interview-routing/results.json)
+
+## Detect repeated details
+
+Add `--repetition-readings FILE` to the routing command to search earlier participant responses for antecedents. Start from the synthetic transcript, account and episode readings prepared above. The example supplies a predicate for both responses and records the two participant details as expressing the same fact.
+
+```sh
+interview=data/interview-example
+scores=data/interview-scoring
+episodes=data/interview-episode-example
+python examples/interview_repetition.py "$interview" "$scores" "$episodes/repetition-readings.json"
+storymodel route-interview-details "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$scores/account.json" "$episodes/readings.json" --count-admitted \
+  --repetition-readings "$episodes/repetition-readings.json" --policy "$scores/ignore-repetitions.json" \
+  --output "$episodes/repetition-scores.json"
+storymodel verify-interview-routing "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$scores/account.json" "$episodes/readings.json" --count-admitted \
+  --repetition-readings "$episodes/repetition-readings.json" --policy "$scores/ignore-repetitions.json" \
+  "$episodes/repetition-scores.json"
+```
+
+The Python entry point is `route_interview_repetitions` in `storymodel.interview_repetition`. Its `decisions` identify each detail, the earlier occurrences considered for its reported match, the match basis and the numerator and denominator of the unit-level Jaccard overlap. Its `routing.hypotheses` contain the resulting assessments and score sheets. Explicitly supplied repetition links take precedence. They still require an earlier detail in the selected interview.
+
+The search compares different responses with the same episodic classification, definite episode cluster, predicate, detail kind and situation reference. A linked recall event or state supplies its predicate. An unlinked detail needs a supplied unit predicate. The two nonempty lemma sets must overlap and reach the configured Jaccard threshold (default 0.6). An unassessed response or an ambiguous cluster supplies no automatic repetition link.
+
+An accepted match needs one of three kinds of support.
+
+- Matching supplied fact codes can identify a paraphrase. Each code denotes a particular proposition in this account. Use different codes for different assertions, including a change in polarity, referent or role.
+- Matching wording and canonical support text can identify a repeated detail tied to the same recall event or state.
+- A verbatim repeated response can identify the detail at the same relative span when the supplied participant, place and time features, phase and probe context also agree.
+
+The search prefers these matches over surface-only candidates, then chooses the most recent qualifying earlier response. Multiple indistinguishable occurrences in that response retain their IDs and leave the detail unresolved. A surface-only match between different utterances is reported as `possible` and keeps its ordinary address. A unique link receives the standard 0.90 repetition share and 0.10 unresolved. With the ignore-repetitions policy, only the repetition share is excluded. The method estimates repetitions under these rules. Human agreement and recall accuracy have yet to be measured. [Scala comparison](../evidence/interview-repetition/RERUN.md)

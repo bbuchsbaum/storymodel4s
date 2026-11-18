@@ -1,6 +1,6 @@
 """Score admitted interview details under each supported choice of target episode."""
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, NamedTuple, Self
 
 from pydantic import Field, model_validator
 
@@ -25,6 +25,7 @@ from .interview_scores import (
 from .interview_scoring import (
     InterviewAssessments,
     InterviewScoreResult,
+    UnitDetails,
     _check_addresses,
     _score_bound,
     _unit_details,
@@ -184,8 +185,15 @@ def _addresses(
     return (_weight("unresolved", 1),)
 
 
+def _repeat_address(antecedent: str) -> tuple[AddressWeight, ...]:
+    return (AddressWeight(kind="repetition", ref=antecedent, weight=90), _weight("unresolved", 10))
+
+
 def _assessment(
-    d: Detail, w: DetailWeight, unit_addresses: tuple[AddressWeight, ...]
+    d: Detail,
+    w: DetailWeight,
+    unit_addresses: tuple[AddressWeight, ...],
+    inferred: tuple[AddressWeight, ...] | None = None,
 ) -> Assessment:
     facets = w.facets
     if facets is None:
@@ -195,10 +203,9 @@ def _assessment(
         facets = {facet: 1}
     addresses = unit_addresses
     if w.repetition_of is not None:
-        addresses = (
-            AddressWeight(kind="repetition", ref=w.repetition_of, weight=90),
-            _weight("unresolved", 10),
-        )
+        addresses = _repeat_address(w.repetition_of)
+    elif inferred is not None:
+        addresses = inferred
     elif d.discourse == "repetition":
         # A repetition address must identify its antecedent.
         addresses = (_weight("unresolved", 1),)
@@ -213,6 +220,14 @@ def _assessment(
     )
 
 
+class _RoutingInputs(NamedTuple):
+    account: SupportedAccount
+    induction: EpisodeInduction
+    weights: InterviewDetailWeights
+    population: tuple[UnitDetails, ...]
+    rules: ScorePolicy
+
+
 def route_interview_details(
     protocol: InterviewProtocol,
     raw: bytes,
@@ -225,6 +240,30 @@ def route_interview_details(
     boundary: Boundary = "turn",
 ) -> InterviewRouting:
     """Induce unit placements and score every detail under each co-leading target."""
+    inputs = _routing_inputs(
+        protocol,
+        raw,
+        participant,
+        detail_account,
+        episode_readings,
+        detail_weights,
+        policy=policy,
+        boundary=boundary,
+    )
+    return _route_hypotheses(inputs, {}, "interview episode routing/v1")
+
+
+def _routing_inputs(
+    protocol: InterviewProtocol,
+    raw: bytes,
+    participant: str,
+    detail_account: SupportedAccount,
+    episode_readings: EpisodeReadings,
+    detail_weights: InterviewDetailWeights,
+    *,
+    policy: ScorePolicy | None = None,
+    boundary: Boundary = "turn",
+) -> _RoutingInputs:
     prepared = prepare_interview(protocol, raw, participant, boundary=boundary)
     induction = _induce_prepared(prepared, episode_readings)
     account = require_text_account(detail_account)
@@ -235,6 +274,13 @@ def route_interview_details(
         raise ValueError("supply one weight record for each admitted detail")
     population = _unit_details(prepared, account)
     rules = ScorePolicy() if policy is None else _validate_instance(ScorePolicy, policy)
+    return _RoutingInputs(account, induction, weights, population, rules)
+
+
+def _route_hypotheses(
+    inputs: _RoutingInputs, inferred: dict[str, tuple[AddressWeight, ...]], origin: str
+) -> InterviewRouting:
+    account, induction, weights, population, rules = inputs
     scopes: dict[str, EpisodeScope] = {
         f"episode:{c.cluster}": "other-specific" for c in induction.candidates
     }
@@ -251,10 +297,11 @@ def route_interview_details(
         assessed = InterviewAssessments(
             interview_sha256=induction.interview_sha256,
             detail_account_sha256=weights.detail_account_sha256,
-            origin="interview episode routing/v1",
+            origin=origin,
             episodes=episodes,
             assessments=tuple(
-                _assessment(d, weights.details[d.id], addresses[d.unit]) for d in account.details
+                _assessment(d, weights.details[d.id], addresses[d.unit], inferred.get(d.id))
+                for d in account.details
             ),
         )
         _check_addresses(account, assessed)

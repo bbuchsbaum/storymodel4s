@@ -1,0 +1,268 @@
+{
+  "schema": "storymodel4s/interview-repetition-jvm-witness/v1",
+  "referenceSha": "20c99749d3625a7a7246527b9407d3553fc39ed7",
+  "repetitionThreshold": 0.75,
+  "cases": [
+    {
+      "name": "comparable-positive",
+      "input": [
+        {
+          "unitId": "story:f9d6fa7e1905:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "text": "Alpha marker A0 at locus zero.",
+          "function": "EpisodicAssertion",
+          "predicate": "act",
+          "lemmas": [
+            "alpha",
+            "anchor",
+            "shared"
+          ],
+          "lexicalMarker": "A0"
+        },
+        {
+          "unitId": "story:f9d6fa7e1905:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "text": "Alpha marker B1 at locus one.",
+          "function": "EpisodicAssertion",
+          "predicate": "act",
+          "lemmas": [
+            "alpha",
+            "anchor",
+            "shared"
+          ],
+          "lexicalMarker": "B1"
+        }
+      ],
+      "output": [
+        {
+          "unitId": "story:f9d6fa7e1905:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "detailId": "story:f9d6fa7e1905:u0:d1",
+          "detailOrdinalZeroBased": 0,
+          "detailOrdinalOneBased": 1,
+          "detailKind": "SpatialFact",
+          "semanticValue": "locus zero",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        },
+        {
+          "unitId": "story:f9d6fa7e1905:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "detailId": "story:f9d6fa7e1905:u0:d0",
+          "detailOrdinalZeroBased": 1,
+          "detailOrdinalOneBased": 2,
+          "detailKind": "EventOccurrence",
+          "semanticValue": "act",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        },
+        {
+          "unitId": "story:f9d6fa7e1905:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "detailId": "story:f9d6fa7e1905:u1:d1",
+          "detailOrdinalZeroBased": 0,
+          "detailOrdinalOneBased": 1,
+          "detailKind": "SpatialFact",
+          "semanticValue": "locus one",
+          "repetitionTarget": {
+            "detailId": "story:f9d6fa7e1905:u0:d1",
+            "unitOrdinalZeroBased": 0,
+            "unitOrdinalOneBased": 1,
+            "detailOrdinalZeroBased": 0,
+            "detailOrdinalOneBased": 1
+          },
+          "observedRepetitionMass": 0.9
+        },
+        {
+          "unitId": "story:f9d6fa7e1905:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "detailId": "story:f9d6fa7e1905:u1:d0",
+          "detailOrdinalZeroBased": 1,
+          "detailOrdinalOneBased": 2,
+          "detailKind": "EventOccurrence",
+          "semanticValue": "act",
+          "repetitionTarget": {
+            "detailId": "story:f9d6fa7e1905:u0:d1",
+            "unitOrdinalZeroBased": 0,
+            "unitOrdinalOneBased": 1,
+            "detailOrdinalZeroBased": 0,
+            "detailOrdinalOneBased": 1
+          },
+          "observedRepetitionMass": 0.9
+        }
+      ]
+    },
+    {
+      "name": "changed-predicate-control",
+      "input": [
+        {
+          "unitId": "story:3d4a758bbc86:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "text": "Predicate marker A0 at predicate zero.",
+          "function": "EpisodicAssertion",
+          "predicate": "act",
+          "lemmas": [
+            "anchor",
+            "predicate",
+            "shared"
+          ],
+          "lexicalMarker": "A0"
+        },
+        {
+          "unitId": "story:3d4a758bbc86:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "text": "Predicate marker B1 at predicate one.",
+          "function": "EpisodicAssertion",
+          "predicate": "different-act",
+          "lemmas": [
+            "anchor",
+            "predicate",
+            "shared"
+          ],
+          "lexicalMarker": "B1"
+        }
+      ],
+      "output": [
+        {
+          "unitId": "story:3d4a758bbc86:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "detailId": "story:3d4a758bbc86:u0:d1",
+          "detailOrdinalZeroBased": 0,
+          "detailOrdinalOneBased": 1,
+          "detailKind": "SpatialFact",
+          "semanticValue": "predicate zero",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        },
+        {
+          "unitId": "story:3d4a758bbc86:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "detailId": "story:3d4a758bbc86:u0:d0",
+          "detailOrdinalZeroBased": 1,
+          "detailOrdinalOneBased": 2,
+          "detailKind": "EventOccurrence",
+          "semanticValue": "act",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        },
+        {
+          "unitId": "story:3d4a758bbc86:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "detailId": "story:3d4a758bbc86:u1:d1",
+          "detailOrdinalZeroBased": 0,
+          "detailOrdinalOneBased": 1,
+          "detailKind": "SpatialFact",
+          "semanticValue": "predicate one",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        },
+        {
+          "unitId": "story:3d4a758bbc86:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "detailId": "story:3d4a758bbc86:u1:d0",
+          "detailOrdinalZeroBased": 1,
+          "detailOrdinalOneBased": 2,
+          "detailKind": "EventOccurrence",
+          "semanticValue": "different-act",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        }
+      ]
+    },
+    {
+      "name": "below-threshold-control",
+      "input": [
+        {
+          "unitId": "story:6bd8732bad42:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "text": "Threshold marker A0 at threshold zero.",
+          "function": "EpisodicAssertion",
+          "predicate": "act",
+          "lemmas": [
+            "anchor",
+            "shared",
+            "threshold"
+          ],
+          "lexicalMarker": "A0"
+        },
+        {
+          "unitId": "story:6bd8732bad42:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "text": "Threshold marker B1 at threshold one.",
+          "function": "EpisodicAssertion",
+          "predicate": "act",
+          "lemmas": [
+            "different",
+            "tail",
+            "threshold"
+          ],
+          "lexicalMarker": "B1"
+        }
+      ],
+      "output": [
+        {
+          "unitId": "story:6bd8732bad42:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "detailId": "story:6bd8732bad42:u0:d1",
+          "detailOrdinalZeroBased": 0,
+          "detailOrdinalOneBased": 1,
+          "detailKind": "SpatialFact",
+          "semanticValue": "threshold zero",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        },
+        {
+          "unitId": "story:6bd8732bad42:u0",
+          "unitOrdinalZeroBased": 0,
+          "unitOrdinalOneBased": 1,
+          "detailId": "story:6bd8732bad42:u0:d0",
+          "detailOrdinalZeroBased": 1,
+          "detailOrdinalOneBased": 2,
+          "detailKind": "EventOccurrence",
+          "semanticValue": "act",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        },
+        {
+          "unitId": "story:6bd8732bad42:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "detailId": "story:6bd8732bad42:u1:d1",
+          "detailOrdinalZeroBased": 0,
+          "detailOrdinalOneBased": 1,
+          "detailKind": "SpatialFact",
+          "semanticValue": "threshold one",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        },
+        {
+          "unitId": "story:6bd8732bad42:u1",
+          "unitOrdinalZeroBased": 1,
+          "unitOrdinalOneBased": 2,
+          "detailId": "story:6bd8732bad42:u1:d0",
+          "detailOrdinalZeroBased": 1,
+          "detailOrdinalOneBased": 2,
+          "detailKind": "EventOccurrence",
+          "semanticValue": "act",
+          "repetitionTarget": null,
+          "observedRepetitionMass": null
+        }
+      ]
+    }
+  ]
+}
