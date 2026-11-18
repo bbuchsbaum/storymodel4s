@@ -1,0 +1,1 @@
+{"actor":"codex-port-parser","entity":"port-parser-chart-replay","kind":"reserve_open","mode":"exclusive","op":"20261118T043934.384526Z-p58559-c0000-rcbf6-hb8ab0a","paths":["port/src/storymodel/cli.py","port/evidence/parser-replay/","port/docs/preservation.md"],"reservation_id":"rv-01M7PF7Y7GGCN48J3XADRH89WG","ts":"2026-11-18T04:39:34.384526Z","ttl_s":3600,"v":2}
