@@ -208,3 +208,48 @@ def test_sentence_geometry_and_measured_features_match_the_jvm_workflow():
         assert sentence["support"] == expected["support"]
         assert expected["target"] == f"Sentence({sentence['id']})"
         compare_measure(row, expected)
+
+
+def test_sentence_observations_follow_document_order_past_ordinal_nine():
+    receipt = json.loads(
+        (Path(__file__).parents[1] / "evidence/sentence-windows/results.json").read_bytes()
+    )
+    probe = receipt["orderProbe"]
+    doc = Document.create("repeat-order", "source", probe["source"])
+    sentences = probe["sentences"]
+    template = receipt["tokens"][:6]
+    # Reconstruct the JVM's ordinal-valued token track from the first specimen's exact spans.
+    observations = []
+    for sentence in sentences:
+        offset = sentence["support"][0]["start"]
+        for t in template:
+            observations.append(
+                TokenMeasurement(
+                    span=Span(start=offset + t["start"], end=offset + t["endExclusive"]),
+                    status="observed",
+                    value=len(observations),
+                )
+            )
+    track = TokenFeatureTrack(
+        document=doc.id,
+        name="ordinal",
+        units="position",
+        producer="jvm",
+        receipt_sha256=digest(probe),
+        observations=tuple(observations),
+    )
+    spec = MeasuredWindowSpec(basis="sentences", width=1, track=track)
+    rows = surface_windows(make_account((doc,)), spec).windows
+    ordinals = {f"Sentence({s['id']})": s["ordinal"] for s in sentences}
+    emitted = [ordinals[r["target"]] for r in probe["perSentence"]]
+    assert emitted == [0, 1, 10, 11, 2, 3, 4, 5, 6, 7, 8, 9]
+    assert [r.value for r in rows] == [6 * i + 1.5 for i in range(12)]
+    for ref in probe["perSentence"]:
+        row = rows[ordinals[ref["target"]]]
+        (support,) = ref["support"]
+        assert row.support == Span(start=support["start"], end=support["endExclusive"])
+        assert row.value == ref["estimate"]["value"]
+        assert (row.eligible, row.observed) == (
+            ref["coverage"]["eligible"],
+            ref["coverage"]["observed"],
+        )

@@ -1333,7 +1333,12 @@ separate exchange concern. Existing v1 and v2 recipes retain their wire form. Ol
 readers require an upgrade to accept the added sentence basis. The pinned JVM
 comparison covers nine sliding windows and three sentence targets. Two repeated
 sentences have the same text and different measured means, 3 and 13. The final
-punctuation-only sentence has zero eligible tokens. On a local Python 3.12 run,
+punctuation-only sentence has zero eligible tokens. A twelve-sentence comparison
+also exposes a Scala ordering defect. `TokenTracks.perSentence` sorts by the string
+ID and emits sentence ordinals 0, 1, 10, 11, 2, …, 9. Python emits document order.
+All twelve means agree when joined by occurrence. When reading a Scala feature
+track, resolve its targets before associating measurements with sentences.
+On a local Python 3.12 run,
 2,500 two-word sentences (7,500 tokens) produced all 2,500 means in 0.092 s for
 width one and 0.083 s for width 1,000, including account validation and result
 construction. Peak process RSS across both runs was 87.2 MiB.

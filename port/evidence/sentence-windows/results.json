@@ -559,5 +559,336 @@
         "state": "Ineligible"
       }
     }
-  ]
+  ],
+  "orderProbe": {
+    "source": "Go go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.",
+    "sentences": [
+      {
+        "ordinal": 0,
+        "id": "story:d3fbb1082693:s0",
+        "support": [
+          {
+            "start": 0,
+            "endExclusive": 15
+          }
+        ]
+      },
+      {
+        "ordinal": 1,
+        "id": "story:d3fbb1082693:s1",
+        "support": [
+          {
+            "start": 17,
+            "endExclusive": 32
+          }
+        ]
+      },
+      {
+        "ordinal": 2,
+        "id": "story:d3fbb1082693:s2",
+        "support": [
+          {
+            "start": 34,
+            "endExclusive": 49
+          }
+        ]
+      },
+      {
+        "ordinal": 3,
+        "id": "story:d3fbb1082693:s3",
+        "support": [
+          {
+            "start": 51,
+            "endExclusive": 66
+          }
+        ]
+      },
+      {
+        "ordinal": 4,
+        "id": "story:d3fbb1082693:s4",
+        "support": [
+          {
+            "start": 68,
+            "endExclusive": 83
+          }
+        ]
+      },
+      {
+        "ordinal": 5,
+        "id": "story:d3fbb1082693:s5",
+        "support": [
+          {
+            "start": 85,
+            "endExclusive": 100
+          }
+        ]
+      },
+      {
+        "ordinal": 6,
+        "id": "story:d3fbb1082693:s6",
+        "support": [
+          {
+            "start": 102,
+            "endExclusive": 117
+          }
+        ]
+      },
+      {
+        "ordinal": 7,
+        "id": "story:d3fbb1082693:s7",
+        "support": [
+          {
+            "start": 119,
+            "endExclusive": 134
+          }
+        ]
+      },
+      {
+        "ordinal": 8,
+        "id": "story:d3fbb1082693:s8",
+        "support": [
+          {
+            "start": 136,
+            "endExclusive": 151
+          }
+        ]
+      },
+      {
+        "ordinal": 9,
+        "id": "story:d3fbb1082693:s9",
+        "support": [
+          {
+            "start": 153,
+            "endExclusive": 168
+          }
+        ]
+      },
+      {
+        "ordinal": 10,
+        "id": "story:d3fbb1082693:s10",
+        "support": [
+          {
+            "start": 170,
+            "endExclusive": 185
+          }
+        ]
+      },
+      {
+        "ordinal": 11,
+        "id": "story:d3fbb1082693:s11",
+        "support": [
+          {
+            "start": 187,
+            "endExclusive": 202
+          }
+        ]
+      }
+    ],
+    "perSentence": [
+      {
+        "target": "Sentence(story:d3fbb1082693:s0)",
+        "support": [
+          {
+            "start": 0,
+            "endExclusive": 15
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 1.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s1)",
+        "support": [
+          {
+            "start": 17,
+            "endExclusive": 32
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 7.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s10)",
+        "support": [
+          {
+            "start": 170,
+            "endExclusive": 185
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 61.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s11)",
+        "support": [
+          {
+            "start": 187,
+            "endExclusive": 202
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 67.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s2)",
+        "support": [
+          {
+            "start": 34,
+            "endExclusive": 49
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 13.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s3)",
+        "support": [
+          {
+            "start": 51,
+            "endExclusive": 66
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 19.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s4)",
+        "support": [
+          {
+            "start": 68,
+            "endExclusive": 83
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 25.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s5)",
+        "support": [
+          {
+            "start": 85,
+            "endExclusive": 100
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 31.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s6)",
+        "support": [
+          {
+            "start": 102,
+            "endExclusive": 117
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 37.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s7)",
+        "support": [
+          {
+            "start": 119,
+            "endExclusive": 134
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 43.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s8)",
+        "support": [
+          {
+            "start": 136,
+            "endExclusive": 151
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 49.5
+        }
+      },
+      {
+        "target": "Sentence(story:d3fbb1082693:s9)",
+        "support": [
+          {
+            "start": 153,
+            "endExclusive": 168
+          }
+        ],
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        },
+        "estimate": {
+          "state": "Observed",
+          "value": 55.5
+        }
+      }
+    ]
+  }
 }

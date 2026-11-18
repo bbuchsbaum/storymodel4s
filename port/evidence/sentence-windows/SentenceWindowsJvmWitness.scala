@@ -43,5 +43,20 @@ object SentenceWindowsJvmWitness:
     val tokenJson = seq.tokens.zipWithIndex.map { case (t,i) => s"{\"ordinal\":$i,\"text\":${q(atlas.text(t.unit))},\"start\":${t.span.start},\"endExclusive\":${t.span.endExclusive},\"lexical\":${t.isLexical},\"reading\":${e(track.get(FeatureTarget.Token(TokenIndex.unsafe(i))).get)}}" }.mkString("[",",","]")
     val sentenceJson = atlas.sentences.map(s => s"{\"id\":${q(s.id.value)},\"support\":${spans(SpanSet.one(s.span))}}").mkString("[",",","]")
     val per = TokenTracks.perSentence(track, seq).toOption.get.observations.map(o => s"{\"target\":${q(o.target.toString)},\"support\":${spans(o.support.get)},\"coverage\":${coverage(o.coverage.get)},\"estimate\":${e(o.estimate)}}").mkString("[",",","]")
+    val orderText = Vector.fill(12)(base).mkString("\n\n")
+    val orderSource = StorySource.fromText(orderText).toOption.get
+    val orderAtlas = SurfaceAnalyzer.analyze(orderSource)
+    val orderSequence = SurfaceSequence(orderAtlas)
+    val orderObservations: Vector[FeatureObservation[FeatureTarget.Token, Double]] = orderSequence.tokens.indices.toVector.map { i =>
+      FeatureObservation(FeatureTarget.Token(TokenIndex.unsafe(i)), Estimate.observed(i.toDouble), None, None)
+    }
+    val orderTrack = FeatureTrack.raw(space, orderObservations, TrackProvenance(Provenance.deterministic("order", Checksum.ofText(orderText)), Some(orderSource.canonicalChecksum)))
+    val orderSentences = orderAtlas.sentences.zipWithIndex.map { case (s, i) =>
+      s"{\"ordinal\":$i,\"id\":${q(s.id.value)},\"support\":${spans(SpanSet.one(s.span))}}"
+    }.mkString("[", ",", "]")
+    val orderOutputs = TokenTracks.perSentence(orderTrack, orderSequence).toOption.get.observations.map { o =>
+      s"{\"target\":${q(o.target.toString)},\"support\":${spans(o.support.get)},\"coverage\":${coverage(o.coverage.get)},\"estimate\":${e(o.estimate)}}"
+    }.mkString("[", ",", "]")
+    val orderProbe = s"{\"source\":${q(orderText)},\"sentences\":$orderSentences,\"perSentence\":$orderOutputs}"
     val runs = Vector(windows("sentence-1",track,seq,plan(1,1,EdgePolicy.KeepPartial)), windows("sentence-2-keep",track,seq,plan(2,1,EdgePolicy.KeepPartial)), windows("sentence-2-drop",track,seq,plan(2,2,EdgePolicy.DropPartial)), windows("sentence-2-pad",track,seq,plan(2,2,EdgePolicy.Pad))).mkString("[",",","]")
-    println(s"{\"schema\":\"storymodel4s/sentence-windows-jvm-witness/v1\",\"referenceSha\":${q(Revision)},\"source\":${q(text)},\"tokens\":$tokenJson,\"sentences\":$sentenceJson,\"runs\":$runs,\"perSentence\":$per}")
+    println(s"{\"schema\":\"storymodel4s/sentence-windows-jvm-witness/v1\",\"referenceSha\":${q(Revision)},\"source\":${q(text)},\"tokens\":$tokenJson,\"sentences\":$sentenceJson,\"runs\":$runs,\"perSentence\":$per,\"orderProbe\":$orderProbe}")
