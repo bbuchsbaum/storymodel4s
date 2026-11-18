@@ -220,7 +220,9 @@ Each row retains the archived segment, including its claim metadata, evidence
 identifiers and units. A stated summary can enter scoring with direct text evidence.
 Claims citing upstream Scala IDs or requiring an identifiable human adjudicator
 remain inspectable until those identities can be bound. They do not become empty
-summaries. The importer checks the source, atlas and segment records it consumes.
+summaries. Scala permits zero-width text spans. An archived segment carrying one
+remains unmatched, and a summary citing one remains inspectable with the status
+`empty-evidence-span`. The importer checks the source, atlas and segment records it consumes.
 Unrelated graph layers retain their Scala validation boundary.
 
 ```sh

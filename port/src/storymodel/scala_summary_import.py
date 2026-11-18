@@ -67,6 +67,7 @@ type ImportStatus = Literal[
     "unbound-premises",
     "unknown-adjudicator",
     "no-direct-evidence",
+    "empty-evidence-span",
 ]
 
 
@@ -100,12 +101,16 @@ type Intervals = tuple[tuple[int, int], ...]
 def _intervals(pairs: Iterable[tuple[int, int]]) -> Intervals:
     """Exact coverage in one edition, independent of how its producer divided touching spans."""
     merged: list[tuple[int, int]] = []
+    empty: list[tuple[int, int]] = []
     for start, end in sorted(pairs):
-        if merged and start <= merged[-1][1]:
+        if start == end:
+            # Scala can record an empty span even inside another span. Keep that distinction.
+            empty.append((start, end))
+        elif merged and start <= merged[-1][1]:
             merged[-1] = merged[-1][0], max(merged[-1][1], end)
         else:
             merged.append((start, end))
-    return tuple(merged)
+    return tuple(merged + empty)
 
 
 def _matched_ancestors(parents: dict[str, str | None], matched: set[str]) -> dict[str, str | None]:
@@ -193,6 +198,8 @@ def _transfer(
     supports = []
     for evidence in claim.meta.evidence:
         if evidence.spans:
+            if any(s.start == s.end for s in evidence.spans):
+                return None, "empty-evidence-span"
             coordinates = _intervals((s.start, s.end) for s in evidence.spans)
             supports.append(
                 Support(

@@ -208,7 +208,7 @@ def _interval(
     if (
         type(start) is not int
         or type(end) is not int
-        or start >= end
+        or start > end
         or start not in endpoints
         or end not in endpoints
     ):
@@ -250,7 +250,7 @@ def _claim(
     for i, x in enumerate(_array(_field(o, "evidence", p), p + ".evidence")):
         x = _object(x, f"{p}.evidence[{i}]")
         sv = x.get("spans")
-        if isinstance(sv, dict):
+        if "anchors" in x or isinstance(sv, dict):
             raise ScalaTextModelError(p + " anchored evidence is not text-model archive")
         upstream = tuple(sorted(_id(q, p) for q in _array(_field(x, "upstream", p), p)))
         if len(upstream) != len(set(upstream)):

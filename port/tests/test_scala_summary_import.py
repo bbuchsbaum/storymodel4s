@@ -306,6 +306,34 @@ def test_recorded_provider_provenance_survives_import():
         import_scala_summaries(source, wire_edit(add_call))
 
 
+def test_anchored_evidence_cannot_be_reduced_to_its_text_spans():
+    def anchored(_, segment):
+        citation = segment["summary"]["value"]["meta"]["evidence"][0]
+        citation["anchors"] = {
+            "anchors": [{"type": "Text", "bundle": "b", "stream": "s", "spans": citation["spans"]}]
+        }
+
+    with pytest.raises(ValueError, match="anchored evidence"):
+        import_scala_summaries(account("source", "anchor"), wire_edit(anchored))
+
+
+@pytest.mark.parametrize(
+    "location,status", [("segment", "unmatched"), ("claim", "empty-evidence-span")]
+)
+def test_zero_width_scala_spans_remain_inspectable(location, status):
+    def add_point(_, segment):
+        spans = (
+            segment["support"]
+            if location == "segment"
+            else segment["summary"]["value"]["meta"]["evidence"][0]["spans"]
+        )
+        spans.append({"span": {"start": 2, "end": 2}})
+
+    result = import_scala_summaries(account("source", "anchor"), wire_edit(add_point))
+    assert result.segments[0].status == status
+    assert result.projection.policy.summaries.entries == {}
+
+
 def test_archive_cli_matches_api_and_denied_account_precedes_archive_read(tmp_path, capsys):
     source = account("source", "anchor")
     source_path = tmp_path / "source.json"
