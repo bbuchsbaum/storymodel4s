@@ -420,6 +420,15 @@ multi-proposition composition, retained candidate/refinement/reconstruction algo
 scientific readouts. No semantic accuracy, calibrated probability or full Scala workflow
 parity follows from these engineering controls. [Contract](local-evidence.md).
 
+**Role exchange, 2026-11-18.** Scala's `ContentScoring.sketchRules` in `contentscore.scala`
+uses token overlap for both directions of a reversal. Python v1–v3 preserve that rule.
+In v4, two distinct whole labels must exchange agent and patient on a common predicate.
+The graph gate records both directions and distinguishes missing roles. The installed
+`chart_role_alignment.py` control connects chart construction, sparse retrieval, local
+pricing and decoding. Identical reflexive roles and a shared surname reproduce the old
+false positive. Full chart pairs retain their proposition comparison.
+[Recipe and replay](chart-alignment.md#role-exchange-gate)
+
 ## P4 explicit reconstruction (2026-11-17)
 
 Reference: `align/reconstruction.scala` (`Grouping`, `FillRequest`, `DecisionPolicy`, `decide`),
