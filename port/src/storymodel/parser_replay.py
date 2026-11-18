@@ -10,7 +10,7 @@ from pydantic import AfterValidator, Field, model_validator
 
 from ._base import Digest, Model, Name
 from .amr import _decode_penman
-from .chart_evidence import AccountCharts, ChartAlignment, ChartObservation
+from .chart_evidence import AccountCharts, ChartAlignment, ChartObservation, chart_owner_evidence
 from .frame_lexicon import FrameFinding, FrameLexicon, starter_lexicon
 from .model import Span, Support, contained_in, text_evidence
 from .rich_account import SupportedAccount, require_text_account
@@ -348,8 +348,7 @@ def replay_parser(
     ids = [item.id for item in incoming.items]
     if len(set(ids)) != len(ids) or set(ids) != binding.occurrences.keys():
         raise ValueError("parser binding must cover every unique request ID")
-    owners = {s.id: s.evidence for s in account._situations()}
-    owners.update({u.id: (u.support,) for u in account.units if u.kind == "recall"})
+    owners = chart_owner_evidence(account)
     needed = {o.document for o in binding.occurrences.values()}
     axes = {d.id: d.text.encode("utf-16-le") for d in account.documents if d.id in needed}
     atlas: dict[tuple[str, str], tuple[str, int, int]] = {}

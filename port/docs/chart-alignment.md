@@ -82,3 +82,29 @@ A pinned JVM comparison exercises the same two-level embedding path, ambiguous a
 parents, and nested quotation marks. Scala and Python agree on the ordinary nested span.
 On a span crossing the inner opening mark, Scala returns the outer quotation and Python
 reports the inner boundary. [Probe, results and rerun instructions](../evidence/chart-placement/RERUN.md)
+
+## Construct situations from selected chart readings
+
+`construct-chart-situations ACCOUNT INVENTORY PLAN` turns declared readings of chart
+predicates into a revised account. The plan is explicit: it cannot infer whether a
+predicate denotes an event or a state.
+
+Continue the recorded example above after `mental-charts.json` and `graph.json` have
+been written. This plan selects the desire content predicate as an event.
+
+```sh
+cat > construction-plan.json <<EOF
+{"selections":[{"observation":"$obs","concept":"g","kind":"event"}]}
+EOF
+storymodel construct-chart-situations graph.json mental-charts.json construction-plan.json --output construction.json
+storymodel verify-chart-construction graph.json mental-charts.json construction-plan.json construction.json
+```
+
+The full construction packet retains every selection, its chart placement, the
+outermost-to-innermost context IDs, the accepted situation ID, or a specific refusal.
+`--account-only` writes exactly the revised account when a consumer needs only the
+graph. Verification always recomputes and compares the full packet. Only source-row
+and recall-unit observations can construct situations. Event readings require positive
+predicate polarity; property readings are state-only and retain their declared polarity.
+Unknown or negative embedding predicates, pre-existing overlapping situation evidence,
+and unsupported concept kinds remain recorded refusals rather than claims.

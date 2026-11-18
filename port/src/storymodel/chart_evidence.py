@@ -6,7 +6,7 @@ from urllib.parse import quote
 from pydantic import Field, field_validator, model_validator
 
 from ._base import Digest, Identified, Model, Name
-from .model import AnyContext, Entity, Event, State, Support, contained_in, text_evidence
+from .model import AnyContext, Entity, Event, Evidence, State, Support, contained_in, text_evidence
 from .proposition import (
     CompatibilityReport,
     Concept,
@@ -87,6 +87,13 @@ class ChartObservation(Identified):
         return tuple(item.support for item in self.alignments if item.target == target)
 
 
+def chart_owner_evidence(account: SupportedAccount) -> dict[str, Evidence]:
+    """Index accepted situations and input units eligible to own a recorded chart."""
+    owners = {s.id: s.evidence for s in account._situations()}
+    owners.update((u.id, (u.support,)) for u in account.units if u.kind in ("row", "recall"))
+    return owners
+
+
 class AccountCharts(Model):
     """A sparse chart inventory can be reused only with the account revision it describes."""
 
@@ -117,9 +124,7 @@ class AccountCharts(Model):
             raise ValueError(f"{side} charts require a separate {side} account")
         if digest(account.model_dump(mode="json")) != self.account_sha256:
             raise ValueError(f"{side} chart inventory belongs to a different account revision")
-        owners = {s.id: s.evidence for s in account._situations()}
-        if side == "recall":
-            owners.update({u.id: (u.support,) for u in account.units if u.kind == "recall"})
+        owners = chart_owner_evidence(account)
         documents = {d.id: d for d in account.documents}
         checked_supports: set[Support] = set()
         for obs in self.observations:

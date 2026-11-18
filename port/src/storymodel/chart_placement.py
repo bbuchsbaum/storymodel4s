@@ -1,11 +1,12 @@
 """Place one chart concept using its embedding path and the canonical document's quotations."""
 
 from collections import defaultdict
+from collections.abc import Callable
 from typing import Literal
 
 from ._base import Digest, Model, Name, _validate_instance
 from .chart_evidence import AccountCharts, ChartObservation
-from .model import Span, Support
+from .model import Document, Span, Support
 from .proposition import EmbeddedProposition, EmbeddingKind, NodeTarget, ParticipantRole
 from .quotation import QuotationDefect, enclosing_quotations, scan_quotations
 from .rich_account import SupportedAccount, require_text_account
@@ -77,8 +78,9 @@ class ChartPlacement(Model):
     result: PlacedConcept | PlacementRefusal
 
 
-def _place(obs: ChartObservation, concept: str, text: str) -> PlacedConcept | PlacementRefusal:
-    quotes = scan_quotations(text)
+def _place(
+    obs: ChartObservation, concept: str, quotes: tuple[Span, ...] | QuotationDefect
+) -> PlacedConcept | PlacementRefusal:
     if isinstance(quotes, QuotationDefect):
         return PlacementRefusal(reason="unreadable-quotations", at=concept, defect=quotes)
     incoming: dict[str, list[EmbeddedProposition]] = defaultdict(list)
@@ -176,6 +178,17 @@ def place_chart_concept(
     account = require_text_account(account)
     charts = _validate_instance(AccountCharts, inventory)
     obs = charts.lookup(account, observation)
+    return _bound_placement(account, charts, obs, concept, {d.id: d for d in account.documents})
+
+
+def _bound_placement(
+    account: SupportedAccount,
+    charts: AccountCharts,
+    obs: ChartObservation,
+    concept: str,
+    documents: dict[str, Document],
+    quotations: Callable[[str], tuple[Span, ...] | QuotationDefect] = scan_quotations,
+) -> ChartPlacement:
     if concept not in obs.chart.concepts:
         raise ValueError("unknown concept in chart observation")
     docs = {s.document for s in obs.support}
@@ -184,8 +197,8 @@ def place_chart_concept(
             reason="multiple-documents", at=concept
         )
     else:
-        document = next(d for d in account.documents if d.id in docs)
-        result = _place(obs, concept, document.text)
+        document = documents[next(iter(docs))]
+        result = _place(obs, concept, quotations(document.text))
     return ChartPlacement(
         account_sha256=charts.account_sha256,
         observation=obs.id,

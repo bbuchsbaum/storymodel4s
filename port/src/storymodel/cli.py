@@ -933,6 +933,18 @@ def main(argv: list[str] | None = None) -> int:
             placement.add_argument("--output")
         else:
             placement.add_argument("result", type=Path)
+    for name in ("construct-chart-situations", "verify-chart-construction"):
+        construction = commands.add_parser(
+            name, help="construct or verify situations from placed chart concepts"
+        )
+        construction.add_argument("account", type=Path)
+        construction.add_argument("inventory", type=Path)
+        construction.add_argument("plan", type=Path)
+        if name == "construct-chart-situations":
+            construction.add_argument("--account-only", action="store_true")
+            construction.add_argument("--output")
+        else:
+            construction.add_argument("result", type=Path)
     for name in ("export-penman", "verify-penman-export"):
         graph_export = commands.add_parser(
             name, help="export or verify an occurrence chart and its PENMAN round-trip audit"
@@ -1426,6 +1438,40 @@ def main(argv: list[str] | None = None) -> int:
                 emit({"valid": True, "account_sha256": chart_placement.account_sha256}, None)
             else:
                 emit(placed, args.output)
+        elif args.command in ("construct-chart-situations", "verify-chart-construction"):
+            from .chart_construction import ChartConstructionPlan, construct_chart_situations
+            from .chart_evidence import AccountCharts
+
+            construction_account = read_supported_account(args.account)
+            if (
+                args.command == "construct-chart-situations"
+                and construction_account.export_permission != "allowed"
+            ):
+                raise PermissionError("producer denies chart construction export")
+            construction_inventory = AccountCharts.model_validate_json(
+                canonical(strict_json(args.inventory.read_bytes()))
+            )
+            construction_plan = ChartConstructionPlan.model_validate_json(
+                canonical(strict_json(args.plan.read_bytes()))
+            )
+            construction_result = construct_chart_situations(
+                construction_account, construction_inventory, construction_plan
+            )
+            constructed = construction_result.model_dump(mode="json")
+            if args.command == "verify-chart-construction":
+                if canonical(strict_json(args.result.read_bytes())) != canonical(constructed):
+                    raise ValueError("saved chart construction differs from replay")
+                emit(
+                    {"valid": True, "plan_sha256": construction_result.plan_sha256},
+                    None,
+                )
+            else:
+                emit(
+                    (
+                        construction_result.account if args.account_only else construction_result
+                    ).model_dump(mode="json"),
+                    args.output,
+                )
         elif args.command in ("export-penman", "verify-penman-export"):
             from .amr_export import export_observation
             from .chart_evidence import AccountCharts
