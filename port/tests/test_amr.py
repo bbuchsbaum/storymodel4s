@@ -115,3 +115,18 @@ def test_excessive_nesting_is_a_value_error_not_a_recursion_error() -> None:
 def test_decode_penman_fails_closed_for_unsupported_or_invalid_graphs(text: str) -> None:
     with pytest.raises(ValueError):
         decode_penman(text)
+
+
+def test_embedded_abstract_roleset_and_literal_domain_keep_their_meanings():
+    held, _ = decode_penman("(w / want-01 :ARG1 (f / have-rel-role-91))")
+    assert held.concepts["f"].kind is ConceptKind.SPECIAL
+    assert [(e.container, e.kind, e.content) for e in held.embedded] == [("w", "desire", "f")]
+    lexical, _ = decode_penman('(c / cold :domain "X")')
+    assert lexical.concepts["c"].kind is ConceptKind.ENTITY
+    predicative, _ = decode_penman("(c / cold :domain (w / water))")
+    assert predicative.concepts["c"].kind is ConceptKind.PROPERTY
+
+
+def test_entered_place_uses_the_starter_lexicon_patient_role():
+    chart, _ = decode_penman("(e / enter-01 :ARG1 (r / room))")
+    assert chart.relations[0].role.normalized == "patient"

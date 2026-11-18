@@ -7,8 +7,8 @@ import storymodel4s.provider.parser.*
 
 /** Emits and admits one corpus-free parser request/result replay witness.
   *
-  * Copy beside the provider-agent tests in a standalone clone. The producer makes no provider
-  * call: it derives an atlas from the existing parser test fixture, serializes the real request/v1
+  * Copy beside the provider-agent tests in a standalone clone. The producer makes no provider call:
+  * it derives an atlas from the existing parser test fixture, serializes the real request/v1
   * boundary, serializes a result/v2 from a local authored PENMAN reply, and replays both through
   * the real parser admission court.
   */
@@ -20,13 +20,26 @@ object ParserReplayJvmEvidence:
   private def bytes(root: java.nio.file.Path, name: String): String =
     java.nio.file.Files.readString(root.resolve(name))
 
-  private def parse(request: String, result: String, runtime: RemoteRuntime, config: ParserConfig,
-      batch: ParserBatch): ParserBatchResult =
+  private def parse(
+      request: String,
+      result: String,
+      runtime: RemoteRuntime,
+      config: ParserConfig,
+      batch: ParserBatch
+  ): ParserBatchResult =
     val transport = new ParserTransport[Id]:
       def exchange(requestJson: String, timeoutMillis: Long): Either[TransportFailure, String] =
         if requestJson == request && timeoutMillis == config.timeoutMillis then Right(result)
-        else Left(TransportFailure.Io(ProviderFailureCode.from("fixture-request-mismatch").toOption.get))
-    JsonAmrCandidateProvider[Id](ParserRuntime.Remote(runtime), config, StarterLexicon.lexicon, transport)
+        else
+          Left(
+            TransportFailure.Io(ProviderFailureCode.from("fixture-request-mismatch").toOption.get)
+          )
+    JsonAmrCandidateProvider[Id](
+      ParserRuntime.Remote(runtime),
+      config,
+      StarterLexicon.lexicon,
+      transport
+    )
       .parse(batch)
 
   def main(args: Array[String]): Unit =
@@ -37,11 +50,13 @@ object ParserReplayJvmEvidence:
     val source = right(StorySource.fromText("The boy wants to go. A girl sleeps."))
     val atlas = SurfaceAnalyzer.analyze(source)
     val inputs = atlas.sentences.zipWithIndex.map { (sentence, index) =>
-      ParserSentenceInput.fromAtlas(
-        right(ParserRequestId.from(s"request-$index")),
-        atlas,
-        sentence.id
-      ).fold(error => throw new AssertionError(error.toString), identity)
+      ParserSentenceInput
+        .fromAtlas(
+          right(ParserRequestId.from(s"request-$index")),
+          atlas,
+          sentence.id
+        )
+        .fold(error => throw new AssertionError(error.toString), identity)
     }
     val batch = right(ParserBatch.validated(inputs))
     val runtime = AgentFixtures.runtime
@@ -72,25 +87,39 @@ object ParserReplayJvmEvidence:
       throw new AssertionError(s"expected two admitted results, got ${admitted.misses}")
     if admitted.attempts.map(_.id) != batch.ids then
       throw new AssertionError("court did not restore request order by parser request id")
-    if admitted.attempts.map(_.result.toOption.get.evidence.chart.concepts.size) != Vector(3, 2) then
-      throw new AssertionError("unexpected observed concept summary for the admitted fixture charts")
-    if admitted.attempts.map(_.result.toOption.get.evidence.chart.relations.size) != Vector(3, 1) then
-      throw new AssertionError("unexpected observed relation summary for the admitted fixture charts")
+    if admitted.attempts.map(_.result.toOption.get.evidence.chart.concepts.size) != Vector(3, 2)
+    then
+      throw new AssertionError(
+        "unexpected observed concept summary for the admitted fixture charts"
+      )
+    if admitted.attempts.map(_.result.toOption.get.evidence.chart.relations.size) != Vector(3, 1)
+    then
+      throw new AssertionError(
+        "unexpected observed relation summary for the admitted fixture charts"
+      )
     if !admitted.attempts.forall(_.receipt.decisions.exists {
-      case ParserAttemptDecision.AlignmentSidecarAccepted(_) => true
-      case _                                                 => false
-    }) then throw new AssertionError("admitted result lacked an accepted alignment sidecar")
+        case ParserAttemptDecision.AlignmentSidecarAccepted(_) => true
+        case _                                                 => false
+      })
+    then throw new AssertionError("admitted result lacked an accepted alignment sidecar")
 
     val inadmissible = response.replace("\"providerNodeId\":\"w\"", "\"providerNodeId\":\"\"")
     val refused = parse(request, inadmissible, runtime, config, batch)
     if refused.covered != 1 || refused.misses.size != 1 then
-      throw new AssertionError(s"expected one admitted and one refused result, got ${refused.misses}")
-    if !refused.attempts.find(_.id.value == want.id).exists(_.receipt.decisions.exists {
-      case ParserAttemptDecision.ResultRejected(
-            ParserFailure.AlignmentSidecarInvalid(AlignmentSidecarIssue.ProviderNodeIdInvalid(0))
-          ) => true
-      case _                                                                                               => false
-    }) then throw new AssertionError("empty provider node id was not refused at row zero")
+      throw new AssertionError(
+        s"expected one admitted and one refused result, got ${refused.misses}"
+      )
+    if !refused.attempts
+        .find(_.id.value == want.id)
+        .exists(_.receipt.decisions.exists {
+          case ParserAttemptDecision.ResultRejected(
+                ParserFailure
+                  .AlignmentSidecarInvalid(AlignmentSidecarIssue.ProviderNodeIdInvalid(0))
+              ) =>
+            true
+          case _ => false
+        })
+    then throw new AssertionError("empty provider node id was not refused at row zero")
 
     println(request)
     println(response)

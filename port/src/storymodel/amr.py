@@ -148,6 +148,7 @@ _STARTER_TAGS: dict[tuple[str, int], ParticipantRole] = {
     ("find-01", 0): ParticipantRole.AGENT,
     ("find-01", 1): ParticipantRole.PATIENT,
     ("enter-01", 0): ParticipantRole.AGENT,
+    ("enter-01", 1): ParticipantRole.PATIENT,
     ("scream-01", 0): ParticipantRole.AGENT,
     ("injure-01", 0): ParticipantRole.AGENT,
     ("injure-01", 1): ParticipantRole.PATIENT,
@@ -451,7 +452,9 @@ def decode_penman(text: str) -> tuple[PropositionChart, tuple[AmrMarker, ...]]:
         marker_targets[index] = ("relation", relation)
 
     # Every nested definition is attached to its parent edge at parse time.
-    domain_heads = {src for src, role, _, _ in canonical if role == "domain"}
+    domain_heads = {
+        src for src, role, _, dst in canonical if role == "domain" and isinstance(dst, str)
+    }
     mod_fillers = {dst for _, role, _, dst in canonical if role == "mod" and isinstance(dst, str)}
     concepts: dict[str, Concept] = {}
     for ident, raw in definitions.items():
@@ -464,7 +467,7 @@ def decode_penman(text: str) -> tuple[PropositionChart, tuple[AmrMarker, ...]]:
     for source, base, _, target in canonical:
         if not isinstance(target, str) or source == target:
             continue
-        if concepts[target].kind is not ConceptKind.PREDICATE:
+        if concepts[target].frame is None:
             continue
         kind = _EMBEDDINGS.get((definitions[source], base))
         if kind is None and base == "condition":
