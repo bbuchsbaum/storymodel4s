@@ -1,5 +1,6 @@
 import hashlib
 import json
+import runpy
 from pathlib import Path
 
 import pytest
@@ -250,3 +251,16 @@ def test_jvm_episode_placements_and_target_rankings():
             assert result.alternatives == tuple(
                 alt["cluster"] for alt in expected["alternativeClusters"]
             )
+
+
+def test_runnable_example_refuses_a_protocol_that_denies_export(tmp_path):
+    protocol, raw, _, _ = inputs(["AA"], [coded()])
+    (tmp_path / "protocol.json").write_text(
+        protocol.model_copy(update={"export_permission": "denied"}).model_dump_json()
+    )
+    (tmp_path / "transcript.txt").write_bytes(raw)
+    output = tmp_path / "published"
+    example = Path(__file__).parents[1] / "examples/interview_induction.py"
+    with pytest.raises(PermissionError, match="protocol denies"):
+        runpy.run_path(str(example))["main"](tmp_path, output)
+    assert not output.exists()

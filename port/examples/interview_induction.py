@@ -13,6 +13,8 @@ def main(interview_dir: Path, output: Path) -> None:
     """Write synthetic readings and their deterministic episode induction."""
     raw = (interview_dir / "transcript.txt").read_bytes()
     protocol = InterviewProtocol.model_validate_json((interview_dir / "protocol.json").read_bytes())
+    if protocol.export_permission != "allowed":
+        raise PermissionError("protocol denies transcript export")
     prepared = prepare_interview(protocol, raw, "P")
     readings = EpisodeReadings.bind(
         prepared,
