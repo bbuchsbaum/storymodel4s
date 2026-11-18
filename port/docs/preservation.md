@@ -1134,7 +1134,7 @@ The installed wheel regenerated the Python replay and inference files byte-for-b
 
 On CPython 3.12.11 a synthetic batch of 150 sentences and 450 tokens, returned in reverse, took a median 0.024 seconds across five runs of account-to-replay admission. A separate run peaked at 2.58 MiB of traced Python allocation. The measurement covers the explicit-marker replay path on small graphs. It supplies no live parser throughput or accuracy estimate.
 
-Graph export, injected frame lexicons and live parser transport remain on the phase plan.
+Graph export and live parser transport remain on the phase plan. Injected lexicons are covered below.
 
 ### Structural graph distance in local pricing
 
@@ -1147,3 +1147,11 @@ On CPython 3.12.11, 12 synthetic recall units each nominated three of 120 source
 At implementation commit `58b6f67d3`, the verification run passed 1,340 Python tests. The focused 27 structural and pricing tests also passed after checking the 14 transcribed reference values against the captured JVM output. Removing the contradiction guard made the scorer prepare a profile for a polarity conflict. The named regression failed and its two controls passed. Ruff and strict mypy passed.
 
 Cold review of that commit passed 73 targeted tests and found no blocking defect. Strict table references may compute a profile before nomination to check content equivalence. Pair scoring still excludes a contradiction before measuring its distance. A mixed-scene regression gives the contradicted member raw distance 0.5 and the compatible member 1. The emitted scene distance is 1. The final suite including this case passed 1,341 tests in 130.47 seconds.
+
+### Frame lexicons and executable argument checks
+
+The AMR decoder, offline parser replay and chart alignment now accept an explicitly supplied lexicon. The Scala reference is `amr-interop/schema/Lexicon.scala`, together with `interop/ToChart.scala`. Python models a frame sense and its licensed arguments once. The same definitions support lookup by ID, lemma or alias, role normalization after canonicalizing inverse edges, and checks for unknown frames, missing required arguments, unlicensed arguments and repeated argument slots. The checker groups expressed arguments in one traversal. [Replay usage](parser-replay.md#replay-with-a-particular-frame-lexicon)
+
+The pinned JVM export contains 63 starter frames and 149 arguments. All 70 previously normalized frame/argument pairs retained their exact role. Python replayed the JVM's five role outcomes and four schema findings. Identical version labels with different definitions have different receipts, including when only a gloss changes. Removing the lexicon digest from the observation receipt caused that regression to fail, with two controls passing. [Executable JVM evidence](../evidence/frame-lexicon/README.md)
+
+The installed wheel verified the stored parser result and the downstream structural alignment. Its starter flagged the unlisted frame `sleep-01` in the second proposal while retaining that proposal and its evidence. All eight historical v1 example files reproduced their prior bytes. The bundled inventory is Scala's starter. A complete PropBank release, role-level credence interchange and graph export remain open.

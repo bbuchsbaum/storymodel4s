@@ -9,8 +9,9 @@ from unicodedata import category
 from pydantic import AfterValidator, Field, model_validator
 
 from ._base import Digest, Model, Name
-from .amr import decode_penman
+from .amr import _decode_penman
 from .chart_evidence import AccountCharts, ChartAlignment, ChartObservation
+from .frame_lexicon import FrameFinding, FrameLexicon, starter_lexicon
 from .model import Span, Support, contained_in, text_evidence
 from .rich_account import SupportedAccount, require_text_account
 from .serialization import canonical, digest, strict_json
@@ -26,14 +27,23 @@ class ParserOccurrence(Model):
 class ParserBinding(Model):
     """Pin original wire bytes and the independent account revision before replay."""
 
-    schema_version: Literal["storymodel.parser-binding/v1"] = "storymodel.parser-binding/v1"
+    schema_version: Literal["storymodel.parser-binding/v1", "storymodel.parser-binding/v2"] = (
+        "storymodel.parser-binding/v1"
+    )
     account_sha256: Digest
     request_sha256: Digest
     response_sha256: Digest
     origin: Name
     occurrences: dict[Name, ParserOccurrence]
+    lexicon: FrameLexicon | None = Field(default=None, exclude_if=lambda v: v is None)
     # An explicit request ID can resolve competing proposals on its own occurrence.
     choices: dict[Name, Name] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def lexicon_matches_version(self) -> Self:
+        if (self.lexicon is not None) != (self.schema_version == "storymodel.parser-binding/v2"):
+            raise ValueError("a v2 parser binding must supply its frame lexicon")
+        return self
 
 
 def _wire_id(value: str) -> str:
@@ -130,6 +140,9 @@ class ParserAttempt(Model):
     status: Literal["proposed", "abstained", "failed", "rejected"]
     reason: Name | None
     observation: ChartObservation | None
+    frame_findings: tuple[FrameFinding, ...] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def consistent(self) -> Self:
@@ -145,7 +158,10 @@ class ParserAttempt(Model):
 class ParserReplay(Model):
     """A reproducible decision for every request, with competing proposals preserved."""
 
-    schema_version: Literal["storymodel.parser-replay/v1"] = "storymodel.parser-replay/v1"
+    schema_version: Literal["storymodel.parser-replay/v1", "storymodel.parser-replay/v2"] = (
+        "storymodel.parser-replay/v1"
+    )
+    lexicon_sha256: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     binding_sha256: Digest
     account_sha256: Digest
     request_sha256: Digest
@@ -159,6 +175,16 @@ class ParserReplay(Model):
     duplicate_ids: tuple[Name, ...]
     selected: dict[Name, Name]
     unresolved: dict[Name, tuple[Name, ...]]
+
+    @model_validator(mode="after")
+    def checked_lexicon_audit(self) -> Self:
+        explicit = self.schema_version == "storymodel.parser-replay/v2"
+        if explicit != (self.lexicon_sha256 is not None) or any(
+            (a.frame_findings is not None) != (explicit and a.observation is not None)
+            for a in self.attempts
+        ):
+            raise ValueError("parser replay version, frame lexicon and findings must agree")
+        return self
 
     @property
     def charts(self) -> AccountCharts:
@@ -227,12 +253,14 @@ def _proposal(
     occurrence: ParserOccurrence,
     support: Support,
     binding: ParserBinding,
+    lexicon: FrameLexicon,
+    lexicon_sha256: str | None,
 ) -> ChartObservation:
     if result.alignmentSchema != "storymodel4s.parser.marker-sidecar/v1":
         raise ValueError("unsupported alignment sidecar schema")
     if result.alignmentDialect != "explicit-index-list/v1":
         raise ValueError("unsupported alignment dialect")
-    chart, markers = decode_penman(result.penman)
+    chart, markers = _decode_penman(result.penman, lexicon)
     if not markers or len(markers) != len(result.alignments):
         raise ValueError("missing alignment or marker count mismatch")
     alignments = []
@@ -252,7 +280,11 @@ def _proposal(
                 target=marker.target, support=Support(document=occurrence.document, spans=spans)
             )
         )
-    producer = "storymodel.recorded-penman/v1"
+    producer = (
+        "storymodel.recorded-penman/v1"
+        if lexicon_sha256 is None
+        else "storymodel.recorded-penman/v2"
+    )
     return ChartObservation(
         owner=occurrence.owner,
         support=(support,),
@@ -262,6 +294,7 @@ def _proposal(
         receipt_sha256=digest(
             {
                 "recipe": producer,
+                **({"lexicon": lexicon_sha256} if lexicon_sha256 is not None else {}),
                 "account": binding.account_sha256,
                 "request": binding.request_sha256,
                 "response": binding.response_sha256,
@@ -299,6 +332,8 @@ def replay_parser(
         raise ValueError("parser binding belongs to another account revision")
     if not account.documents or len({d.side for d in account.documents}) != 1:
         raise ValueError("parser replay requires one independent text account")
+    lexicon = binding.lexicon if binding.lexicon is not None else starter_lexicon()
+    lexicon_sha256 = lexicon.sha256 if binding.lexicon is not None else None
     incoming = _wire(_Request, request, binding.request_sha256)
     outgoing = _wire(_Response, response, binding.response_sha256)
     if (incoming.runtimeFingerprint, incoming.configChecksum) != (
@@ -360,7 +395,9 @@ def replay_parser(
                 reason = "invalid provider failure code"
         else:
             try:
-                obs = _proposal(item, row.result, occurrence, support, binding)
+                obs = _proposal(
+                    item, row.result, occurrence, support, binding, lexicon, lexicon_sha256
+                )
             except ValueError as exc:
                 reason = str(exc) or "invalid parser proposal"
             else:
@@ -374,10 +411,17 @@ def replay_parser(
                 status=status,
                 reason=reason,
                 observation=obs,
+                frame_findings=lexicon._findings(obs.chart)
+                if obs is not None and lexicon_sha256 is not None
+                else None,
             )
         )
     selected, unresolved = _resolve(candidates, binding.choices)
     return ParserReplay(
+        schema_version="storymodel.parser-replay/v1"
+        if lexicon_sha256 is None
+        else "storymodel.parser-replay/v2",
+        lexicon_sha256=lexicon_sha256,
         binding_sha256=digest(binding.model_dump(mode="json")),
         account_sha256=binding.account_sha256,
         request_sha256=binding.request_sha256,

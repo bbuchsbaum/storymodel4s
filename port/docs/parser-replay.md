@@ -26,4 +26,35 @@ For an admitted proposal, the chart preserves predicate frames, role direction, 
 
 For runs from different parsers or repeated samples, pass the recorded triples to `replay_parser_pool(account, recordings)`. Each run retains its own request IDs and byte receipts. The pool lists the observation IDs for each unresolved occurrence. To select one, pass `choices={owner_id: observation_id}`. A loss or reversal in the scorer can be traced through these IDs to the original exchange. The pool does not estimate the probability of any proposal.
 
-This path handles offline PENMAN proposals with the explicit-index-list marker dialect. The charts consume the built-in role lexicon. Live model dispatch, custom frame lexicons, graph-to-PENMAN export and other adapter dialects remain separate. [Scala wire fixture](../evidence/parser-replay/README.md) · [Chart scoring](chart-alignment.md)
+This path handles offline PENMAN proposals with the explicit-index-list marker dialect. Live model dispatch, graph-to-PENMAN export and other adapter dialects remain open. [Scala wire fixture](../evidence/parser-replay/README.md) · [Chart scoring](chart-alignment.md)
+
+## Replay with a particular frame lexicon
+
+A numbered role such as `ARG1` has a meaning specific to its frame. An explicit lexicon can supply a licensed participant role, an argument with no functional tag, or several senses of the same lemma. A custom tag retains its PropBank namespace. The chart always retains the source argument number.
+
+Supply a full lexicon on a v2 parser binding. The example accepts its JSON representation and uses it for both accounts. Run from `port/` with a fresh output directory.
+
+```sh
+python examples/parser_alignment.py data/parser-custom --frame-lexicon src/storymodel/starter-lexicon.json --structural-rounds 2
+storymodel verify-parser-replay data/parser-custom/recall.json data/parser-custom/recall-binding.json evidence/parser-replay/request.json evidence/parser-replay/result.json data/parser-custom/recall-replay.json
+```
+
+For a study lexicon, pass a JSON file of the same shape. The same lexicon works in Python.
+
+```python
+from storymodel.amr import decode_penman
+from storymodel.frame_lexicon import FrameArgument, FrameLexicon, FrameSpec
+
+lexicon = FrameLexicon(version="study-1", frames=(
+    FrameSpec(id="test-01", gloss="synthetic frame", arguments=(
+        FrameArgument(index=1, description="participant", functional_tag="PPT"),
+    )),
+))
+chart, markers = decode_penman("(f / test-01 :ARG1 (x / item))", lexicon=lexicon)
+assert chart.relations[0].role.normalized.value == "patient"
+assert lexicon.check(chart) == ()
+```
+
+The supplied definitions replace the starter for that binding. An absent frame or unlicensed argument leaves the numbered role unnormalized. Each proposed attempt records its schema findings, including an empty list for a checked proposal with no findings. Unknown frames and missing required arguments are warnings. Duplicate and unlicensed arguments have error severity in the schema checker. Both remain inspectable on the admitted proposal. Replay still enforces the graph and grounding requirements.
+
+The binding embeds the definitions needed to reproduce the interpretation. Its output and each observation receipt bind their content digest, including glosses, aliases and untagged arguments. Frame and argument order are canonicalized. Repeating a frame ID or argument number refuses the lexicon. Two lexicons with the same version label can therefore be distinguished during replay and pool resolution. Earlier v1 bindings continue to use the bundled starter and their original receipt format.

@@ -475,3 +475,7 @@ media tails preserved. General mapping families remain owed. [Contract](composit
 ## Structural chart pricing (2026-11-18, provisional)
 
 The v3 scorer measures directed WL distance from sparse per-chart colour counts. This replaces a shared feature dictionary and source-by-source kernel matrix for local pricing. Preparing the source and recall charts independently also preserves query-only colours in the normalization. We rejected using the raw zero-diagonal fallback as evidence of maximal disagreement. Empty charts carry a missing reason at the pricing boundary. The raw profile method keeps the Scala convention for reproducible comparisons. [Evidence and usage](structural.md)
+
+## Frame lexicons in parser replay (2026-11-18, provisional)
+
+A v2 binding embeds a complete versioned set of frame senses and arguments. Each admitted chart receipt identifies the canonical lexicon content. We rejected a process-wide mutable dictionary and a version-label-only lookup because the same parser recording could then yield different interpretations under an identical receipt. A v1 binding retains the historical starter. [Replay contract](parser-replay.md#replay-with-a-particular-frame-lexicon)

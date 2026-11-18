@@ -8,14 +8,21 @@ from typing import Literal
 from storymodel.accounts import make_account
 from storymodel.artifacts import export_supported_account, publish_json
 from storymodel.chart_evidence import ChartEvidence
+from storymodel.frame_lexicon import FrameLexicon
 from storymodel.local_evidence import LocalEvidenceSpec, RecallSelection, infer_accounts
 from storymodel.model import Context, Document, Event, Span, Support, Unit
 from storymodel.parser_replay import ParserBinding, ParserOccurrence, replay_parser
-from storymodel.serialization import digest, strict_json
+from storymodel.serialization import canonical, digest, strict_json
 from storymodel.structural import StructuralProgram
 
 
-def run(output: Path, fixture: Path, *, structural_rounds: int | None = None) -> None:
+def run(
+    output: Path,
+    fixture: Path,
+    *,
+    structural_rounds: int | None = None,
+    lexicon: FrameLexicon | None = None,
+) -> None:
     request = (fixture / "request.json").read_bytes()
     response = (fixture / "result.json").read_bytes()
     items = strict_json(request)["items"]
@@ -53,6 +60,10 @@ def run(output: Path, fixture: Path, *, structural_rounds: int | None = None) ->
             (doc,), units=units, contexts=(root,), events=events, export_permission="allowed"
         )
         binding = ParserBinding(
+            schema_version="storymodel.parser-binding/v1"
+            if lexicon is None
+            else "storymodel.parser-binding/v2",
+            lexicon=lexicon,
             account_sha256=digest(account.model_dump(mode="json")),
             request_sha256=sha256(request).hexdigest(),
             response_sha256=sha256(response).hexdigest(),
@@ -108,5 +119,15 @@ if __name__ == "__main__":
     parser.add_argument(
         "--structural-rounds", type=int, help="Include the WL distance at this refinement depth"
     )
+    parser.add_argument(
+        "--frame-lexicon",
+        type=Path,
+        help="Replay both accounts with these complete frame definitions",
+    )
     args = parser.parse_args()
-    run(args.output, args.fixture, structural_rounds=args.structural_rounds)
+    lexicon = (
+        FrameLexicon.model_validate_json(canonical(strict_json(args.frame_lexicon.read_bytes())))
+        if args.frame_lexicon is not None
+        else None
+    )
+    run(args.output, args.fixture, structural_rounds=args.structural_rounds, lexicon=lexicon)

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from unicodedata import category
 
+from .frame_lexicon import FRAME_PATTERN, FrameLexicon, starter_lexicon
 from .proposition import (
     Concept,
     ConceptKind,
@@ -43,7 +44,7 @@ class AmrMarker:
 
 
 _VARIABLE = re.compile(r"[a-z]{1,3}[0-9]*\Z")
-_FRAME = re.compile(r"[a-z]{2,}(?:-[a-z]+)*-[0-9]{2}\Z")
+_FRAME = re.compile(FRAME_PATTERN)
 _NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\Z")
 _ROLE = re.compile(r"[A-Za-z][A-Za-z0-9-]*\Z")
 _EXTENSION = re.compile(r"([A-Za-z][A-Za-z0-9_-]*)\.([A-Za-z][A-Za-z0-9_-]*)\Z")
@@ -83,79 +84,6 @@ _EMBEDDINGS: dict[tuple[str, str], EmbeddingKind] = {
     ("recall-02", "ARG1"): EmbeddingKind.MEMORY,
     ("imagine-01", "ARG1"): EmbeddingKind.IMAGINATION,
     ("dream-01", "ARG1"): EmbeddingKind.IMAGINATION,
-}
-# Tagged arguments in Scala's StarterLexicon. Untagged and unknown-frame ARGs stay unnormalised.
-_STARTER_TAGS: dict[tuple[str, int], ParticipantRole] = {
-    ("go-02", 0): ParticipantRole.AGENT,
-    ("hear-01", 0): ParticipantRole.AGENT,
-    ("hear-01", 1): ParticipantRole.PATIENT,
-    ("hide-01", 0): ParticipantRole.AGENT,
-    ("hide-01", 1): ParticipantRole.PATIENT,
-    ("want-01", 0): ParticipantRole.AGENT,
-    ("want-01", 1): ParticipantRole.PATIENT,
-    ("sing-01", 0): ParticipantRole.AGENT,
-    ("sing-01", 1): ParticipantRole.PATIENT,
-    ("see-01", 0): ParticipantRole.AGENT,
-    ("see-01", 1): ParticipantRole.PATIENT,
-    ("say-01", 0): ParticipantRole.AGENT,
-    ("say-01", 1): ParticipantRole.PATIENT,
-    ("say-01", 2): ParticipantRole.BENEFICIARY,
-    ("think-01", 0): ParticipantRole.AGENT,
-    ("think-01", 1): ParticipantRole.PATIENT,
-    ("tell-01", 0): ParticipantRole.AGENT,
-    ("tell-01", 1): ParticipantRole.PATIENT,
-    ("tell-01", 2): ParticipantRole.BENEFICIARY,
-    ("fight-01", 0): ParticipantRole.AGENT,
-    ("fight-01", 1): ParticipantRole.PATIENT,
-    ("shoot-02", 0): ParticipantRole.AGENT,
-    ("shoot-02", 1): ParticipantRole.PATIENT,
-    ("feel-01", 0): ParticipantRole.AGENT,
-    ("feel-01", 1): ParticipantRole.PATIENT,
-    ("hit-01", 0): ParticipantRole.AGENT,
-    ("hit-01", 1): ParticipantRole.PATIENT,
-    ("strike-01", 0): ParticipantRole.AGENT,
-    ("strike-01", 1): ParticipantRole.PATIENT,
-    ("give-01", 0): ParticipantRole.AGENT,
-    ("give-01", 1): ParticipantRole.PATIENT,
-    ("give-01", 2): ParticipantRole.BENEFICIARY,
-    ("make-02", 0): ParticipantRole.AGENT,
-    ("make-02", 1): ParticipantRole.RESULT,
-    ("search-01", 0): ParticipantRole.AGENT,
-    ("search-01", 1): ParticipantRole.LOCATION,
-    ("come-01", 1): ParticipantRole.PATIENT,
-    ("return-01", 1): ParticipantRole.PATIENT,
-    ("arrive-01", 1): ParticipantRole.PATIENT,
-    ("die-01", 1): ParticipantRole.PATIENT,
-    ("sick-05", 1): ParticipantRole.PATIENT,
-    ("war-01", 0): ParticipantRole.AGENT,
-    ("war-01", 1): ParticipantRole.PATIENT,
-    ("come-out-06", 1): ParticipantRole.PATIENT,
-    ("fall-01", 1): ParticipantRole.PATIENT,
-    ("cry-02", 0): ParticipantRole.AGENT,
-    ("hunt-01", 0): ParticipantRole.AGENT,
-    ("hunt-01", 1): ParticipantRole.PATIENT,
-    ("call-01", 0): ParticipantRole.AGENT,
-    ("call-01", 1): ParticipantRole.PATIENT,
-    ("accompany-01", 0): ParticipantRole.AGENT,
-    ("accompany-01", 1): ParticipantRole.PATIENT,
-    ("paddle-01", 0): ParticipantRole.AGENT,
-    ("paddle-01", 1): ParticipantRole.PATIENT,
-    ("kill-01", 0): ParticipantRole.AGENT,
-    ("kill-01", 1): ParticipantRole.PATIENT,
-    ("know-01", 0): ParticipantRole.AGENT,
-    ("know-01", 1): ParticipantRole.PATIENT,
-    ("live-01", 0): ParticipantRole.AGENT,
-    ("find-01", 0): ParticipantRole.AGENT,
-    ("find-01", 1): ParticipantRole.PATIENT,
-    ("enter-01", 0): ParticipantRole.AGENT,
-    ("enter-01", 1): ParticipantRole.PATIENT,
-    ("scream-01", 0): ParticipantRole.AGENT,
-    ("injure-01", 0): ParticipantRole.AGENT,
-    ("injure-01", 1): ParticipantRole.PATIENT,
-    ("cause-01", 0): ParticipantRole.AGENT,
-    ("cause-01", 1): ParticipantRole.PATIENT,
-    ("own-01", 0): ParticipantRole.AGENT,
-    ("own-01", 1): ParticipantRole.PATIENT,
 }
 
 
@@ -346,10 +274,6 @@ def _role(role: str) -> tuple[str, bool, RoleAssignment]:
     return base, inverse, assignment
 
 
-def _numbered_normalization(frame: str, index: int) -> ParticipantRole | None:
-    return _STARTER_TAGS.get((frame, index))
-
-
 def _literal(atom: _Atom) -> LiteralTarget:
     if atom.quoted:
         return LiteralTarget(value=LiteralValue.text(atom.text))
@@ -384,7 +308,9 @@ def _kind(concept: str, *, heads_domain: bool, fills_mod: bool) -> tuple[str, Co
     return concept, Concept(lemma=concept, kind=kind)
 
 
-def decode_penman(text: str) -> tuple[PropositionChart, tuple[AmrMarker, ...]]:
+def decode_penman(
+    text: str, *, lexicon: FrameLexicon | None = None
+) -> tuple[PropositionChart, tuple[AmrMarker, ...]]:
     """Decode supported PENMAN into a validated chart and ordered marker sidecar.
 
     Markers remain source trivia.  Their targets follow Scala's ``Codec``/``ToChart`` seam:
@@ -393,6 +319,13 @@ def decode_penman(text: str) -> tuple[PropositionChart, tuple[AmrMarker, ...]]:
     separately from chart relations.
     """
 
+    checked = starter_lexicon() if lexicon is None else FrameLexicon.model_validate(lexicon)
+    return _decode_penman(text, checked)
+
+
+def _decode_penman(
+    text: str, lexicon: FrameLexicon
+) -> tuple[PropositionChart, tuple[AmrMarker, ...]]:
     root, definitions, edges, raw_markers = _Parser(text).parse()
     canonical: list[tuple[str, str, RoleAssignment, str | LiteralTarget]] = []
     marker_targets: dict[int, tuple[str, PropositionRelation | tuple[str, ...]]] = {}
@@ -437,7 +370,9 @@ def decode_penman(text: str) -> tuple[PropositionChart, tuple[AmrMarker, ...]]:
         normalized: ParticipantRole | CustomParticipantRole | None
         if assignment.source.tag == "numbered":
             assert isinstance(assignment.source.value, int)
-            normalized = _numbered_normalization(definitions[source], assignment.source.value)
+            frame = lexicon.lookup(definitions[source])
+            argument = frame.argument(assignment.source.value) if frame else None
+            normalized = argument.role if argument else None
         else:
             normalized = assignment.normalized
         relation = PropositionRelation(
