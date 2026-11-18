@@ -1227,3 +1227,7 @@ The Python projector feeds induced-address scoring and structural profiles from 
 ### Interview experience predicates
 
 An opt-in English predicate rule projects sensory and mental content from a graph situation with one evidenced experiencer. The receipt identifies the actual holder, and the scored situation keeps one count. The default v1 projection remains replayable. Synthetic checks trace both facets into traditional scores and their separate structural grains. Raw-text cue interpretation and embedded-chart projection remain open. [Workflow and supported predicates](interview.md#score-sensory-and-mental-predicates-with-an-identified-experiencer)
+
+### Embedded mental propositions in interview charts
+
+Response charts from offline parser replay now feed embedded-proposition counts, mental-state profiles and traditional thought/emotion scores. Projection retains the chart-local holder and its utterance evidence. Desire and intention have distinct structural readings. The method covers positive focus predicates with grounded complements. Nested attitudes, unresolved holders and ungrounded content retain explicit outcomes. [Chart workflow](interview.md#score-beliefs-desires-intentions-and-memories-in-response-charts)

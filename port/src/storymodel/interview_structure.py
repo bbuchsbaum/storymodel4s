@@ -3,9 +3,9 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ._base import Digest, Model, Name, _validate_instance
 from .chronology import TemporalClaim
@@ -21,7 +21,7 @@ from .serialization import canonical, digest, strict_json
 type Modality = Literal[
     "visual", "auditory", "tactile", "motor", "spatial", "olfactory", "gustatory", "interoceptive"
 ]
-type MentalKind = Literal["thought", "emotion", "intention", "belief", "uncertainty"]
+type MentalKind = Literal["thought", "emotion", "intention", "belief", "uncertainty", "desire"]
 
 
 class SituationFact(Model):
@@ -89,12 +89,20 @@ type Reading = Annotated[
 class StructuralReadings(Model):
     """One structural reading or explicit missing reason for each admitted detail."""
 
-    schema_version: Literal["storymodel.interview-structural-readings/v1"] = (
-        "storymodel.interview-structural-readings/v1"
-    )
+    schema_version: Literal[
+        "storymodel.interview-structural-readings/v1", "storymodel.interview-structural-readings/v2"
+    ] = "storymodel.interview-structural-readings/v1"
     detail_account_sha256: Digest
     origin: Name
     readings: dict[Name, Reading]
+
+    @model_validator(mode="after")
+    def check_vocabulary(self) -> Self:
+        if self.schema_version.endswith("/v1") and any(
+            isinstance(r, MentalFact) and r.state == "desire" for r in self.readings.values()
+        ):
+            raise ValueError("a desire reading requires structural readings v2")
+        return self
 
     @classmethod
     def bind(
@@ -104,6 +112,9 @@ class StructuralReadings(Model):
         if readings.keys() != {d.id for d in account.details}:
             raise ValueError("supply one structural reading per admitted detail")
         return cls(
+            schema_version="storymodel.interview-structural-readings/v2"
+            if any(isinstance(r, MentalFact) and r.state == "desire" for r in readings.values())
+            else "storymodel.interview-structural-readings/v1",
             detail_account_sha256=digest(account.model_dump(mode="json")),
             origin=origin,
             readings=readings,
@@ -138,9 +149,9 @@ class MentalUnits(Model):
 class InterviewStructureProfile(Model):
     """The observed target graph and its coverage, with contributor IDs for replay."""
 
-    schema_version: Literal["storymodel.interview-structure-profile/v1"] = (
-        "storymodel.interview-structure-profile/v1"
-    )
+    schema_version: Literal[
+        "storymodel.interview-structure-profile/v1", "storymodel.interview-structure-profile/v2"
+    ] = "storymodel.interview-structure-profile/v1"
     participant: Name
     interview_sha256: Digest
     detail_account_sha256: Digest
@@ -162,6 +173,12 @@ class InterviewStructureProfile(Model):
     perceptual: dict[Modality, PerceptualGrains]
     mental_eligible_units: int
     mental: dict[MentalKind, MentalUnits]
+
+    @model_validator(mode="after")
+    def check_vocabulary(self) -> Self:
+        if self.schema_version.endswith("/v1") and "desire" in self.mental:
+            raise ValueError("a desire measure requires structure profile v2")
+        return self
 
 
 @dataclass
@@ -333,6 +350,9 @@ def profile_interview_structure(
     components = _components(set(nodes), edges)
     related = {n for e in edges for n in (e.source, e.target)}
     return InterviewStructureProfile(
+        schema_version="storymodel.interview-structure-profile/v2"
+        if coded.schema_version.endswith("/v2")
+        else "storymodel.interview-structure-profile/v1",
         participant=prepared.participant,
         interview_sha256=data.interview_sha256,
         detail_account_sha256=data.detail_account_sha256,

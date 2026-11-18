@@ -982,6 +982,11 @@ def main(argv: list[str] | None = None) -> int:
         projection_command.add_argument("participant")
         projection_command.add_argument("recall_account", type=Path)
         projection_command.add_argument(
+            "--mental-charts",
+            type=Path,
+            help="score embedded mental propositions from a bound response chart inventory",
+        )
+        projection_command.add_argument(
             "--experience-predicates",
             action="store_true",
             help="classify supported English graph predicates with an explicit experiencer",
@@ -1218,6 +1223,7 @@ def main(argv: list[str] | None = None) -> int:
                 ai_result = score_interview(*score_inputs, policy=ai_policy, boundary=args.boundary)
                 emit(ai_result.model_dump(mode="json"), args.output)
         elif args.command in projection_commands:
+            from .chart_evidence import AccountCharts
             from .interview_induction import EpisodeReadings
             from .interview_projection import project_interview_details
             from .interview_protocol import InterviewProtocol
@@ -1252,6 +1258,11 @@ def main(argv: list[str] | None = None) -> int:
                 boundary=args.boundary,
                 unit_readings=unit_readings,
                 experience_predicates=args.experience_predicates,
+                mental_charts=AccountCharts.model_validate_json(
+                    canonical(strict_json(args.mental_charts.read_bytes()))
+                )
+                if args.mental_charts
+                else None,
             )
             if args.command == "verify-interview-projection":
                 if canonical(strict_json(args.result.read_bytes())) != canonical(

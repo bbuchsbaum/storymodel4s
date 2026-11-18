@@ -279,3 +279,43 @@ unrecognized predicate retains the ordinary situation classification. Surface wo
 supply no classification. Use the rule on graphs whose predicate lemmas carry these meanings.
 The perceptual profile counts distinct situations by modality, and the mental profile counts
 distinct target responses by state kind.
+
+### Score beliefs, desires, intentions and memories in response charts
+
+Use `--mental-charts INVENTORY` on `project-interview-details` and
+`verify-interview-projection`, or pass `mental_charts=inventory` in Python. A
+`replay-parser --inventory-only` result supplies the inventory. Bind its observations
+to the participant's response units in the same input account. This coding pass measures
+embedded mental propositions. Its count weights cover that scope alone. The episode
+router and structural profiler accept its outputs directly.
+
+One count requires a positive mental predicate at the focus of the chart, a single holder
+and literal alignments for the predicate, holder and embedded content predicate.
+A negated content predicate can qualify because a person can believe that something did
+not happen. Nested or negated mental predicates, competing interpretations at the focus,
+ambiguous holders and missing alignments have individual receipts. Distinct propositions
+whose cited spans yield the same detail identity remain unresolved. A supplied chart with
+no eligible proposition yields a search-limited inventory. An absent chart yields an
+unattempted response unless a prior inventory already recorded completion.
+
+The receipt identifies the original observation, container, embedding kind and content.
+Its `chart_holder` is a concept ID local to that observation. The chart may supply an
+explicit experiencer. For the bundled PropBank senses `want-01` and `think-01`, the
+corresponding numbered agent argument also licenses attribution. These rules identify
+who holds the reported attitude without assigning the attitude to the speaker.
+
+The traditional facet is thought/emotion. Structural profiles distinguish belief, desire
+and intention, and group memory under thought. A desire uses the v2 structural vocabulary.
+The chart projection records its inventory digest and counting method in v3. The earlier
+graph methods retain their own recipes and can be replayed separately.
+
+Run the recorded parser example from `port/` with a fresh output directory. The first
+response supplies a desire with separate spans for the holder, predicate and content. The
+second response has a chart and supplies no embedded mental detail.
+
+```sh
+out=data/interview-chart-example
+python examples/interview_chart_projection.py "$out"
+storymodel verify-interview-projection "$out/protocol.json" "$out/transcript.txt" P \
+  "$out/graph.json" "$out/projection.json" --mental-charts "$out/mental-charts.json"
+```
