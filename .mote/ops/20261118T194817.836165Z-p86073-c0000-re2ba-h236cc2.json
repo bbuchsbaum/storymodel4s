@@ -1,0 +1,1 @@
+{"actor":"codex-discourse-flow","entity":"port-discourse-flow","kind":"reserve_open","mode":"exclusive","op":"20261118T194817.836165Z-p86073-c0000-re2ba-h236cc2","paths":["port/src/storymodel/rich_account.py","port/src/storymodel/hierarchy_threads.py"],"reservation_id":"rv-01M7R37VSCD19GZAC4C81QSPFC","ts":"2026-11-18T19:48:17.836165Z","ttl_s":3600,"v":2}
