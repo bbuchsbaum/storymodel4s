@@ -1453,6 +1453,18 @@ summary remain inspectable. The catalog can be reused across participants.
 In a pinned JVM comparison, a query for the selected description had distance 0.5 and
 a query for its rival had distance 1.0. Each missing-summary case kept distance 0.0 for
 the exact support token. The Python test compares all twelve distances through the public
-local-evidence workflow. This covers consumption of supplied summaries. Automatic summary
-derivation and historical Scala summary-record import remain open.
+local-evidence workflow.
 [Python example](local-evidence.md#segment-summaries) · [JVM comparison](../evidence/segment-summaries/RERUN.md)
+
+Python can also produce this catalog from recorded proposals or an attributed story title.
+The ordinary summary resolver binds a calibrated decision to the candidate wording, source,
+call and scorer. Raw ratings remain distinct from acceptance. Repeating one provider's
+observation leaves a tie open. In the pinned Scala comparison the same repeat changed the
+winner. Both implementations recognized the genuinely independent third provider.
+
+The title rule carries the caller's attribution and the scope of the source document.
+An unestablished title and a missing title produce distinguishable abstentions. Neither
+turns an input filename into a searchable claim. Historical Scala summary-record import,
+the other claim-family resolution policies, and execution of new external readers remain
+separate capabilities.
+[Resolution example](local-evidence.md#resolve-recorded-proposals) · [Production checks](../evidence/summary-production/README.md)

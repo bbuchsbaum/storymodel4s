@@ -95,6 +95,84 @@ Record a known gap with `SummaryGap(reason="not-proposed")`, `"not-accepted"` or
 cases preserve the segment and its searchable source support. Changing the description
 changes the scoring specification and leaves the segment ID intact.
 
+### Resolve recorded proposals
+
+When a description comes from a recorded reader, supply the wording, its actual
+source citation, and the call that produced it. A calibration result belongs to a
+specific wording, call and raw scorer. In the following example the probability is
+a synthetic input from a named model. Running the resolver does not fit that model.
+
+```python
+from storymodel import LocalEvidenceSpec, RecallSelection, infer_accounts
+from storymodel.claim_basis import CalibratedClaim, RawClaimScore
+from storymodel.summary_resolution import (
+    CalibratedSummary, SummaryBundle, SummaryProposal, SummaryResolutionRequest,
+    resolve_summaries,
+)
+
+row = next(unit for unit in source.units if unit.kind == "row")
+observation = SummaryProposal(
+    call="reader-call-1", provider="example", model="reader", version="1",
+    text="amber", evidence=(row.support,), raw=RawClaimScore(value=3.0, scorer="rating"),
+)
+license = CalibratedSummary(
+    call=observation.call, scorer="rating",
+    claim=CalibratedClaim(probability=0.7, model="synthetic-fit"),
+)
+records = SummaryResolutionRequest.for_account(
+    source, {row.id: SummaryBundle(proposals=(observation,), calibrated={"amber": license})}
+)
+resolved = resolve_summaries(source, records)
+spec = LocalEvidenceSpec(
+    projection=resolved.projection.policy,
+    units=(RecallSelection(unit=recall.units[0].id),),
+)
+inferred = infer_accounts(source, recall, spec)
+```
+
+Inspect `resolved.decisions[row.id]` for the decision and its reason. The ordinary
+policy reviews probabilities from 0.4 up to 0.7 and accepts at 0.7 when the required
+evidence is present. An unlicensed raw score cannot establish acceptance. A decision
+with a qualifying calibrated basis still needs the raw measurement to emit a claim.
+Retries from the same provider, model and version add no independent agreement.
+When the evidence cannot distinguish two leaders, both remain alternatives.
+
+An explicit empty bundle means the segment was assessed and nobody proposed a
+description. Omit the segment key when it was outside the assessment. Both leave
+its source support searchable.
+
+```sh
+storymodel summary-resolution source.json records.json --output summaries.json
+storymodel verify-summary-resolution source.json records.json summaries.json
+```
+
+### Use a caller-attributed story title
+
+For the title rule, identify the document, a root segment covering that whole
+document and the person or record that supplied its title. The title may be absent
+from the story text. The citation identifies the work it names, and `title_origin`
+identifies who asserted the title.
+
+```python
+from storymodel.story_title import StoryTitleRequest, derive_story_title
+
+title_request = StoryTitleRequest.for_source(
+    source, document=source.documents[0].id, root=row.id,
+    title="Amber", title_origin="example-study-catalog",
+)
+title_result = derive_story_title(source, title_request)
+```
+
+Here `row` covers the entire example document. A scene inside a longer story
+cannot supply the root for this rule. A missing title and a title with no
+attribution both leave the root unsummarized, with a distinct reason in the
+receipt. The deterministic rule records no probability.
+
+```sh
+storymodel story-title source.json title-request.json --output title-result.json
+storymodel verify-story-title source.json title-request.json title-result.json
+```
+
 The shared lexical implementation carries Scala's simple code-point lowercasing, Unicode
 letter/digit tokenization, possessive removal, 90 stopwords, 126 irregular forms, Porter
 stemming and final-y rule. Python avoids recursive consonant evaluation on long y runs.

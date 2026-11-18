@@ -415,6 +415,8 @@ def main(argv: list[str] | None = None) -> int:
         ("boundary-scores", "score adjacent sentence gaps and audit feature use"),
         ("discourse-trajectory", "measure a declared discourse trajectory over account units"),
         ("segment-boundaries", "select nested event segments from scored sentence gaps"),
+        ("summary-resolution", "resolve recorded proposals into a source segment summary catalog"),
+        ("story-title", "derive a root summary from an attributed story title"),
     ):
         for verb in (name, "verify-" + name):
             surface = commands.add_parser(verb, help=help_text)
@@ -2398,6 +2400,10 @@ def main(argv: list[str] | None = None) -> int:
             "verify-discourse-trajectory",
             "segment-boundaries",
             "verify-segment-boundaries",
+            "summary-resolution",
+            "verify-summary-resolution",
+            "story-title",
+            "verify-story-title",
         ):
             from .evidence_features import EvidenceFeatureSpec, evidence_features
             from .narrative_windows import NarrativeWindowSpec, narrative_windows
@@ -2416,11 +2422,29 @@ def main(argv: list[str] | None = None) -> int:
                 "boundary-scores": "boundary score",
                 "discourse-trajectory": "discourse trajectory",
                 "segment-boundaries": "segment partition",
+                "summary-resolution": "segment summary",
+                "story-title": "story title summary",
             }[workflow]
             if exporting and surface_account.export_permission != "allowed":
                 raise PermissionError(f"producer denies {subject} export")
             surface_recipe = strict_json(Path(args.spec).read_bytes())
-            if workflow == "segment-boundaries":
+            if workflow == "summary-resolution":
+                from .summary_resolution import SummaryResolutionRequest, resolve_summaries
+
+                summary_request = SummaryResolutionRequest.model_validate_json(
+                    canonical(surface_recipe)
+                )
+                summary_result = resolve_summaries(surface_account, summary_request)
+                surface_payload = summary_result.model_dump(mode="json")
+                surface_account_sha = summary_request.account_sha256
+            elif workflow == "story-title":
+                from .story_title import StoryTitleRequest, derive_story_title
+
+                title_request = StoryTitleRequest.model_validate_json(canonical(surface_recipe))
+                title_result = derive_story_title(surface_account, title_request)
+                surface_payload = title_result.model_dump(mode="json")
+                surface_account_sha = title_request.account_sha256
+            elif workflow == "segment-boundaries":
                 from .segmentation import SegmentationRequest, segment_boundaries
 
                 segmentation_request = SegmentationRequest.model_validate_json(
