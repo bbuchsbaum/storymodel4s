@@ -1,17 +1,18 @@
 """Construct evidenced situations from selected readings of a recorded unit chart."""
 
-from bisect import bisect_left
-from collections import defaultdict
 from functools import cache
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
 from ._base import Digest, Model, Name, Side, _validate_instance
+from .attribution import HolderProposals
 from .chart_evidence import _CONTEXT_KINDS, AccountCharts, ChartObservation
+from .chart_participants import ChartParticipants, RoleReading, TextCoverage
 from .chart_placement import (
     ChartPlacement,
     EmbeddedStep,
+    PlacedConcept,
     PlacementRefusal,
     QuotedStep,
     _bound_placement,
@@ -22,6 +23,7 @@ from .model import (
     Context,
     Event,
     ExtendedContext,
+    Participation,
     Recipe,
     State,
     Support,
@@ -51,6 +53,10 @@ class ChartConstructionPlan(Model):
 
     selections: tuple[SituationSelection, ...] = Field(min_length=1)
 
+    participants: Literal["aligned-mentions/v1"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+
     @model_validator(mode="after")
     def unique_readings(self) -> Self:
         keys = {(s.observation, s.concept) for s in self.selections}
@@ -67,16 +73,38 @@ class ConstructionRow(Model):
     contexts: tuple[Name, ...] = ()
     situation: Name | None = None
     refusal: Name | None = None
+    role_readings: tuple[RoleReading, ...] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
 
 class ChartConstruction(Model):
     """A graph revision and the per-selection evidence needed to reproduce it."""
 
-    schema_version: Literal["storymodel.chart-construction/v1"] = "storymodel.chart-construction/v1"
+    schema_version: Literal[
+        "storymodel.chart-construction/v1", "storymodel.chart-construction/v2"
+    ] = "storymodel.chart-construction/v1"
     inventory_sha256: Digest
     plan_sha256: Digest
     rows: tuple[ConstructionRow, ...]
     account: SupportedAccount
+    holder_proposals: HolderProposals | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def participant_profile(self) -> Self:
+        extended = self.schema_version == "storymodel.chart-construction/v2"
+        if (self.holder_proposals is not None) != extended or any(
+            (row.role_readings is not None) != (extended and row.situation is not None)
+            for row in self.rows
+        ):
+            raise ValueError(
+                "participant outputs must match the construction profile and admitted rows"
+            )
+        if self.holder_proposals is not None and (
+            self.holder_proposals.account_sha256 != digest(self.account.model_dump(mode="json"))
+        ):
+            raise ValueError("holder proposals belong to a different constructed graph")
+        return self
 
 
 _KINDS = {embedding: kind for kind, embedding in _CONTEXT_KINDS.items()}
@@ -173,19 +201,11 @@ def construct_chart_situations(
     docs = {d.id: d for d in account.documents}
     units = {u.id: u for u in account.units if u.kind in ("row", "recall")}
     root = next(c.id for c in account.contexts if c.kind == "narrated")
-    # Prefix maxima let overlapping/nested existing evidence be queried per unit span.
-    intervals: dict[str, list[tuple[int, int]]] = defaultdict(list)
-    for situation in account._situations():
-        for support in text_evidence(situation.evidence):
-            intervals[support.document].extend((s.start, s.end) for s in support.spans)
-    occupied_axes: dict[str, tuple[list[int], list[int]]] = {}
-    for doc, spans in intervals.items():
-        starts: list[int] = []
-        ends: list[int] = []
-        for lo, hi in sorted(spans):
-            starts.append(lo)
-            ends.append(max(ends[-1], hi) if ends else hi)
-        occupied_axes[doc] = (starts, ends)
+    occupied_units = TextCoverage(
+        s for situation in account._situations() for s in text_evidence(situation.evidence)
+    )
+    participant_builder = ChartParticipants(account.entities) if plan.participants else None
+    accepted_placements: list[tuple[str, PlacedConcept, tuple[str, ...]]] = []
 
     contexts: dict[str, AnyContext] = {}
     frame_sources: dict[str, tuple[str, str]] = {}
@@ -201,12 +221,7 @@ def construct_chart_situations(
         placement = _bound_placement(account, charts, obs, selected.concept, docs, quotations)
         unit_support = units[obs.owner].support
         assert isinstance(unit_support, Support)
-        starts, ends = occupied_axes.get(unit_support.document, ([], []))
-        occupied = any(
-            (i := bisect_left(starts, span.end)) > 0 and ends[i - 1] > span.start
-            for span in unit_support.spans
-        )
-        refusal = _refusal(selected, obs, placement, occupied=occupied)
+        refusal = _refusal(selected, obs, placement, occupied=occupied_units.overlaps(unit_support))
         if refusal is not None:
             rows.append(ConstructionRow(selection=selected, placement=placement, refusal=refusal))
             continue
@@ -226,6 +241,14 @@ def construct_chart_situations(
             path.append(frame.id)
             parent = frame.id
         predicate = obs.chart.concepts[selected.concept].lemma
+        readings = None
+        participants: tuple[Participation, ...] = ()
+        evidence = result.anchors
+        if participant_builder is not None:
+            readings, participants, evidence = participant_builder.bind(
+                obs, selected.concept, result.anchors, docs[unit_support.document]
+            )
+            accepted_placements.append((obs.id, result, tuple(path)))
         situation_id: str
         if selected.kind == "state":
             polarity = obs.chart.polarity_of(selected.concept)
@@ -233,14 +256,21 @@ def construct_chart_situations(
                 side=side,
                 context=parent,
                 predicate=predicate,
-                evidence=result.anchors,
+                evidence=evidence,
+                participants=participants,
                 polarity=polarity.value,
             )
             situation_id = state.id
             fresh = situation_id not in states
             states[situation_id] = state
         else:
-            event = Event(side=side, context=parent, predicate=predicate, evidence=result.anchors)
+            event = Event(
+                side=side,
+                context=parent,
+                predicate=predicate,
+                evidence=evidence,
+                participants=participants,
+            )
             situation_id = event.id
             fresh = situation_id not in events
             events[situation_id] = event
@@ -252,11 +282,14 @@ def construct_chart_situations(
                 placement=placement,
                 contexts=tuple(path),
                 situation=situation_id,
+                role_readings=readings,
             )
         )
 
     inventory_sha = digest(charts.model_dump(mode="json"))
-    plan_sha = digest(ChartConstructionPlan(selections=tuple(selections)).model_dump(mode="json"))
+    plan_sha = digest(
+        plan.model_copy(update={"selections": tuple(selections)}).model_dump(mode="json")
+    )
     if events or states:
         graph = upgrade_account(account) if isinstance(account, Account) else account
         existing_contexts = {c.id for c in graph.contexts}
@@ -273,10 +306,16 @@ def construct_chart_situations(
                         *graph.contexts,
                         *(c for k, c in contexts.items() if k not in existing_contexts),
                     ),
+                    "entities": (
+                        *graph.entities,
+                        *(participant_builder.added.values() if participant_builder else ()),
+                    ),
                     "events": (*graph.events, *events.values()),
                     "states": (*graph.states, *states.values()),
                     "recipe": Recipe(
-                        name="construct-chart-situations/v1",
+                        name="construct-chart-situations/v2"
+                        if participant_builder
+                        else "construct-chart-situations/v1",
                         input_sha256=(
                             *(d.sha256 for d in graph.documents),
                             charts.account_sha256,
@@ -288,5 +327,16 @@ def construct_chart_situations(
             )
         )
     return ChartConstruction(
-        inventory_sha256=inventory_sha, plan_sha256=plan_sha, rows=tuple(rows), account=account
+        schema_version="storymodel.chart-construction/v2"
+        if participant_builder
+        else "storymodel.chart-construction/v1",
+        inventory_sha256=inventory_sha,
+        plan_sha256=plan_sha,
+        rows=tuple(rows),
+        account=account,
+        holder_proposals=participant_builder.holder_proposals(
+            digest(account.model_dump(mode="json")), contexts, accepted_placements
+        )
+        if participant_builder
+        else None,
     )
