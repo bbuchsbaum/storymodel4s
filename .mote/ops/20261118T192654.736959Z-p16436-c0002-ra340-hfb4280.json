@@ -1,0 +1,1 @@
+{"actor":"codex-segment-policy","entity":"port-segment-boundaries","expect":{"status":"20261118T192623.715628Z-p16437-c0000-r9b48-hde2a2d"},"kind":"patch","op":"20261118T192654.736959Z-p16436-c0002-ra340-hfb4280","set":{"status":"doing"},"ts":"2026-11-18T19:26:54.736959Z","v":1}
