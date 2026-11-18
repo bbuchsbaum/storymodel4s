@@ -80,7 +80,9 @@ account/local-evidence schemas and old recipes are unchanged. See the
 
 ## Still owed
 
-Learned embedding execution, ONNX/WL and structured chart channels, all retained semantic
+The local scorer now supports predicate-and-role chart comparison and sparse WL distance. [Structural distance in recall alignment](structural.md)
+
+Learned embedding execution, ONNX, the remaining semantic
 profiles, privacy-aware persistent cache policy, native-media numerical inference, approximate
 search where justified, and dataset-level semantic evaluation remain separate work. This
 recorded surface channel does not finish P3/P4/P5 or prove scientific accuracy.

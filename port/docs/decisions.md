@@ -471,3 +471,7 @@ physical `MediaSource` checksum; time-sorting reset clocks; deduplicating repeat
 using notebook repair offsets as presentation time; and silently extending account admission
 to composed evidence. Sherlock rows/scenes retain both native and composed supports, with full
 media tails preserved. General mapping families remain owed. [Contract](composition.md).
+
+## Structural chart pricing (2026-11-18, provisional)
+
+The v3 scorer measures directed WL distance from sparse per-chart colour counts. This replaces a shared feature dictionary and source-by-source kernel matrix for local pricing. Preparing the source and recall charts independently also preserves query-only colours in the normalization. We rejected using the raw zero-diagonal fallback as evidence of maximal disagreement. Empty charts carry a missing reason at the pricing boundary. The raw profile method keeps the Scala convention for reproducible comparisons. [Evidence and usage](structural.md)

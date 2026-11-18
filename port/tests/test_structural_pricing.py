@@ -281,3 +281,36 @@ def test_structural_program_version_guards_require_chart_enabled_v3() -> None:
             units=(RecallSelection(unit=unit.id),),
             charts=charts,
         )
+
+
+def test_scene_uses_farther_compatible_event_when_closer_event_contradicts() -> None:
+    source, scene, states = segmented_source()
+    _, recall, _, unit, _ = one_pair()
+    base = _chart()
+    query = base.model_copy(
+        update={
+            "concepts": {**base.concepts, "shared": Concept(lemma="x", kind=ConceptKind.ENTITY)}
+        }
+    )
+    conflict = query.model_copy(update={"polarity": {"head": Polarity.NEGATIVE}})
+    far = _chart("unrelated")
+    program = StructuralProgram()
+    profile = program.features(query)
+    assert profile.distance(program.features(conflict)) == 0.5
+    assert profile.distance(program.features(far)) == 1
+    spec = _structural_request(
+        unit.id,
+        (scene.id,),
+        _inventory(source, [(states[0].id, conflict), (states[1].id, far)]),
+        _inventory(recall, [(unit.id, query)]),
+        projection=SourceProjectionPolicy(
+            memberships={
+                state.id: row.id for state, row in zip(states, source.units[1:], strict=True)
+            }
+        ),
+    )
+    cell = derive_local_evidence(source, recall, spec).cells[0]
+    members = {member.member: member for member in cell.chart.compared}
+    assert members[states[0].id].excluded_by == ("polarity",)
+    assert members[states[0].id].structural is None
+    assert members[states[1].id].structural.distance == cell.terms["structural"] == 1

@@ -690,7 +690,7 @@ scientific truth or audiovisual accuracy. [Contract](native-assessment.md).
   cache-roundtrip controls, explicit-universe-before-budget checks, source immutability,
   malformed/missing/ineligible/failed outcomes, gate preservation and recorded replay. The
   qualification receipt is [semantic.json](../evidence/semantic.json).
-- **Still owed:** real provider/model execution, ONNX/WL/chart channels and all retained semantic
+- **Still owed:** real provider/model execution, ONNX and the remaining semantic
   profiles, privacy/HMAC cache policy, complete upstream material/truncation contracts, broader
   scalable retrieval, native numerical consumers and scientific evaluation. This slice is
   recorded text-surface integration, not full embedding-module parity.
@@ -1143,3 +1143,7 @@ The Python scorer now consumes grounded charts from the replay above. Its indepe
 The pinned Scala/JVM witness supplies 14 distances, including role reversal, edge direction, unknown and literal targets, query-only colours, empty graphs and unequal multiplicities. For the latter, three equal vertices compared with two equal vertices and one distinct vertex give distance `1 - 8 / sqrt(12 * 8)` at depth zero. The raw wrapper returns 1 for two empty charts. Local pricing v3 records missing structural evidence for those charts, preserving a measurable maximum distance for nonempty disjoint pairs. [Probe and receipt](../evidence/structural/README.md)
 
 On CPython 3.12.11, 12 synthetic recall units each nominated three of 120 source events. All 36 pairs were measured at depth two, with 48 profiles prepared across the two inventories. With a predicate and agent per event, pricing took a median 0.221 seconds across five runs. A separate run traced 3.91 MiB peak Python allocation. This measures the local scorer on those inputs. Persistent sensitive-data receipts and cross-call structural caches remain open.
+
+At implementation commit `58b6f67d3`, the verification run passed 1,340 Python tests. The focused 27 structural and pricing tests also passed after checking the 14 transcribed reference values against the captured JVM output. Removing the contradiction guard made the scorer prepare a profile for a polarity conflict. The named regression failed and its two controls passed. Ruff and strict mypy passed.
+
+Cold review of that commit passed 73 targeted tests and found no blocking defect. Strict table references may compute a profile before nomination to check content equivalence. Pair scoring still excludes a contradiction before measuring its distance. A mixed-scene regression gives the contradicted member raw distance 0.5 and the compatible member 1. The emitted scene distance is 1. The final suite including this case passed 1,341 tests in 130.47 seconds.

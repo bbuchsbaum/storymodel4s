@@ -21,6 +21,8 @@ Open `evidence.json` and inspect a cell's `chart.compared`. Each entry names the
 
 The structural score weights concept agreement by 0.45, argument agreement by 0.40 and one minus the partiality penalty by 0.15. Distance is one minus this score. A polarity conflict can exclude a superficially identical event at distance zero. The inherited formula gives two empty charts a distance of 0.85. An absent chart instead has a missing reason and contributes no measured distance.
 
+Version 3 can price an additional graph distance that compares the directed neighbourhoods of concepts and relations. Empty charts yield an explicit missing reason for that term. [Structural distance in recall alignment](structural.md)
+
 Sequence inference preserves Scala's historical ordered matching. The strict local reference uses exact integer argument assignment and keeps equally good head readings. When readings imply different joint gate sets, pricing raises `AmbiguousChartGates` with the affected occurrence and alternatives. Recorded measurements use an ID-independent chart content key. Key construction refuses excessive unresolved symmetry rather than allowing different graphs to share a measurement. Neither comparison requires an external model. [Scala fixture and rerun instructions](../evidence/chart-pricing/README.md)
 
 ## Tracing a disagreement to text
