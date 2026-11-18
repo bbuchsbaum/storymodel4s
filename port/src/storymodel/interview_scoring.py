@@ -88,10 +88,12 @@ def _bind_units(
         raise ValueError("assessments refer to a different interview, participant or boundary")
     if data.detail_account_sha256 != digest(account.model_dump(mode="json")):
         raise ValueError("assessments refer to a different detail account")
-    if account.documents != prepared.account.documents or {u.id for u in account.units} != {
-        u.id for u in prepared.account.units
-    }:
-        raise ValueError("detail account must retain the participant transcript and selected units")
+    population = _unit_details(prepared, account)
+    _check_addresses(account, data)
+    return prepared, account, data, population
+
+
+def _check_addresses(account: SupportedAccount, data: InterviewAssessments) -> None:
     records = {row.detail: row for row in data.assessments}
     details = {detail.id: detail for detail in account.details}
     if len(records) != len(data.assessments) or records.keys() != details.keys():
@@ -100,9 +102,7 @@ def _bind_units(
     if list(data.episodes.values()).count("target-specific") > 1:
         raise ValueError("designate at most one target-specific episode")
 
-    by_unit: dict[str, list[str]] = defaultdict(list)
     for detail in account.details:
-        by_unit[detail.unit].append(detail.id)
         for address in records[detail.id].addresses:
             if address.kind == "episode" and address.ref not in data.episodes:
                 raise ValueError(f"unknown episode: {address.ref}")
@@ -114,6 +114,17 @@ def _bind_units(
                 ):
                     raise ValueError("repetition must refer to an earlier detail in this interview")
 
+
+def _unit_details(
+    prepared: PreparedInterview, account: SupportedAccount
+) -> tuple[UnitDetails, ...]:
+    if account.documents != prepared.account.documents or {u.id for u in account.units} != {
+        u.id for u in prepared.account.units
+    }:
+        raise ValueError("detail account must retain the participant transcript and selected units")
+    by_unit: dict[str, list[str]] = defaultdict(list)
+    for detail in account.details:
+        by_unit[detail.unit].append(detail.id)
     inventories = {inv.unit: inv for inv in account.inventories}
     population = []
     for owner in prepared.units:
@@ -122,7 +133,7 @@ def _bind_units(
         if inv is not None and inv.status in ("not-attempted", "failed") and ids:
             raise ValueError("an unattempted or failed inventory cannot supply scored details")
         population.append(UnitDetails(owner=owner, inventory=inv, details=tuple(ids)))
-    return prepared, account, data, tuple(population)
+    return tuple(population)
 
 
 def score_interview(
@@ -140,6 +151,12 @@ def score_interview(
         protocol, raw, participant, detail_account, assessments, boundary
     )
     rules = ScorePolicy() if policy is None else _validate_instance(ScorePolicy, policy)
+    return _score_bound(data, population, rules)
+
+
+def _score_bound(
+    data: InterviewAssessments, population: tuple[UnitDetails, ...], rules: ScorePolicy
+) -> InterviewScoreResult:
     phases: dict[Phase, list[Assessment]] = {}
     if rules.phase_handling == "separate":
         records = {row.detail: row for row in data.assessments}

@@ -511,3 +511,7 @@ Attach first-person cues and source statements directly to evidenced responses. 
 ## Interview episode ranking (v1, provisional)
 
 Expose every cluster tied for first on the stated scoring rule. Scala's numeric cluster ID breaks equal scores in favor of the earlier cluster, so swapping equally supported episodes can change which one receives the target address. Python uses encounter order to display tied candidates and assigns a unique target only when the score distinguishes one. It compares ranking components as rational numbers before rounding scores for display. Continuity requires at least one shared feature even at a configured threshold of zero. [Workflow](interview.md#induce-episode-membership)
+
+## Conditional interview scoring (v1, provisional)
+
+Score each tied target under its own episode assignment so the researcher can inspect how the target choice changes a category. Averaging sheets would require weights for competing hypotheses that induction has never estimated. Route declared target mass directly and retain an explicit unresolved residual. In the single-target JVM witness, dropping an absent challenger's 0.045 share before normalization raised the intended target weight from 0.85 to 0.890052356. Python retains 0.85. With several eligible challengers the fixed competing share is spread equally, so presentation order cannot decide which one receives it. [Worked method](interview.md#score-details-under-inferred-episode-hypotheses)

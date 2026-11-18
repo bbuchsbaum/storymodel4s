@@ -1,0 +1,626 @@
+{
+  "schema": "storymodel4s/interview-routing-jvm-witness/v1",
+  "referenceSha": "1355e4393bc4290a1e5204708dd3b176f628722f",
+  "cases": [
+    {
+      "name": "unique-target-no-close-alternative",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "T0.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-target",
+            "lemmas": [
+              "cue-target"
+            ],
+            "participantLabels": [
+              "P0"
+            ],
+            "locations": [
+              "L0"
+            ],
+            "times": [
+              "K0"
+            ]
+          }
+        }
+      ],
+      "output": [
+        {
+          "ordinal": 0,
+          "detailCount": 4,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:target",
+                "scope": "TargetSpecific"
+              },
+              "mass": 0.8900523560209425
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.10994764397905761
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "other-specific",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "T0.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-target",
+            "lemmas": [
+              "cue-target"
+            ],
+            "participantLabels": [
+              "P0"
+            ],
+            "locations": [
+              "L0"
+            ],
+            "times": [
+              "K0"
+            ]
+          }
+        },
+        {
+          "ordinal": 1,
+          "text": "Another time O1.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-other",
+            "lemmas": [
+              "other"
+            ],
+            "participantLabels": [
+              "P1"
+            ],
+            "locations": [
+              "L1"
+            ],
+            "times": [
+              "K1"
+            ]
+          }
+        }
+      ],
+      "output": [
+        {
+          "ordinal": 0,
+          "detailCount": 4,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:target",
+                "scope": "TargetSpecific"
+              },
+              "mass": 0.85
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.10500000000000001
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:other1",
+                "scope": "OtherSpecific"
+              },
+              "mass": 0.045000000000000005
+            }
+          ]
+        },
+        {
+          "ordinal": 1,
+          "detailCount": 4,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:other1",
+                "scope": "OtherSpecific"
+              },
+              "mass": 0.8
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:target",
+                "scope": "TargetSpecific"
+              },
+              "mass": 0.11999999999999997
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.07999999999999999
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unattached",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "T0.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-target",
+            "lemmas": [
+              "cue-target"
+            ],
+            "participantLabels": [
+              "P0"
+            ],
+            "locations": [
+              "L0"
+            ],
+            "times": [
+              "K0"
+            ]
+          }
+        },
+        {
+          "ordinal": 1,
+          "text": "Another time D1.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-digression",
+            "lemmas": [
+              "digression"
+            ],
+            "participantLabels": [
+              "P1"
+            ],
+            "locations": [
+              "L1"
+            ],
+            "times": [
+              "K1"
+            ]
+          }
+        },
+        {
+          "ordinal": 2,
+          "text": "U2.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-unattached",
+            "lemmas": [
+              "unattached"
+            ],
+            "participantLabels": [
+              "P2"
+            ],
+            "locations": [
+              "L2"
+            ],
+            "times": [
+              "K2"
+            ]
+          }
+        }
+      ],
+      "output": [
+        {
+          "ordinal": 0,
+          "detailCount": 4,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:target",
+                "scope": "TargetSpecific"
+              },
+              "mass": 0.85
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.10500000000000001
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:other1",
+                "scope": "OtherSpecific"
+              },
+              "mass": 0.045000000000000005
+            }
+          ]
+        },
+        {
+          "ordinal": 1,
+          "detailCount": 4,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:other1",
+                "scope": "OtherSpecific"
+              },
+              "mass": 0.8
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:target",
+                "scope": "TargetSpecific"
+              },
+              "mass": 0.11999999999999997
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.07999999999999999
+            }
+          ]
+        },
+        {
+          "ordinal": 2,
+          "detailCount": 4,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.55
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:other2",
+                "scope": "OtherSpecific"
+              },
+              "mass": 0.44999999999999996
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ambiguous",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "T0.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-target",
+            "lemmas": [
+              "cue-target"
+            ],
+            "participantLabels": [
+              "P0"
+            ],
+            "locations": [
+              "L0"
+            ],
+            "times": [
+              "K0"
+            ]
+          }
+        },
+        {
+          "ordinal": 1,
+          "text": "Another time D1.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-digression",
+            "lemmas": [
+              "digression"
+            ],
+            "participantLabels": [
+              "P1"
+            ],
+            "locations": [
+              "L1"
+            ],
+            "times": [
+              "K1"
+            ]
+          }
+        },
+        {
+          "ordinal": 2,
+          "text": "A2.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-ambiguous",
+            "lemmas": [
+              "ambiguous"
+            ],
+            "participantLabels": [
+              "P2"
+            ],
+            "locations": [
+              "L0",
+              "L1"
+            ],
+            "times": [
+              "K2"
+            ]
+          }
+        }
+      ],
+      "output": [
+        {
+          "ordinal": 0,
+          "detailCount": 4,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:target",
+                "scope": "TargetSpecific"
+              },
+              "mass": 0.85
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.10500000000000001
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:other1",
+                "scope": "OtherSpecific"
+              },
+              "mass": 0.045000000000000005
+            }
+          ]
+        },
+        {
+          "ordinal": 1,
+          "detailCount": 4,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:other1",
+                "scope": "OtherSpecific"
+              },
+              "mass": 0.8
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:target",
+                "scope": "TargetSpecific"
+              },
+              "mass": 0.11999999999999997
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.07999999999999999
+            }
+          ]
+        },
+        {
+          "ordinal": 2,
+          "detailCount": 5,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.4
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:other1",
+                "scope": "OtherSpecific"
+              },
+              "mass": 0.3
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:target",
+                "scope": "TargetSpecific"
+              },
+              "mass": 0.3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "habitual",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "Always H0.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-habitual",
+            "lemmas": [
+              "habitual"
+            ],
+            "participantLabels": [
+              "P0"
+            ],
+            "locations": [],
+            "times": []
+          }
+        }
+      ],
+      "output": [
+        {
+          "ordinal": 0,
+          "detailCount": 2,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "PersonalKnowledge",
+                "personalKnowledgeKind": "HabitOrRoutine"
+              },
+              "mass": 0.6
+            },
+            {
+              "address": {
+                "kind": "Episode",
+                "episodeId": "interview:episode:repeated",
+                "scope": "RepeatedOrCategoric"
+              },
+              "mass": 0.32000000000000006
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.08000000000000002
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "general-fact",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "G0 is a city.",
+          "function": "EpisodicAssertion",
+          "proposition": {
+            "predicate": "p-general",
+            "lemmas": [
+              "general"
+            ],
+            "participantLabels": [
+              "P0"
+            ],
+            "locations": [],
+            "times": []
+          }
+        }
+      ],
+      "output": [
+        {
+          "ordinal": 0,
+          "detailCount": 2,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "GeneralKnowledge"
+              },
+              "mass": 0.7
+            },
+            {
+              "address": {
+                "kind": "PersonalKnowledge",
+                "personalKnowledgeKind": "AutobiographicalFact"
+              },
+              "mass": 0.20100000000000004
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.09900000000000002
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "discourse-and-uninterpretable",
+      "cue": "cue-target",
+      "input": [
+        {
+          "ordinal": 0,
+          "text": "M0.",
+          "function": "SourceMonitoring",
+          "proposition": {
+            "predicate": "p-discourse",
+            "lemmas": [
+              "monitoring"
+            ],
+            "participantLabels": [
+              "P0"
+            ],
+            "locations": [],
+            "times": []
+          }
+        },
+        {
+          "ordinal": 1,
+          "text": "X1.",
+          "function": "Uninterpretable",
+          "proposition": {
+            "predicate": "p-uninterpretable",
+            "lemmas": [
+              "uninterpretable"
+            ],
+            "participantLabels": [
+              "P1"
+            ],
+            "locations": [],
+            "times": []
+          }
+        }
+      ],
+      "output": [
+        {
+          "ordinal": 0,
+          "detailCount": 2,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Discourse",
+                "function": "Metacognitive"
+              },
+              "mass": 0.9
+            },
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 0.09999999999999998
+            }
+          ]
+        },
+        {
+          "ordinal": 1,
+          "detailCount": 2,
+          "addressDistribution": [
+            {
+              "address": {
+                "kind": "Unresolved"
+              },
+              "mass": 1.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

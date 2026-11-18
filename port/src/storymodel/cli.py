@@ -995,9 +995,89 @@ def main(argv: list[str] | None = None) -> int:
             scoring.add_argument("--output")
         else:
             scoring.add_argument("result", type=Path)
+    routing_commands = ("route-interview-details", "verify-interview-routing")
+    for name in routing_commands:
+        routing = commands.add_parser(
+            name,
+            help=(
+                "route admitted interview details to induced target episodes"
+                if name == "route-interview-details"
+                else "verify saved interview-detail routing"
+            ),
+        )
+        routing.add_argument("protocol", type=Path)
+        routing.add_argument("transcript", type=Path)
+        routing.add_argument("participant")
+        routing.add_argument("detail_account", type=Path)
+        routing.add_argument("episode_readings", type=Path)
+        weights = routing.add_mutually_exclusive_group(required=True)
+        weights.add_argument("--detail-weights", type=Path)
+        weights.add_argument("--count-admitted", action="store_true")
+        routing.add_argument("--boundary", choices=("turn", "transcript"), default="turn")
+        routing.add_argument("--policy", type=Path)
+        if name == "route-interview-details":
+            routing.add_argument("--output")
+        else:
+            routing.add_argument("result", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command in (*score_commands, *profile_commands):
+        if args.command in routing_commands:
+            from .interview_induction import EpisodeReadings
+            from .interview_protocol import InterviewProtocol
+            from .interview_routing import InterviewDetailWeights, route_interview_details
+            from .interview_scores import ScorePolicy
+
+            routing_protocol = InterviewProtocol.model_validate_json(
+                canonical(strict_json(args.protocol.read_bytes()))
+            )
+            routing_account = read_supported_account(args.detail_account)
+            routing_episodes = EpisodeReadings.model_validate_json(
+                canonical(strict_json(args.episode_readings.read_bytes()))
+            )
+            routing_weights = (
+                InterviewDetailWeights.model_validate_json(
+                    canonical(strict_json(args.detail_weights.read_bytes()))
+                )
+                if args.detail_weights
+                else InterviewDetailWeights.count_admitted(routing_account)
+            )
+            routing_policy = (
+                ScorePolicy.model_validate_json(canonical(strict_json(args.policy.read_bytes())))
+                if args.policy
+                else None
+            )
+            if any(
+                item.export_permission != "allowed"
+                for item in (
+                    routing_protocol,
+                    routing_account,
+                    routing_episodes,
+                    routing_weights,
+                )
+            ):
+                raise PermissionError(
+                    "interview, detail-account, episode readings and detail weights grants "
+                    "are required for export"
+                )
+            routing_result = route_interview_details(
+                routing_protocol,
+                args.transcript.read_bytes(),
+                args.participant,
+                routing_account,
+                routing_episodes,
+                routing_weights,
+                policy=routing_policy,
+                boundary=args.boundary,
+            )
+            if args.command == "verify-interview-routing":
+                if canonical(strict_json(args.result.read_bytes())) != canonical(
+                    routing_result.model_dump(mode="json")
+                ):
+                    raise ValueError("saved interview routing differs from the recomputed routing")
+                emit({"valid": True, "readings_sha256": routing_result.readings_sha256}, None)
+            else:
+                emit(routing_result.model_dump(mode="json"), args.output)
+        elif args.command in (*score_commands, *profile_commands):
             from .interview_protocol import InterviewProtocol
             from .interview_scores import ScorePolicy
             from .interview_scoring import (

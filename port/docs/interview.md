@@ -160,4 +160,26 @@ An explicit other-episode marker opens a new cluster. From a digression, an expl
 
 The target ranking adds the cluster's share of episodic responses, the fraction of distinct cue words matched, a place/time anchor bonus of 0.2 and a seed bonus of 0.15. Prominence counts firmly assigned members in its numerator and includes ambiguous episodic responses in the denominator. Cue matching uses words longer than three Unicode characters from the cue and nominated event, looking for their first five characters at the start of a supplied lemma. Each candidate exposes these score components. Scores express a heuristic ordering. Equal leaders share first place and `target` is null. When there are no candidates, `leaders` is empty and `target` is also null. Lower-scoring candidates within the open alternative margin (default 0.25) appear in `alternatives`.
 
-This version produces unit-level hypotheses. The detail scorer still takes separately supplied addresses and count masses. Semantic-distance continuity and automatic detail routing are open work. [Scala comparison](../evidence/interview-induction/RERUN.md)
+This command produces unit-level hypotheses. The detail-routing workflow below carries them into traditional scores. Semantic-distance continuity remains open. [Scala comparison](../evidence/interview-induction/RERUN.md)
+
+## Score details under inferred episode hypotheses
+
+Starting with the prepared interview, admitted detail account and episode readings from the examples above, run the installed CLI from `port/`. This example counts each admitted occurrence once.
+
+```sh
+interview=data/interview-example
+scores=data/interview-scoring
+episodes=data/interview-episode-example
+storymodel route-interview-details "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$scores/account.json" "$episodes/readings.json" --count-admitted --output "$episodes/routing.json"
+storymodel verify-interview-routing "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$scores/account.json" "$episodes/readings.json" --count-admitted "$episodes/routing.json"
+```
+
+Read `induction.placements` for the unit evidence, then `hypotheses` for the detail assessments and pooled and phase-specific scores conditional on each leading target. Each entry contains an ordinary `InterviewAssessments` record usable by `score_interview` or `profile_interview`. When two clusters tie, two sheets show how the choice affects the answer. Summing them would count the same details twice. With no candidate, a single target-free sheet can still score semantic or discourse material.
+
+Use `--detail-weights FILE` for measured counts, missing counts, supplied facets or earlier-detail repetition references. Create the file with `InterviewDetailWeights.bind(account, origin=..., details=..., export_permission="allowed")` in `storymodel.interview_routing`. Key the dictionary by admitted detail ID. For example, `DetailWeight(count_mass=None, count_missing_reason="unrated")` records unavailable count evidence. Zero is an observed count. Pass `--policy FILE` to both commands to apply a different traditional scoring policy. The CLI checks the export grants of the protocol, account, episode readings and weights.
+
+**Routing rule v1.** A firmly assigned target detail gives its episode a weight of 0.85. With close competitors, they share 0.045 equally and 0.105 stays unresolved. Without competitors, 0.15 stays unresolved. A firm other-episode placement gives 0.80 to that episode, 0.12 to the target and 0.08 to unresolved. A response continuous with both groups gives each 0.30 and leaves 0.40 unresolved. An unattached response gives its new cluster 0.45 and leaves 0.55 unresolved. These are heuristic shares. The output stores equivalent relative weights and labels its expectations as raw.
+
+The method estimates episode addresses from the interview unit reading. The account's coarse address proposal remains available in the original account. A detail specifically coded as inference, repair or commentary gets its own discourse route. A supplied repetition reference must resolve to an earlier detail in the same interview. A detail marked as a repetition without an antecedent stays unresolved. Event and participant details default to the event facet, spatial details to place, temporal details to time, perceptual details to perception and mental details to thought/emotion. Dialogue, knowledge and discourse default to other. Attributes and relations require supplied facet weights because their coarse kind omits the subtype necessary to assign a facet. [Measured Scala distributions](../evidence/interview-routing/results.json)

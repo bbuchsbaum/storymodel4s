@@ -208,6 +208,10 @@ def induce_episodes(
 ) -> EpisodeInduction:
     """Replay the interview and infer episode membership from the selected speaker's units."""
     prepared = prepare_interview(protocol, raw, participant, boundary=boundary)
+    return _induce_prepared(prepared, readings)
+
+
+def _induce_prepared(prepared: PreparedInterview, readings: EpisodeReadings) -> EpisodeInduction:
     data = _validate_instance(EpisodeReadings, readings)
     data.check(prepared)
     encoded = prepared.account.documents[0].text.encode("utf-16-le")
