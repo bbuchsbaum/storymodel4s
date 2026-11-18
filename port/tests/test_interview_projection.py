@@ -303,3 +303,26 @@ def test_replay_and_export_grants_on_installed_entry_point(tmp_path):
     )
     assert main(["project-interview-details", *cli, "--output", str(tmp_path / "denied")]) != 0
     assert not (tmp_path / "denied").exists()
+
+
+def test_optional_literal_alias_cannot_displace_an_admitted_graph_occurrence():
+    args, prep, g = setup(("AA BB",))
+    u = g.units[0]
+    e = event(g, "act", u.support)
+    anchor = Support(document=text_support(u.support).document, spans=(Span(start=3, end=5),))
+    c = Circumstance(situation=e.id, kind="time", label="time-code", evidence=(anchor,))
+    graph = enriched(g, events=(e,), circumstances=(c,))
+    ep = EpisodeReadings.bind(
+        prep,
+        origin="unit coding",
+        cue="",
+        units={u.id: UnitReading(function="summary", times=("BB",))},
+    )
+    before = project_interview_details(*args, graph)
+    after = project_interview_details(*args, graph, unit_readings=ep)
+    assert after.account.details == before.account.details
+    assert {r.source[0]: r.outcome for r in after.facts} == {
+        "event": "projected",
+        "circumstance": "projected",
+        "unit-time": "already-in-graph",
+    }

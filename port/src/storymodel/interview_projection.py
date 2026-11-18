@@ -283,7 +283,15 @@ def project_interview_details(
             if isinstance(fact, ProjectedFact):
                 receipts[fact.source] = fact
             else:
-                grouped[(unit, fact.kind, text_support(fact.evidence[0]))].append(fact)
+                group = (unit, fact.kind, text_support(fact.evidence[0]))
+                # The account identifies occurrences by kind and quoted spans. A
+                # literal alias supplies no second occurrence or better situation link.
+                if group in grouped:
+                    receipts[fact.source] = ProjectedFact(
+                        source=fact.source, outcome="already-in-graph", unit=unit
+                    )
+                else:
+                    grouped[group].append(fact)
     drafts: dict[str, list[DetailDraft]] = defaultdict(list)
     by_key = {}
     encoded = prepared.account.documents[0].text.encode("utf-16-le")
