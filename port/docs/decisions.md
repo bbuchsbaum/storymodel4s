@@ -541,5 +541,8 @@ brings in its containing groups, transitively. A participating group brings in
 its direct members. Scala's story matrix includes this evidence, but its alignment
 adapter builds a fresh participant index and loses the group connection. The Python
 projection builds its bounded neighbor index and computes Jaccard weights from the
-same expanded cast. Direct participant roles retain their original evidence.
+same expanded cast. This also makes two separately observed members of the same
+group eligible as neighbors. For two people who share only that group, the
+intersection has one entity and the union has three. Scala's native candidate
+index can omit this pair. Direct participant roles retain their original evidence.
 [Worked example](local-evidence.md#follow-a-person-across-a-group-occurrence)
