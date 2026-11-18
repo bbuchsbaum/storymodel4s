@@ -2337,7 +2337,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 emit(feature_result, args.output)
         elif args.command in ("surface-windows", "verify-surface-windows"):
-            from .surface_windows import SurfaceWindowSpec, surface_windows
+            from .surface_windows import MeasuredWindowSpec, SurfaceWindowSpec, surface_windows
 
             surface_account = read_supported_account(
                 Path(args.account), expected_sha256=args.account_sha256
@@ -2345,9 +2345,13 @@ def main(argv: list[str] | None = None) -> int:
             exporting = args.command == "surface-windows"
             if exporting and surface_account.export_permission != "allowed":
                 raise PermissionError("producer denies surface window export")
-            surface_spec = SurfaceWindowSpec.model_validate_json(
-                canonical(strict_json(Path(args.spec).read_bytes()))
+            surface_recipe = strict_json(Path(args.spec).read_bytes())
+            surface_model = (
+                MeasuredWindowSpec
+                if isinstance(surface_recipe, dict) and "track" in surface_recipe
+                else SurfaceWindowSpec
             )
+            surface_spec = surface_model.model_validate_json(canonical(surface_recipe))
             surface_result = surface_windows(surface_account, surface_spec)
             surface_payload = surface_result.model_dump(mode="json")
             if exporting:

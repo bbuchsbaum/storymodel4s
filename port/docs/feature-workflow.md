@@ -160,3 +160,60 @@ a lexical window remains part of its UTF-16 text support.
   `spec.model_dump_json()`. Run `storymodel surface-windows account.json spec.json --output track.json`,
   then `storymodel verify-surface-windows account.json spec.json track.json`. The track
   includes the exact recipe, account digest, token spans, measurements and window results.
+
+## Windows over supplied token measurements
+
+Two occurrences of the same word can have different measurements. Give each reading the
+exact UTF-16 span of its token in the named document. The example below uses a synthetic
+provider record whose columns are start, end, rating and weight.
+
+```python
+import json
+from hashlib import sha256
+
+from storymodel.accounts import make_account
+from storymodel.model import Document, Span
+from storymodel.surface_windows import (
+    MeasuredWindowSpec, TokenFeatureTrack, TokenMeasurement, surface_windows,
+)
+
+doc = Document.create("rating-session", "recall", "AA AA")
+account = make_account((doc,), export_permission="allowed")
+raw = b"[[0,2,1,1],[3,5,3,3]]"
+track = TokenFeatureTrack(
+    document=doc.id, name="rating", units="points", producer="ratings-demo/v1",
+    receipt_sha256=sha256(raw).hexdigest(),
+    observations=tuple(
+        TokenMeasurement(span=Span(start=a, end=b), status="observed", value=v, weight=w)
+        for a, b, v, w in json.loads(raw)
+    ),
+)
+spec = MeasuredWindowSpec(track=track, width=2, step=2, reducer="weighted-mean")
+result = surface_windows(account, spec)
+row = result.windows[0]
+assert (row.observed, row.eligible, row.value) == (2, 2, 2.5)
+```
+
+The track records the producer and its receipt digest. Reversing the input observations
+preserves the track ID. Changing either rating, its position, or the receipt changes that
+ID. Duplicate spans and spans that split or combine tokens are rejected. The calculation
+consumes supplied readings offline. The caller can verify the named receipt against its
+original bytes.
+
+`basis` controls where windows begin and end. `eligibility` controls which tokens
+inside those bounds may contribute. Each defaults to `lexical-tokens` and can independently
+be set to `all-tokens`. An observed punctuation score inside a lexical window can therefore
+contribute when the measurement applies to all tokens. The recipe retains the original
+provider observation even when the selected eligibility rule excludes it.
+
+| Effective outcome | Coverage and reduction |
+|---|---|
+| Observed | Counts as observed and eligible. An omitted weight defaults to one. |
+| Missing | Counts as eligible. A supplied missing reason is retained. An absent reading has reason `unsupplied`. |
+| Ineligible or excluded by policy | Contributes neither an observation nor an eligible position. |
+
+Only `weighted-mean` uses the supplied weights. An observed zero weight still counts toward
+coverage. When the observed weights sum to zero the value is unavailable with status
+`zero-total-weight`. Save the account and recipe and use the same `surface-windows` and
+`verify-surface-windows` commands as for built-in measures. The v2 result includes the
+input track, effective sample outcomes, and window summaries.

@@ -1,0 +1,211 @@
+{
+  "schema": "storymodel4s/measured-token-track-jvm-witness/v1",
+  "referenceSha": "323f67fac945d96ea8d91a368cf2eec19d978feb",
+  "source": "Go go ٢,١ _1 _.",
+  "tokens": [
+    {
+      "ordinal": 0,
+      "text": "Go",
+      "start": 0,
+      "endExclusive": 2,
+      "lexical": true
+    },
+    {
+      "ordinal": 1,
+      "text": "go",
+      "start": 3,
+      "endExclusive": 5,
+      "lexical": true
+    },
+    {
+      "ordinal": 2,
+      "text": "٢,١",
+      "start": 6,
+      "endExclusive": 9,
+      "lexical": true
+    },
+    {
+      "ordinal": 3,
+      "text": "_1",
+      "start": 10,
+      "endExclusive": 12,
+      "lexical": true
+    },
+    {
+      "ordinal": 4,
+      "text": "_",
+      "start": 13,
+      "endExclusive": 14,
+      "lexical": false
+    },
+    {
+      "ordinal": 5,
+      "text": ".",
+      "start": 14,
+      "endExclusive": 15,
+      "lexical": false
+    }
+  ],
+  "sparseInput": [
+    {
+      "ordinal": 0,
+      "estimate": {
+        "state": "Observed",
+        "value": 1.0
+      }
+    },
+    {
+      "ordinal": 1,
+      "estimate": {
+        "state": "Observed",
+        "value": 3.0
+      }
+    },
+    {
+      "ordinal": 2,
+      "estimate": {
+        "state": "Missing",
+        "reason": "NotInLexicon"
+      }
+    },
+    {
+      "ordinal": 3,
+      "status": "Omitted"
+    },
+    {
+      "ordinal": 4,
+      "estimate": {
+        "state": "Observed",
+        "value": 10.0
+      }
+    },
+    {
+      "ordinal": 5,
+      "estimate": {
+        "state": "Ineligible"
+      }
+    }
+  ],
+  "windows": [
+    {
+      "eligibility": "LexicalTokens",
+      "plan": {
+        "basis": "AllTokens",
+        "width": 6,
+        "step": 6,
+        "edgePolicy": "DropPartial"
+      },
+      "tokenRange": {
+        "start": 0,
+        "endExclusive": 6
+      },
+      "coverage": {
+        "eligible": 4,
+        "observed": 2
+      },
+      "estimate": {
+        "state": "Observed",
+        "value": 2.0
+      }
+    },
+    {
+      "eligibility": "AllTokens",
+      "plan": {
+        "basis": "AllTokens",
+        "width": 6,
+        "step": 6,
+        "edgePolicy": "DropPartial"
+      },
+      "tokenRange": {
+        "start": 0,
+        "endExclusive": 6
+      },
+      "coverage": {
+        "eligible": 5,
+        "observed": 3
+      },
+      "estimate": {
+        "state": "Observed",
+        "value": 4.666666666666667
+      }
+    },
+    {
+      "plan": {
+        "basis": "LexicalTokens",
+        "width": 4,
+        "step": 4,
+        "edgePolicy": "DropPartial"
+      },
+      "tokenRange": {
+        "start": 0,
+        "endExclusive": 4
+      },
+      "coverage": {
+        "eligible": 4,
+        "observed": 2
+      },
+      "estimate": {
+        "state": "Observed",
+        "value": 2.0
+      }
+    }
+  ],
+  "weightedMean": {
+    "nonuniform": {
+      "samples": [
+        {
+          "position": 0,
+          "value": {
+            "state": "Observed",
+            "value": 1.0
+          },
+          "weight": 1.0
+        },
+        {
+          "position": 1,
+          "value": {
+            "state": "Observed",
+            "value": 3.0
+          },
+          "weight": 3.0
+        }
+      ],
+      "coverage": {
+        "eligible": 2,
+        "observed": 2
+      },
+      "result": {
+        "state": "Observed",
+        "value": 2.5
+      }
+    },
+    "zeroWeights": {
+      "samples": [
+        {
+          "position": 0,
+          "value": {
+            "state": "Observed",
+            "value": 1.0
+          },
+          "weight": 0.0
+        },
+        {
+          "position": 1,
+          "value": {
+            "state": "Observed",
+            "value": 3.0
+          },
+          "weight": 0.0
+        }
+      ],
+      "coverage": {
+        "eligible": 2,
+        "observed": 2
+      },
+      "result": {
+        "state": "Missing",
+        "reason": "Undefined(ZeroTotalWeight)"
+      }
+    }
+  }
+}

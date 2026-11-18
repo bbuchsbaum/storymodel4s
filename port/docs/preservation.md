@@ -1260,5 +1260,22 @@ Python 3.12 run on 16,000 tokens produced 12,000 slope windows in 0.305 s at wid
 0.296 s at width 4,096. Peak process RSS across both runs was 113.4 MiB. The input
 repeated `AA _ BB CC ` 4,000 times and used whole-document type frequency at step 1.
 These timings cover account validation, tokenization, reduction and in-memory results.
-Sentence and narrative-unit bases, supplied weights and smoothing kernels remain open.
+Sentence and narrative-unit bases and smoothing kernels remain open. The next section covers supplied scalar weights.
 [Python workflow](feature-workflow.md#sliding-windows-over-a-document)
+
+### External scalar measurements on individual tokens
+
+`TokenFeatureTrack` binds supplied values, reasons and weights to complete UTF-16 token
+occurrences of a named document. The Python workflow uses the existing window reductions
+for these inputs and adds a weighted mean. The window basis and eligibility population
+are separate, as in Scala's `FeatureTrack.raw` and `Windowed.apply`. Declared zero weights
+preserve observation counts. Exact arithmetic also computes a finite weighted mean when
+intermediate products exceed binary64 range. The producer's supplied receipt identifies
+the input. A local Python 3.12 run with 100 measured occurrences spaced every 100 tokens
+in a 10,000-token document produced 10,000 weighted windows in 0.206 s at width 100 and
+0.213 s at width 5,000 (step 1, unit weights). Peak process RSS across the two runs was
+102.9 MiB. These timings include account validation and result construction.
+General vector tracks, feature derivation graphs and recording-time weights
+derived from actual exposure still require separate work.
+[Measured-track workflow](feature-workflow.md#windows-over-supplied-token-measurements) ·
+[Scala comparison](../evidence/measured-token-track/RERUN.md)
