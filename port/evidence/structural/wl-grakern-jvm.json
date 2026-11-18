@@ -1,0 +1,29 @@
+{
+  "schema": "structural-wl-grakern-jvm-oracle/v1",
+  "sourceRevision": "60396c210c51e83b8729d79a30dec1c81e2500a3",
+  "grakernRevision": "0329c43c88a0b71e9aa4456723bb16bac2fa3841",
+  "runtime": "Scala JVM via sbt 1.12.14",
+  "command": "sbt -Dstorymodel4s.grakern.build=/tmp/grakern-wl-oracle 'embedGrakern/Test/runMain storymodel4s.embed.grakern.OracleProbe'",
+  "channel": "WL subtree plus optimal-assignment normalized kernel",
+  "notes": [
+    "kernel is the raw PreparedSources.kernelRow value; distance is independently observed from GrakernStructuralDistance.apply.",
+    "The accepted PropositionChart domain has no inverse-role constructor. source_orientation_change reverses one legal relation direction as the closest distinct orientation control.",
+    "Empty charts are valid and produce a zero kernel diagonal: empty-empty kernel is 0.0 and wrapper distance is 1.0. This is not the older chart-pricing empty convention."
+  ],
+  "cases": [
+    { "id": "empty_empty", "rounds": 2, "kernel": 0.0, "distance": 1.0 },
+    { "id": "identity_r0", "rounds": 0, "kernel": 0.9999999999999999, "distance": 0.0 },
+    { "id": "identity_r1", "rounds": 1, "kernel": 1.0000000000000002, "distance": 0.0 },
+    { "id": "identity_r2", "rounds": 2, "kernel": 0.9999999999999998, "distance": 0.0 },
+    { "id": "identity_r3", "rounds": 3, "kernel": 1.0000000000000004, "distance": 0.0 },
+    { "id": "arg_filler_swap_r2", "rounds": 2, "kernel": 0.3999999999999999, "distance": 0.6000000000000001 },
+    { "id": "source_orientation_change_r2", "rounds": 2, "kernel": 0.5333333333333332, "distance": 0.4666666666666668 },
+    { "id": "unrelated_r2", "rounds": 2, "kernel": 0.2666666666666666, "distance": 0.7333333333333334 },
+    { "id": "number_change_r2", "rounds": 2, "kernel": 0.7142857142857147, "distance": 0.28571428571428525 },
+    { "id": "unknown_to_literal_r2", "rounds": 2, "kernel": 0.7142857142857147, "distance": 0.28571428571428525 },
+    { "id": "novel_query_r2", "rounds": 2, "kernel": 0.1333333333333333, "distance": 0.8666666666666667 },
+    { "id": "multiplicity_r0", "rounds": 0, "kernel": 0.8164965809277261, "distance": 0.18350341907227385, "subtreeDot": 6, "assignmentIntersection": 2, "leftSelf": 12, "rightSelf": 8 },
+    { "id": "multiplicity_r1", "rounds": 1, "kernel": 0.8164965809277261, "distance": 0.18350341907227385 },
+    { "id": "multiplicity_r2", "rounds": 2, "kernel": 0.8164965809277259, "distance": 0.18350341907227408 }
+  ]
+}

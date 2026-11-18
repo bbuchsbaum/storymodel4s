@@ -848,6 +848,17 @@
             "default": "minimum",
             "title": "Reducer",
             "type": "string"
+          },
+          "structural": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StructuralEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -896,6 +907,17 @@
             },
             "title": "Excluded By",
             "type": "array"
+          },
+          "structural": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StructuralEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -1408,7 +1430,8 @@
             "default": "storymodel.local-evidence/v1",
             "enum": [
               "storymodel.local-evidence/v1",
-              "storymodel.local-evidence/v2"
+              "storymodel.local-evidence/v2",
+              "storymodel.local-evidence/v3"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -2671,6 +2694,50 @@
           "probability"
         ],
         "title": "StateMass",
+        "type": "object"
+      },
+      "StructuralEstimate": {
+        "additionalProperties": false,
+        "description": "An optional graph-kernel measurement and the reason for an unmeasurable pair or group.",
+        "properties": {
+          "distance": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
+          },
+          "missing_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no-recall-chart",
+                  "no-member-charts",
+                  "all-charted-members-contradict",
+                  "empty-recall-chart",
+                  "empty-source-chart",
+                  "all-compatible-member-charts-empty"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Reason"
+          }
+        },
+        "required": [
+          "distance",
+          "missing_reason"
+        ],
+        "title": "StructuralEstimate",
         "type": "object"
       },
       "TransitionDiagnostic": {

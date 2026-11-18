@@ -12,9 +12,10 @@ from storymodel.local_evidence import LocalEvidenceSpec, RecallSelection, infer_
 from storymodel.model import Context, Document, Event, Span, Support, Unit
 from storymodel.parser_replay import ParserBinding, ParserOccurrence, replay_parser
 from storymodel.serialization import digest, strict_json
+from storymodel.structural import StructuralProgram
 
 
-def run(output: Path, fixture: Path) -> None:
+def run(output: Path, fixture: Path, *, structural_rounds: int | None = None) -> None:
     request = (fixture / "request.json").read_bytes()
     response = (fixture / "result.json").read_bytes()
     items = strict_json(request)["items"]
@@ -64,7 +65,12 @@ def run(output: Path, fixture: Path) -> None:
     recall, rb, rr = account_for("recall")
     assert len(sr.charts.observations) == len(rr.charts.observations) == len(items)
     spec = LocalEvidenceSpec(
-        schema_version="storymodel.local-evidence-spec/v2",
+        schema_version="storymodel.local-evidence-spec/v2"
+        if structural_rounds is None
+        else "storymodel.local-evidence-spec/v3",
+        structural=StructuralProgram(rounds=structural_rounds)
+        if structural_rounds is not None
+        else None,
         charts=ChartEvidence(source=sr.charts, recall=rr.charts),
         units=tuple(
             RecallSelection(unit=u.id, targets=tuple(e.id for e in source.events))
@@ -75,6 +81,8 @@ def run(output: Path, fixture: Path) -> None:
     for e, u in zip(source.events, recall.units, strict=True):
         cell = next(c for c in inference.evidence.cells if c.unit == u.id and c.target == e.id)
         assert cell.terms["chart"] == 0
+        if structural_rounds is not None:
+            assert cell.terms["structural"] == 0
     output.mkdir(parents=True, exist_ok=False)
     export_supported_account(output / "source.json", source)
     export_supported_account(output / "recall.json", recall)
@@ -97,5 +105,8 @@ if __name__ == "__main__":
         type=Path,
         default=Path(__file__).resolve().parents[1] / "evidence" / "parser-replay",
     )
+    parser.add_argument(
+        "--structural-rounds", type=int, help="Include the WL distance at this refinement depth"
+    )
     args = parser.parse_args()
-    run(args.output, args.fixture)
+    run(args.output, args.fixture, structural_rounds=args.structural_rounds)

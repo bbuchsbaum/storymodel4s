@@ -1122,7 +1122,7 @@ The integer assignment solver matched exhaustive solutions on 500 seeded matrice
 
 The installed wheel reproduced account inference and the strict local reference byte-for-byte. Projection v2 preserved the 12 earlier local prices, terms and modes while adding inspectable element evidence. The wheel also replayed the earlier v1 projection artifacts. Five chart-free reference, grid and transport-related products reproduced their prior bytes on the original chart-pricing change. The full suite after grounding passed 1,285 tests. Ruff and strict mypy passed. Cold reviews of the two implementation commits found no blocking defect.
 
-The offline parser intake below adds grounded chart proposals with typed provenance and alternatives. Confidence metadata, broader AMR interchange and the independent structural-distance provider remain open. The graph content key is for strict local scoring. It refuses unresolved symmetry beyond 4,096 permutations. Broader chart identity and interchange remain separate capabilities.
+The offline parser intake below adds grounded chart proposals with typed provenance and alternatives. Confidence metadata and broader AMR interchange remain open. The graph content key is for strict local scoring. It refuses unresolved symmetry beyond 4,096 permutations. Broader chart identity and interchange remain separate capabilities.
 
 ### Recorded parser exchanges
 
@@ -1134,4 +1134,12 @@ The installed wheel regenerated the Python replay and inference files byte-for-b
 
 On CPython 3.12.11 a synthetic batch of 150 sentences and 450 tokens, returned in reverse, took a median 0.024 seconds across five runs of account-to-replay admission. A separate run peaked at 2.58 MiB of traced Python allocation. The measurement covers the explicit-marker replay path on small graphs. It supplies no live parser throughput or accuracy estimate.
 
-The separate structural-distance term in local pricing still lacks a provider. Scala's chart reification and normalized Weisfeiler–Lehman subtree and optimal-assignment kernel now have a Python consumer and reproducible chart inputs against which to qualify that next method. Graph export, injected frame lexicons and live parser transport remain on the phase plan.
+Graph export, injected frame lexicons and live parser transport remain on the phase plan.
+
+### Structural graph distance in local pricing
+
+The Python scorer now consumes grounded charts from the replay above. Its independent WL program uses sparse colour counts and directed incidence lists. Both normalized kernel components share the same histogram. The account scorer prepares an occurrence profile once per call when needed. On the two-sentence replay, exact copies had structural distance 0 and crossed pairs had distance 1. Eight chart-only example artifacts reproduced their earlier bytes. The installed wheel also reproduced and verified the v3 inference. [Runnable workflow and evidence rules](structural.md)
+
+The pinned Scala/JVM witness supplies 14 distances, including role reversal, edge direction, unknown and literal targets, query-only colours, empty graphs and unequal multiplicities. For the latter, three equal vertices compared with two equal vertices and one distinct vertex give distance `1 - 8 / sqrt(12 * 8)` at depth zero. The raw wrapper returns 1 for two empty charts. Local pricing v3 records missing structural evidence for those charts, preserving a measurable maximum distance for nonempty disjoint pairs. [Probe and receipt](../evidence/structural/README.md)
+
+On CPython 3.12.11, 12 synthetic recall units each nominated three of 120 source events. All 36 pairs were measured at depth two, with 48 profiles prepared across the two inventories. With a predicate and agent per event, pricing took a median 0.221 seconds across five runs. A separate run traced 3.91 MiB peak Python allocation. This measures the local scorer on those inputs. Persistent sensitive-data receipts and cross-call structural caches remain open.

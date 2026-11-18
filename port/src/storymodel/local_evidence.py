@@ -25,6 +25,7 @@ from .chart_evidence import (
     ChartObservation,
     ChartReduction,
     ComparedMember,
+    StructuralEstimate,
 )
 from .model import (
     Digest,
@@ -61,6 +62,7 @@ from .source_transitions import (
     _project_source_and_supports,
     build_source_sequence,
 )
+from .structural import StructuralProfile, StructuralProgram
 
 Function = Literal[
     "episodic-assertion",
@@ -211,17 +213,43 @@ class LocalEvidenceSpec(Model):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "if": {
-                "required": ["schema_version"],
-                "properties": {"schema_version": {"const": "storymodel.local-evidence-spec/v2"}},
-            },
-            "then": {"required": ["charts"], "properties": {"charts": {"type": "object"}}},
-            "else": {"properties": {"charts": {"type": "null"}}},
+            "allOf": [
+                {
+                    "if": {
+                        "required": ["schema_version"],
+                        "properties": {
+                            "schema_version": {
+                                "enum": [
+                                    "storymodel.local-evidence-spec/v2",
+                                    "storymodel.local-evidence-spec/v3",
+                                ]
+                            }
+                        },
+                    },
+                    "then": {"required": ["charts"], "properties": {"charts": {"type": "object"}}},
+                    "else": {"properties": {"charts": {"type": "null"}}},
+                },
+                {
+                    "if": {
+                        "required": ["schema_version"],
+                        "properties": {
+                            "schema_version": {"const": "storymodel.local-evidence-spec/v3"}
+                        },
+                    },
+                    "then": {
+                        "required": ["structural"],
+                        "properties": {"structural": {"type": "object"}},
+                    },
+                    "else": {"properties": {"structural": {"type": "null"}}},
+                },
+            ]
         }
     )
 
     schema_version: Literal[
-        "storymodel.local-evidence-spec/v1", "storymodel.local-evidence-spec/v2"
+        "storymodel.local-evidence-spec/v1",
+        "storymodel.local-evidence-spec/v2",
+        "storymodel.local-evidence-spec/v3",
     ] = "storymodel.local-evidence-spec/v1"
     units: Annotated[tuple[RecallSelection, ...], Field(min_length=1)]
     projection: SourceProjectionPolicy = Field(default_factory=SourceProjectionPolicy)
@@ -234,13 +262,18 @@ class LocalEvidenceSpec(Model):
     semantic_cells: tuple[SemanticCell, ...] = ()
 
     charts: ChartEvidence | None = Field(default=None, exclude_if=lambda value: value is None)
+    structural: StructuralProgram | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def unique_inputs(self) -> Self:
         if (self.charts is not None) != (
-            self.schema_version == "storymodel.local-evidence-spec/v2"
+            self.schema_version != "storymodel.local-evidence-spec/v1"
         ):
-            raise ValueError("chart evidence requires the chart-enabled v2 local evidence spec")
+            raise ValueError("chart evidence requires a chart-enabled v2 or v3 local evidence spec")
+        if (self.structural is not None) != (
+            self.schema_version == "storymodel.local-evidence-spec/v3"
+        ):
+            raise ValueError("a structural program requires a v3 local evidence spec")
         if len({u.unit for u in self.units}) != len(self.units):
             raise ValueError("duplicate recall selection")
         if self.semantic == "lexical" and self.semantic_cells:
@@ -300,9 +333,11 @@ class LocalCell(Model):
 class LocalEvidenceResult(Model):
     """Recomputable account-bound evidence and the resulting numerical sequence inputs."""
 
-    schema_version: Literal["storymodel.local-evidence/v1", "storymodel.local-evidence/v2"] = (
-        "storymodel.local-evidence/v1"
-    )
+    schema_version: Literal[
+        "storymodel.local-evidence/v1",
+        "storymodel.local-evidence/v2",
+        "storymodel.local-evidence/v3",
+    ] = "storymodel.local-evidence/v1"
     source_sha256: Digest
     recall_sha256: Digest
     spec_sha256: Digest
@@ -592,7 +627,14 @@ def _price(
         else:
             assert chart.missing_reason is not None
             missing["chart"] = chart.missing_reason
-        missing["structural"] = "no-structural-provider"
+        if chart.structural is None:
+            missing["structural"] = "no-structural-provider"
+        elif chart.structural.distance is not None:
+            terms["structural"] = chart.structural.distance
+            del missing["structural"]
+        else:
+            assert chart.structural.missing_reason is not None
+            missing["structural"] = chart.structural.missing_reason
     imputed: dict[CostTerm, str] = {}
     if semantic.status != "ineligible":
         terms["semantic"] = (
@@ -607,6 +649,8 @@ def _price(
     eligible: set[CostTerm] = set(terms)
     if chart is not None and chart.eligible:
         eligible.add("chart")
+        if chart.structural is not None:
+            eligible.add("structural")
     eligible.add("sensory")
     if content.sensory:
         terms["sensory"] = 1 - len(content.sensory & target.lemmas) / len(content.sensory)
@@ -619,7 +663,15 @@ def _price(
     if support == 0 and w_measured > 0:
         raise ValueError("positive support share cannot be represented in binary64")
     lost_semantic = semantic.status == "ineligible" and policy.weights.get("semantic", 0.0) > 0
-    excluded = (support is not None and w_measured == 0) or (support is None and lost_semantic)
+    structural_unavailable = (
+        chart is not None
+        and chart.structural is not None
+        and chart.structural.distance is None
+        and policy.weights.get("structural", 0.0) > 0
+    )
+    excluded = (support is not None and w_measured == 0) or (
+        support is None and (lost_semantic or structural_unavailable)
+    )
     total = None
     if not excluded:
         # Wide intermediate arithmetic avoids overflow/underflow in the missing-term
@@ -908,6 +960,7 @@ def _member_comparison(
     recall_chart: ChartObservation | None,
     source_chart: ChartObservation | None,
     order_free: bool,
+    measure_structure: Callable[[str, str], StructuralEstimate] | None,
 ) -> tuple[MemberGate, ComparedMember | None]:
     facets = _contradictions(unit, target)
     if recall_chart is None or source_chart is None:
@@ -930,7 +983,13 @@ def _member_comparison(
         target=member, engaged=bool(report.matched_predicates or facets), facets=facets
     )
     return gate, ComparedMember(
-        member=member, observation=source_chart.id, comparison=report, excluded_by=facets
+        member=member,
+        observation=source_chart.id,
+        comparison=report,
+        excluded_by=facets,
+        structural=measure_structure(recall_chart.id, source_chart.id)
+        if measure_structure and not facets
+        else None,
     )
 
 
@@ -939,26 +998,48 @@ def _chart_reduction(
     source: dict[str, ChartObservation],
     recall: ChartObservation | None,
     compared: tuple[ComparedMember, ...],
+    structural: bool,
 ) -> ChartReduction:
     charted = tuple(m for m in members if m in source)
     distance = min(
         (1 - m.comparison.structural_score for m in compared if not m.excluded_by), default=None
     )
+    chart_reason: (
+        Literal["no-recall-chart", "no-member-charts", "all-charted-members-contradict"] | None
+    ) = None
+    if distance is None:
+        if recall is None:
+            chart_reason = "no-recall-chart"
+        elif not charted:
+            chart_reason = "no-member-charts"
+        else:
+            chart_reason = "all-charted-members-contradict"
+    estimate = None
+    if structural:
+        measured = [m.structural for m in compared if m.structural is not None]
+        minimum = min((e.distance for e in measured if e.distance is not None), default=None)
+        if minimum is not None or chart_reason is not None:
+            estimate = StructuralEstimate(distance=minimum, missing_reason=chart_reason)
+        else:
+            # Every compatible comparison shares the same recall chart.
+            reason: Literal[
+                "empty-recall-chart", "empty-source-chart", "all-compatible-member-charts-empty"
+            ]
+            if recall is not None and not recall.chart.concepts:
+                reason = "empty-recall-chart"
+            elif len(members) == 1:
+                reason = "empty-source-chart"
+            else:
+                reason = "all-compatible-member-charts-empty"
+            estimate = StructuralEstimate(distance=None, missing_reason=reason)
     return ChartReduction(
         source_members=members,
         charted_members=charted,
         recall_observation=recall.id if recall else None,
         compared=compared,
         distance=distance,
-        missing_reason=(
-            None
-            if distance is not None
-            else "no-recall-chart"
-            if recall is None
-            else "no-member-charts"
-            if not charted
-            else "all-charted-members-contradict"
-        ),
+        missing_reason=chart_reason,
+        structural=estimate,
     )
 
 
@@ -986,6 +1067,31 @@ def _price_account_rows(
             record = recall_charts[situation]
         if record is not None:
             selected_charts[unit] = record
+    program = spec.structural
+    observations = (
+        {
+            obs.id: obs
+            for inventory in (source_charts, selected_charts)
+            for obs in inventory.values()
+        }
+        if program
+        else {}
+    )
+
+    @cache
+    def profile(observation: str) -> StructuralProfile:
+        assert program is not None
+        return program.features(observations[observation].chart)
+
+    def structural_measure(query_id: str, member_id: str) -> StructuralEstimate:
+        query = profile(query_id)
+        if query.empty:
+            return StructuralEstimate(distance=None, missing_reason="empty-recall-chart")
+        member_profile = profile(member_id)
+        if member_profile.empty:
+            return StructuralEstimate(distance=None, missing_reason="empty-source-chart")
+        return StructuralEstimate(distance=query.distance(member_profile), missing_reason=None)
+
     cut: dict[str, _Content] = {}
     postings = {}
     if reference is not None:
@@ -999,10 +1105,23 @@ def _price_account_rows(
     if reference is not None and spec.semantic == "table":
         # Scores must depend only on content available to this scorer. Repeated
         # observations keep separate identities and share their measured evidence.
+        def content_key(obs: ChartObservation) -> str:
+            key = chart_content_key(obs.chart)
+            # The WL scorer can see embedding connectivity that the historical content projection
+            # omits. A semantic-only reference retains its original measurement population.
+            if (
+                program is not None
+                and reference is not None
+                and reference.pricing != "measured-semantic"
+                and spec.costs.weights.get("structural", 0) > 0
+            ):
+                return digest((key, profile(obs.id).fingerprint))
+            return key
+
         @cache
         def target_key(anchor: str) -> _ChartedContent:
             observation = source_charts.get(anchor)
-            return targets[anchor], chart_content_key(observation.chart) if observation else None
+            return targets[anchor], content_key(observation) if observation else None
 
         target_keys: dict[str, _TargetKey] = {
             anchor: (
@@ -1014,7 +1133,7 @@ def _price_account_rows(
             )
             for anchor in cut
         }
-        recall_keys = {u: chart_content_key(obs.chart) for u, obs in selected_charts.items()}
+        recall_keys = {u: content_key(obs) for u, obs in selected_charts.items()}
         content_table = _content_table(spec, unit_content, target_keys, recall_keys)
     for selected in spec.units:
         unit_id = selected.unit
@@ -1038,6 +1157,7 @@ def _price_account_rows(
                 recall_chart,
                 source_charts.get(member),
                 reference is not None,
+                structural_measure if program is not None else None,
             )
 
         costs = []
@@ -1059,6 +1179,7 @@ def _price_account_rows(
                     source_charts,
                     recall_chart,
                     tuple(report for _, report in comparisons if report is not None),
+                    program is not None,
                 )
                 if spec.charts is not None
                 else None
@@ -1135,7 +1256,9 @@ def _derive_local_evidence(
         ),
     )
     return LocalEvidenceResult(
-        schema_version="storymodel.local-evidence/v2"
+        schema_version="storymodel.local-evidence/v3"
+        if spec.structural is not None
+        else "storymodel.local-evidence/v2"
         if spec.charts
         else "storymodel.local-evidence/v1",
         source_sha256=sequence.source_sha256,

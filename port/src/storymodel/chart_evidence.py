@@ -156,6 +156,29 @@ class ChartEvidence(Model):
     recall: AccountCharts
 
 
+class StructuralEstimate(Model):
+    """An optional graph-kernel measurement and the reason for an unmeasurable pair or group."""
+
+    distance: Probability | None
+    missing_reason: (
+        Literal[
+            "no-recall-chart",
+            "no-member-charts",
+            "all-charted-members-contradict",
+            "empty-recall-chart",
+            "empty-source-chart",
+            "all-compatible-member-charts-empty",
+        ]
+        | None
+    )
+
+    @model_validator(mode="after")
+    def measured_or_missing(self) -> Self:
+        if (self.distance is None) == (self.missing_reason is None):
+            raise ValueError("a structural estimate requires either a distance or a missing reason")
+        return self
+
+
 class ComparedMember(Model):
     """Retain the chart readings even when a contradiction removes the member from pricing."""
 
@@ -163,6 +186,7 @@ class ComparedMember(Model):
     observation: Name
     comparison: CompatibilityReport
     excluded_by: tuple[Facet, ...]
+    structural: StructuralEstimate | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ChartReduction(Model):
@@ -177,6 +201,7 @@ class ChartReduction(Model):
         Literal["no-recall-chart", "no-member-charts", "all-charted-members-contradict"] | None
     )
     reducer: Literal["minimum"] = "minimum"
+    structural: StructuralEstimate | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @property
     def eligible(self) -> bool:

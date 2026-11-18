@@ -1,0 +1,7 @@
+{
+  "schema": "structural-wl-grakern-jvm-stdout/v1",
+  "sourceRevision": "60396c210c51e83b8729d79a30dec1c81e2500a3",
+  "grakernRevision": "0329c43c88a0b71e9aa4456723bb16bac2fa3841",
+  "command": "sbt -Dstorymodel4s.grakern.build=/tmp/grakern-wl-oracle 'embedGrakern/Test/runMain storymodel4s.embed.grakern.OracleProbe'",
+  "stdout": "{\"empty_empty\":{\"kernel\":0.0000000000000000,\"distance\":1.0000000000000000},\"identity_r0\":{\"kernel\":0.99999999999999990,\"distance\":0.0000000000000000},\"identity_r1\":{\"kernel\":1.0000000000000002,\"distance\":0.0000000000000000},\"identity_r2\":{\"kernel\":0.99999999999999980,\"distance\":0.0000000000000000},\"identity_r3\":{\"kernel\":1.0000000000000004,\"distance\":0.0000000000000000},\"arg_filler_swap_r2\":{\"kernel\":0.39999999999999990,\"distance\":0.60000000000000010},\"source_orientation_change_r2\":{\"kernel\":0.53333333333333320,\"distance\":0.46666666666666680},\"unrelated_r2\":{\"kernel\":0.26666666666666660,\"distance\":0.73333333333333340},\"number_change_r2\":{\"kernel\":0.71428571428571470,\"distance\":0.28571428571428525},\"unknown_to_literal_r2\":{\"kernel\":0.71428571428571470,\"distance\":0.28571428571428525},\"novel_query_r2\":{\"kernel\":0.13333333333333330,\"distance\":0.86666666666666670},\"multiplicity_r0\":{\"kernel\":0.81649658092772610,\"distance\":0.18350341907227385},\"multiplicity_r1\":{\"kernel\":0.81649658092772610,\"distance\":0.18350341907227385},\"multiplicity_r2\":{\"kernel\":0.81649658092772590,\"distance\":0.18350341907227408}}"
+}
