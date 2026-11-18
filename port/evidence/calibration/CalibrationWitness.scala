@@ -25,6 +25,7 @@ object CalibrationWitness:
     val temperature = right(TemperatureScaling.fit(scores, labels))
     val platt = right(PlattScaling().fit(scores, labels))
     val testScores = Vector(0.05, 0.2, 0.5, 0.8, 0.95)
+    val noInformationTemperature = right(TemperatureScaling.fit(Vector(0.5, 0.5), Vector(true, false)))
     val stories = Vector("a", "b", "a", "c", "b").map(storymodel4s.core.StoryId.unsafe)
     val folds = LeaveStoryOut.folds(stories)
     val empty = Vector.empty[Double]
@@ -44,5 +45,5 @@ object CalibrationWitness:
       s"""{"heldOut":"${fold.heldOut.value}","train":${jsonArray(fold.train)(_.toString)},"test":${jsonArray(fold.test)(_.toString)}}"""
     }
     val output =
-      s"""{"sourceRevision":"55f022fbf66f6b2be8e74f1ed65dedb45d7a5c36","scores":${jsonArray(scores)(number)},"labels":${jsonArray(labels)(_.toString)},"testScores":${jsonArray(testScores)(number)},"models":{"temperature":{"name":"${temperature.name}","metrics":${metricJson(scores.map(temperature(_).value), labels)},"predictions":${jsonArray(testScores.map(temperature(_).value))(number)}},"platt":{"name":"${platt.name}","metrics":${metricJson(scores.map(platt(_).value), labels)},"predictions":${jsonArray(testScores.map(platt(_).value))(number)}}},"rawMetrics":${metricJson(scores, labels)},"emptyMetrics":${metricJson(empty, emptyLabels)},"leaveStoryOut":$foldsJson,"equalMassTieOrder":{"scores":[0.5,0.5,0.5,0.5],"bins":2,"ttff":{"labels":[true,true,false,false],"ece":${number(ttff)}},"tftf":{"labels":[true,false,true,false],"ece":${number(tftf)}}}}"""
+      s"""{"sourceRevision":"55f022fbf66f6b2be8e74f1ed65dedb45d7a5c36","scores":${jsonArray(scores)(number)},"labels":${jsonArray(labels)(_.toString)},"testScores":${jsonArray(testScores)(number)},"models":{"temperature":{"name":"${temperature.name}","metrics":${metricJson(scores.map(temperature(_).value), labels)},"predictions":${jsonArray(testScores.map(temperature(_).value))(number)}},"platt":{"name":"${platt.name}","metrics":${metricJson(scores.map(platt(_).value), labels)},"predictions":${jsonArray(testScores.map(platt(_).value))(number)}}},"noInformationTemperature":{"scores":[0.5,0.5],"labels":[true,false],"name":"${noInformationTemperature.name}","predictionAt0_8":${number(noInformationTemperature(0.8).value)}},"rawMetrics":${metricJson(scores, labels)},"emptyMetrics":${metricJson(empty, emptyLabels)},"leaveStoryOut":$foldsJson,"equalMassTieOrder":{"scores":[0.5,0.5,0.5,0.5],"bins":2,"ttff":{"labels":[true,true,false,false],"ece":${number(ttff)}},"tftf":{"labels":[true,false,true,false],"ece":${number(tftf)}}}}"""
     println(output)

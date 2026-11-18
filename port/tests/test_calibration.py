@@ -158,3 +158,15 @@ def test_fitted_models_and_diagnostics_reproduce_the_jvm_witness():
             ).ece
             == 0
         )
+
+
+def test_flat_temperature_likelihood_cannot_justify_extreme_predictions():
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "evidence/calibration/results.json"
+    observed = json.loads(path.read_bytes())["noInformationTemperature"]
+    assert observed["name"] == "temperature(T=0.0550)" and observed["predictionAt0_8"] > 0.99999
+    model = fit_calibration(observed["scores"], observed["labels"])
+    assert model.temperature == 1.0
+    assert [model.predict(p) for p in (0.4, 0.6, 0.8)] == pytest.approx([0.4, 0.6, 0.8])

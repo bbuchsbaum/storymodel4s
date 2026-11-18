@@ -15,6 +15,12 @@
       "predictions": [0.24612799040958264,0.3235681556173937,0.5066186314148535,0.6879116441036787,0.7635646634750225]
     }
   },
+  "noInformationTemperature": {
+    "scores": [0.5,0.5],
+    "labels": [true,false],
+    "name": "temperature(T=0.0550)",
+    "predictionAt0_8": 0.9999999999885694
+  },
   "rawMetrics": {"brier":0.23090624999999998,"nll":139.61594384164044,"eceEqualWidth":0.09500000000000001,"eceEqualMass":0.095},
   "emptyMetrics": {"brier":0.0,"nll":0.0,"eceEqualWidth":0.0,"eceEqualMass":0.0},
   "leaveStoryOut": [

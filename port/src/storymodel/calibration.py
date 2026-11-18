@@ -12,7 +12,9 @@ from ._base import Model
 from .sequence import Finite, Probability
 
 _EPSILON = 1e-9
-_TEMPERATURE_GRID = tuple(math.exp((index - 30) / 10.0) for index in range(1, 61))
+# min() takes the first tied minimum. Order by displacement from log(T)=0
+# so a flat likelihood preserves the identity mapping on future observations.
+_TEMPERATURE_GRID = tuple(math.exp(step / 10.0) for step in sorted(range(-29, 31), key=abs))
 
 
 class StorySplit(NamedTuple):
