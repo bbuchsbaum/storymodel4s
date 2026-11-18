@@ -1,0 +1,65 @@
+{
+  "schema": "interview-turns-jvm-oracle/v1",
+  "producer": "storymodel4s-565a7e6be",
+  "coordinate": "UTF-16-half-open",
+  "cases": [
+    {
+      "name": "ordinary-participant-interviewer-probe",
+      "text": "AA. BB. CC.",
+      "inputs": {
+        "turns": [
+          { "id": "p-free", "speaker": "P", "role": "Participant", "support": [{ "start": 0, "endExclusive": 3 }], "phase": "FreeRecall", "prompt": null },
+          { "id": "i-general", "speaker": "I", "role": "Interviewer", "support": [{ "start": 4, "endExclusive": 7 }], "phase": "GeneralProbe", "prompt": "general-1" },
+          { "id": "p-general", "speaker": "P", "role": "Participant", "support": [{ "start": 8, "endExclusive": 11 }], "phase": "GeneralProbe", "prompt": null }
+        ],
+        "probes": [{ "id": "general-1", "kind": "General", "turn": "i-general" }]
+      },
+      "fullRecallSegmenterUnits": [
+        { "id": "story:3faa26594c15:u0", "ordinal": 0, "start": 0, "endExclusive": 3, "text": "AA." },
+        { "id": "story:3faa26594c15:u1", "ordinal": 1, "start": 4, "endExclusive": 7, "text": "BB." },
+        { "id": "story:3faa26594c15:u2", "ordinal": 2, "start": 8, "endExclusive": 11, "text": "CC." }
+      ],
+      "participantUnits": [
+        { "id": "story:3faa26594c15:u0", "ordinal": 0, "start": 0, "endExclusive": 3, "text": "AA.", "turn": "p-free", "phase": "FreeRecall", "precedingProbe": null },
+        { "id": "story:3faa26594c15:u2", "ordinal": 1, "start": 8, "endExclusive": 11, "text": "CC.", "turn": "p-general", "phase": "GeneralProbe", "precedingProbe": { "id": "general-1", "kind": "General", "turn": "i-general" } }
+      ],
+      "crossing": []
+    },
+    {
+      "name": "adjacent-speakers-one-undelimited-clause",
+      "text": "AA BB.",
+      "inputs": {
+        "turns": [
+          { "id": "p-left", "speaker": "P", "role": "Participant", "support": [{ "start": 0, "endExclusive": 2 }], "phase": "FreeRecall", "prompt": null },
+          { "id": "i-right", "speaker": "I", "role": "Interviewer", "support": [{ "start": 2, "endExclusive": 6 }], "phase": "FreeRecall", "prompt": null }
+        ],
+        "probes": []
+      },
+      "fullRecallSegmenterUnits": [{ "id": "story:1e01aaafb18b:u0", "ordinal": 0, "start": 0, "endExclusive": 6, "text": "AA BB." }],
+      "participantUnits": [],
+      "crossing": ["story:1e01aaafb18b:u0"]
+    },
+    {
+      "name": "discontinuous-participant-support-with-unsupplied-gap",
+      "text": "AA XX CC.",
+      "inputs": {
+        "turns": [{ "id": "p-discontinuous", "speaker": "P", "role": "Participant", "support": [{ "start": 0, "endExclusive": 2 }, { "start": 6, "endExclusive": 9 }], "phase": "FreeRecall", "prompt": null }],
+        "probes": []
+      },
+      "fullRecallSegmenterUnits": [{ "id": "story:f605c624bba4:u0", "ordinal": 0, "start": 0, "endExclusive": 9, "text": "AA XX CC." }],
+      "participantUnits": [{ "id": "story:f605c624bba4:u0", "ordinal": 0, "start": 0, "endExclusive": 9, "text": "AA XX CC.", "turn": "p-discontinuous", "phase": "FreeRecall", "precedingProbe": null }],
+      "crossing": []
+    },
+    {
+      "name": "participant-start-uncovered-end",
+      "text": "AA XX.",
+      "inputs": {
+        "turns": [{ "id": "p-start", "speaker": "P", "role": "Participant", "support": [{ "start": 0, "endExclusive": 2 }], "phase": "FreeRecall", "prompt": null }],
+        "probes": []
+      },
+      "fullRecallSegmenterUnits": [{ "id": "story:b9951ff605c9:u0", "ordinal": 0, "start": 0, "endExclusive": 6, "text": "AA XX." }],
+      "participantUnits": [{ "id": "story:b9951ff605c9:u0", "ordinal": 0, "start": 0, "endExclusive": 6, "text": "AA XX.", "turn": "p-start", "phase": "FreeRecall", "precedingProbe": null }],
+      "crossing": []
+    }
+  ]
+}

@@ -938,9 +938,51 @@ def main(argv: list[str] | None = None) -> int:
             calibration.add_argument("--output")
         else:
             calibration.add_argument("result", type=Path)
+    for name in ("prepare-interview", "verify-interview"):
+        interview = commands.add_parser(
+            name, help="prepare or verify one participant's interview units"
+        )
+        interview.add_argument("protocol", type=Path)
+        interview.add_argument("transcript", type=Path)
+        interview.add_argument("participant")
+        interview.add_argument("--boundary", choices=("turn", "transcript"), default="turn")
+        if name == "prepare-interview":
+            interview.add_argument("--account-only", action="store_true")
+            interview.add_argument("--output")
+        else:
+            interview.add_argument("result", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command in ("evaluate-calibration", "verify-calibration"):
+        if args.command in ("prepare-interview", "verify-interview"):
+            from .interview import prepare_interview, verify_interview
+            from .interview_protocol import InterviewProtocol
+
+            protocol = InterviewProtocol.model_validate_json(
+                canonical(strict_json(args.protocol.read_bytes()))
+            )
+            if protocol.export_permission != "allowed":
+                raise PermissionError("protocol denies transcript export")
+            transcript = args.transcript.read_bytes()
+            if args.command == "verify-interview":
+                checked_interview = verify_interview(
+                    protocol,
+                    transcript,
+                    args.participant,
+                    args.result.read_bytes(),
+                    boundary=args.boundary,
+                )
+                emit({"valid": True, "protocol_sha256": checked_interview.protocol_sha256}, None)
+            else:
+                prepared_interview = prepare_interview(
+                    protocol, transcript, args.participant, boundary=args.boundary
+                )
+                emit(
+                    (
+                        prepared_interview.account if args.account_only else prepared_interview
+                    ).model_dump(mode="json"),
+                    args.output,
+                )
+        elif args.command in ("evaluate-calibration", "verify-calibration"):
             from .calibration_study import CalibrationStudy, evaluate_calibration
 
             study = CalibrationStudy.model_validate_json(

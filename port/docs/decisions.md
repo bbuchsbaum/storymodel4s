@@ -487,3 +487,7 @@ Strict export reads the emitted graph with the actual decoder and lexicon. We re
 ## Story-held-out calibration (2026-11-18, provisional)
 
 Keep a fitted binary probability alongside the original alignment posterior. We rejected replacing per-unit state masses with independently rescaled values because downstream flow computations require a normalized distribution. Measure baseline and fitted scores on the same labelled held-out rows. Equal-mass reliability bins keep identical predictions together because splitting ties allowed the order of the labels to change ECE. [Workflow and metric definitions](calibration.md)
+
+## Interview speaker attribution (provisional)
+
+Segment within contiguous turn support by default. We rejected assigning an entire transcript clause to its first speaker or using only its two endpoints to establish ownership. A single clause can include two speakers or a hole in one speaker’s turn. The alternative transcript-boundary policy keeps such clauses available for auditing. Both policies preserve the full transcript axis. [Interview workflow](interview.md)

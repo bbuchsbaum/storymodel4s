@@ -345,6 +345,16 @@ def _split_clauses(text: str, sentence: tuple[int, int]) -> tuple[tuple[int, int
     return tuple(trimmed for piece in merged if (trimmed := _trim_clause(text, piece)) is not None)
 
 
+def _clause_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Segment one canonical text region in Python string coordinates."""
+    return tuple(
+        clause
+        for paragraph in _paragraph_spans(text)
+        for sentence in _sentence_spans(text, paragraph)
+        for clause in _split_clauses(text, sentence)
+    )
+
+
 class RecallOccurrence(Model):
     """One sequential recall occurrence with exact canonical UTF-16 support."""
 
@@ -385,12 +395,7 @@ def _prepared_fields(key: str, raw_text: str) -> dict[str, object]:
     text = story_source_canonicalize(raw_text)
     canonical_sha256 = _utf8_sha256(text)
     document = Document.create(key, "recall", text)
-    char_units = tuple(
-        clause
-        for paragraph in _paragraph_spans(text)
-        for sentence in _sentence_spans(text, paragraph)
-        for clause in _split_clauses(text, sentence)
-    )
+    char_units = _clause_spans(text)
     # One linear coordinate map; repeated prefix encodes would be quadratic on long recall.
     offsets = [0]
     for character in text:
