@@ -1,7 +1,7 @@
 """Sliding lexical feature tracks on the surface-token axis of one account document."""
 
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from fractions import Fraction
 from itertools import accumulate
 from typing import Annotated, Literal, NamedTuple, Self, overload
@@ -11,10 +11,11 @@ from pydantic import Field, FiniteFloat, field_validator, model_validator
 from ._base import Digest, Identified, Model, Name, _validate_instance
 from .feature_windows import LexicalLedger, Lexicon
 from .model import Document, Span, _utf16_offsets
-from .recall_intake import _token_spans
+from .recall_intake import _paragraph_spans, _sentence_spans, _token_spans
 from .rich_account import SupportedAccount, validate_supported_account
 from .serialization import digest
 
+type WindowBasis = Literal["lexical-tokens", "all-tokens", "sentences"]
 type WindowReducer = Literal["sum", "mean", "maximum", "variance", "slope"]
 type WindowStatus = Literal[
     "observed",
@@ -43,7 +44,7 @@ class _ReductionPolicy(Model):
 class _WindowPolicy(_ReductionPolicy):
     width: Annotated[int, Field(gt=0)]
     step: Annotated[int, Field(gt=0)] = 1
-    basis: Literal["lexical-tokens", "all-tokens"] = "lexical-tokens"
+    basis: WindowBasis = "lexical-tokens"
     edge: Literal["keep-partial", "pad", "drop-partial"] = "keep-partial"
 
 
@@ -355,20 +356,49 @@ class _ScalarIndex:
         return _Reduction(total, n, status, value)
 
 
+def _basis_bounds(
+    document: Document, samples: tuple[SurfaceSample, ...], basis: WindowBasis
+) -> tuple[Sequence[int], Sequence[int]]:
+    """First and last token ordinal of each position on the requested axis."""
+    if basis == "all-tokens":
+        tokens = range(len(samples))
+        return tokens, tokens
+    if basis == "lexical-tokens":
+        lexical = [i for i, sample in enumerate(samples) if sample.lexical]
+        return lexical, lexical
+    offsets = _utf16_offsets(document.text)
+    first, last = [], []
+    cursor = 0
+    for paragraph in _paragraph_spans(document.text):
+        for start, end in _sentence_spans(document.text, paragraph):
+            lo, hi = offsets[start], offsets[end]
+            while cursor < len(samples) and samples[cursor].span.end <= lo:
+                cursor += 1
+            begin = cursor
+            while cursor < len(samples) and samples[cursor].span.start < hi:
+                cursor += 1
+            if begin < cursor:
+                first.append(begin)
+                last.append(cursor - 1)
+    return first, last
+
+
 def _reduce_windows(
-    samples: tuple[SurfaceSample, ...], spec: SurfaceWindowSpec | MeasuredWindowSpec
+    document: Document,
+    samples: tuple[SurfaceSample, ...],
+    spec: SurfaceWindowSpec | MeasuredWindowSpec,
 ) -> tuple[SurfaceWindow, ...]:
-    axis = [i for i, s in enumerate(samples) if s.lexical or spec.basis == "all-tokens"]
+    first, last = _basis_bounds(document, samples, spec.basis)
     index = _ScalarIndex(samples, spec.reducer)
     maxima: deque[int] = deque()
     scanned = 0
     windows = []
-    for start in range(0, len(axis), spec.step):
-        stop = min(start + spec.width, len(axis))
+    for start in range(0, len(first), spec.step):
+        stop = min(start + spec.width, len(first))
         short = start + spec.width - stop
         if short and spec.edge == "drop-partial":
             break
-        lo, hi = axis[start], axis[stop - 1] + 1
+        lo, hi = first[start], last[stop - 1] + 1
         if spec.reducer == "maximum":
             while maxima and maxima[0] < lo:
                 maxima.popleft()
@@ -429,7 +459,7 @@ def surface_windows(
             account_sha256=account_sha,
             spec=spec,
             samples=measured,
-            windows=_reduce_windows(measured, spec),
+            windows=_reduce_windows(document, measured, spec),
         )
     if spec.measure == "lexicon":
         assert spec.lexicon is not None
@@ -440,5 +470,5 @@ def surface_windows(
         account_sha256=account_sha,
         spec=spec,
         samples=samples,
-        windows=_reduce_windows(samples, spec),
+        windows=_reduce_windows(document, samples, spec),
     )

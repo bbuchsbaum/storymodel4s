@@ -1316,7 +1316,26 @@ A local Python 3.12 run measured 1,000 situations each citing one of 1,000 token
 All 1,000 ordinary means took 0.030 s at half-width 1 and 0.049 s at half-width 499.
 The triangular kernel took 0.077 s at half-width 5, with 80.5 MiB peak process RSS
 across the three runs. Each timing includes account validation and result construction.
-Sentence segmentation, kernels on the token axis and the feature derivation ledger
-remain open.
+Kernels on the token axis and the feature derivation ledger remain open.
 [Python workflow](feature-workflow.md#windows-over-ordered-narrative-units) ·
 [JVM comparison](../evidence/narrative-windows/RERUN.md)
+
+### Sentence-level feature measurement
+
+Scala's `pipeline.Features` calls `TokenTracks.perSentence`, and `SurfaceSequence.windows`
+plus `Windowed.apply` reduce sliding groups of sentences. The Python API uses one
+window planner for lexical tokens, all tokens and sentences. Width one reproduces the
+per-sentence measurements. A punctuation-only sentence keeps its place. Sentence
+boundaries use the existing recall-intake segmentation, so a source feature and a
+recall feature can be measured under the same convention. The result locates each
+sentence by document and UTF-16 span. Import of Scala surface-unit IDs remains a
+separate exchange concern. Existing v1 and v2 recipes retain their wire form. Older
+readers require an upgrade to accept the added sentence basis. The pinned JVM
+comparison covers nine sliding windows and three sentence targets. Two repeated
+sentences have the same text and different measured means, 3 and 13. The final
+punctuation-only sentence has zero eligible tokens. On a local Python 3.12 run,
+2,500 two-word sentences (7,500 tokens) produced all 2,500 means in 0.092 s for
+width one and 0.083 s for width 1,000, including account validation and result
+construction. Peak process RSS across both runs was 87.2 MiB.
+[Python example](feature-workflow.md#measure-each-sentence-or-group-of-sentences) ·
+[JVM comparison](../evidence/sentence-windows/RERUN.md)

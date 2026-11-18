@@ -1,0 +1,563 @@
+{
+  "schema": "storymodel4s/sentence-windows-jvm-witness/v1",
+  "referenceSha": "b37258685ab6d930af638bf62180a885ec78ed26",
+  "source": "Go go ٢,١ _1 _.\n\nGo go ٢,١ _1 _.\n\n_.",
+  "tokens": [
+    {
+      "ordinal": 0,
+      "text": "Go",
+      "start": 0,
+      "endExclusive": 2,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 1.0
+      }
+    },
+    {
+      "ordinal": 1,
+      "text": "go",
+      "start": 3,
+      "endExclusive": 5,
+      "lexical": true,
+      "reading": {
+        "state": "Missing",
+        "reason": "NotInLexicon"
+      }
+    },
+    {
+      "ordinal": 2,
+      "text": "٢,١",
+      "start": 6,
+      "endExclusive": 9,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 3.0
+      }
+    },
+    {
+      "ordinal": 3,
+      "text": "_1",
+      "start": 10,
+      "endExclusive": 12,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 5.0
+      }
+    },
+    {
+      "ordinal": 4,
+      "text": "_",
+      "start": 13,
+      "endExclusive": 14,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 7.0
+      }
+    },
+    {
+      "ordinal": 5,
+      "text": ".",
+      "start": 14,
+      "endExclusive": 15,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 9.0
+      }
+    },
+    {
+      "ordinal": 6,
+      "text": "Go",
+      "start": 17,
+      "endExclusive": 19,
+      "lexical": true,
+      "reading": {
+        "state": "Missing",
+        "reason": "NotInLexicon"
+      }
+    },
+    {
+      "ordinal": 7,
+      "text": "go",
+      "start": 20,
+      "endExclusive": 22,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 11.0
+      }
+    },
+    {
+      "ordinal": 8,
+      "text": "٢,١",
+      "start": 23,
+      "endExclusive": 26,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 13.0
+      }
+    },
+    {
+      "ordinal": 9,
+      "text": "_1",
+      "start": 27,
+      "endExclusive": 29,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 15.0
+      }
+    },
+    {
+      "ordinal": 10,
+      "text": "_",
+      "start": 30,
+      "endExclusive": 31,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 17.0
+      }
+    },
+    {
+      "ordinal": 11,
+      "text": ".",
+      "start": 31,
+      "endExclusive": 32,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 19.0
+      }
+    },
+    {
+      "ordinal": 12,
+      "text": "_",
+      "start": 34,
+      "endExclusive": 35,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 21.0
+      }
+    },
+    {
+      "ordinal": 13,
+      "text": ".",
+      "start": 35,
+      "endExclusive": 36,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 21.0
+      }
+    }
+  ],
+  "sentences": [
+    {
+      "id": "story:457af867b10b:s0",
+      "support": [
+        {
+          "start": 0,
+          "endExclusive": 15
+        }
+      ]
+    },
+    {
+      "id": "story:457af867b10b:s1",
+      "support": [
+        {
+          "start": 17,
+          "endExclusive": 32
+        }
+      ]
+    },
+    {
+      "id": "story:457af867b10b:s2",
+      "support": [
+        {
+          "start": 34,
+          "endExclusive": 36
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "id": "sentence-1",
+      "kind": "Windowed",
+      "plan": {
+        "width": 1,
+        "step": 1,
+        "edge": "KeepPartial"
+      },
+      "surfaceWindows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 6
+          },
+          "complete": true,
+          "padding": 0
+        },
+        {
+          "ordinal": 1,
+          "tokenRange": {
+            "start": 6,
+            "endExclusive": 12
+          },
+          "complete": true,
+          "padding": 0
+        },
+        {
+          "ordinal": 2,
+          "tokenRange": {
+            "start": 12,
+            "endExclusive": 14
+          },
+          "complete": true,
+          "padding": 0
+        }
+      ],
+      "outputs": [
+        {
+          "target": "Window(tokens[0, 6))",
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 6
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 15
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 3.0
+          }
+        },
+        {
+          "target": "Window(tokens[6, 12))",
+          "tokenRange": {
+            "start": 6,
+            "endExclusive": 12
+          },
+          "support": [
+            {
+              "start": 17,
+              "endExclusive": 32
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        },
+        {
+          "target": "Window(tokens[12, 14))",
+          "tokenRange": {
+            "start": 12,
+            "endExclusive": 14
+          },
+          "support": [
+            {
+              "start": 34,
+              "endExclusive": 36
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Ineligible"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sentence-2-keep",
+      "kind": "Windowed",
+      "plan": {
+        "width": 2,
+        "step": 1,
+        "edge": "KeepPartial"
+      },
+      "surfaceWindows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 12
+          },
+          "complete": true,
+          "padding": 0
+        },
+        {
+          "ordinal": 1,
+          "tokenRange": {
+            "start": 6,
+            "endExclusive": 14
+          },
+          "complete": true,
+          "padding": 0
+        },
+        {
+          "ordinal": 2,
+          "tokenRange": {
+            "start": 12,
+            "endExclusive": 14
+          },
+          "complete": false,
+          "padding": 0
+        }
+      ],
+      "outputs": [
+        {
+          "target": "Window(tokens[0, 12))",
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 12
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 32
+            }
+          ],
+          "coverage": {
+            "eligible": 8,
+            "observed": 6
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 8.0
+          }
+        },
+        {
+          "target": "Window(tokens[6, 14))",
+          "tokenRange": {
+            "start": 6,
+            "endExclusive": 14
+          },
+          "support": [
+            {
+              "start": 17,
+              "endExclusive": 36
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 13.0
+          }
+        },
+        {
+          "target": "Window(tokens[12, 14))",
+          "tokenRange": {
+            "start": 12,
+            "endExclusive": 14
+          },
+          "support": [
+            {
+              "start": 34,
+              "endExclusive": 36
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Ineligible"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sentence-2-drop",
+      "kind": "Windowed",
+      "plan": {
+        "width": 2,
+        "step": 2,
+        "edge": "DropPartial"
+      },
+      "surfaceWindows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 12
+          },
+          "complete": true,
+          "padding": 0
+        }
+      ],
+      "outputs": [
+        {
+          "target": "Window(tokens[0, 12))",
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 12
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 32
+            }
+          ],
+          "coverage": {
+            "eligible": 8,
+            "observed": 6
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 8.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sentence-2-pad",
+      "kind": "Windowed",
+      "plan": {
+        "width": 2,
+        "step": 2,
+        "edge": "Pad"
+      },
+      "surfaceWindows": [
+        {
+          "ordinal": 0,
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 12
+          },
+          "complete": true,
+          "padding": 0
+        },
+        {
+          "ordinal": 1,
+          "tokenRange": {
+            "start": 12,
+            "endExclusive": 14
+          },
+          "complete": false,
+          "padding": 1
+        }
+      ],
+      "outputs": [
+        {
+          "target": "Window(tokens[0, 12))",
+          "tokenRange": {
+            "start": 0,
+            "endExclusive": 12
+          },
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 32
+            }
+          ],
+          "coverage": {
+            "eligible": 8,
+            "observed": 6
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 8.0
+          }
+        },
+        {
+          "target": "Window(tokens[12, 14))",
+          "tokenRange": {
+            "start": 12,
+            "endExclusive": 14
+          },
+          "support": [
+            {
+              "start": 34,
+              "endExclusive": 36
+            }
+          ],
+          "coverage": {
+            "eligible": 0,
+            "observed": 0
+          },
+          "estimate": {
+            "state": "Ineligible"
+          }
+        }
+      ]
+    }
+  ],
+  "perSentence": [
+    {
+      "target": "Sentence(story:457af867b10b:s0)",
+      "support": [
+        {
+          "start": 0,
+          "endExclusive": 15
+        }
+      ],
+      "coverage": {
+        "eligible": 4,
+        "observed": 3
+      },
+      "estimate": {
+        "state": "Observed",
+        "value": 3.0
+      }
+    },
+    {
+      "target": "Sentence(story:457af867b10b:s1)",
+      "support": [
+        {
+          "start": 17,
+          "endExclusive": 32
+        }
+      ],
+      "coverage": {
+        "eligible": 4,
+        "observed": 3
+      },
+      "estimate": {
+        "state": "Observed",
+        "value": 13.0
+      }
+    },
+    {
+      "target": "Sentence(story:457af867b10b:s2)",
+      "support": [
+        {
+          "start": 34,
+          "endExclusive": 36
+        }
+      ],
+      "coverage": {
+        "eligible": 0,
+        "observed": 0
+      },
+      "estimate": {
+        "state": "Ineligible"
+      }
+    }
+  ]
+}

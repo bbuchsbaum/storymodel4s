@@ -144,7 +144,8 @@ second window covers `BB AA`; the third contains only the last `AA`. Punctuation
 a lexical window remains part of its UTF-16 text support.
 
 - **Axis.** Width and step count lexical occurrences by default. Set `basis="all-tokens"`
-  to count punctuation too. All three measures use lexical tokens as their eligible
+  to count punctuation too, or `basis="sentences"` to advance by whole sentences.
+  All three built-in measures use lexical tokens as their eligible
   population. `length` counts Unicode code points, `type-frequency` counts a normalized
   form across this document, and `lexicon` reads the supplied table.
 - **Edges.** `keep-partial` emits shortened trailing windows, `drop-partial` omits them,
@@ -326,3 +327,37 @@ scaled relative to the nearest observed distance, including for very narrow band
 storymodel narrative-windows account.json spec.json --output windows.json
 storymodel verify-narrative-windows account.json spec.json windows.json
 ```
+
+## Measure each sentence or group of sentences
+
+Use `basis="sentences"` in the existing `surface_windows` workflow. A width of one
+gives a measurement for each sentence in document order. A larger width pools the
+underlying tokens, so longer sentences can contribute more observations.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.model import Document
+from storymodel.surface_windows import SurfaceWindowSpec, surface_windows
+
+doc = Document.create("sentence-control", "source", "AA! BB CCCC?\n\n...")
+account = make_account((doc,), export_permission="allowed")
+spec = SurfaceWindowSpec(document=doc.id, basis="sentences", width=2, step=2, edge="pad")
+result = surface_windows(account, spec)
+first, last = result.windows
+assert first.support.slice(doc.text) == "AA! BB CCCC?"
+assert (first.observed, first.eligible, first.value) == (3, 3, 8 / 3)
+assert (last.padding, last.eligible, last.status, last.value) == (1, 0, "ineligible", None)
+```
+
+Width, step, and padding count sentences. Coverage counts eligible token occurrences,
+and slope uses original token positions. Padding contributes no observations. A
+punctuation-only sentence occupies a position even when it has no lexical reading.
+For a supplied `TokenFeatureTrack`, pass `basis="sentences"` to `MeasuredWindowSpec`
+and choose whether punctuation is eligible with its separate `eligibility` field.
+
+Sentence boundaries use the deterministic splitter also used by recall intake,
+including its abbreviation and bracket rules. Each row gives the half-open document
+token range and exact UTF-16 text support. To join a width-one row to another
+annotation, use the document ID and support. Repeated sentence text has different
+occurrence coordinates. The existing `surface-windows` and `verify-surface-windows`
+commands accept these recipes.
