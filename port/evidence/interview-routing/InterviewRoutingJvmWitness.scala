@@ -3,8 +3,7 @@ package storymodel4s.interview
 import storymodel4s.core.*
 import storymodel4s.recall.*
 
-/**
-  * Measures production detail-address distributions using abstract markers and supplied sketches.
+/** Measures production detail-address distributions using abstract markers and supplied sketches.
   *
   * Why: routing is a distribution-valued result; this receipt retains every actual weight rather
   * than turning an address mode into a label. The strings are synthetic markers, not story or
@@ -69,40 +68,120 @@ object InterviewRoutingJvmWitness:
     Case(
       "unattached",
       Vector(
-        Input("T0.", DiscourseFunction.EpisodicAssertion, "p-target", Set("cue-target"), Vector("P0"), Vector("L0"), Vector("K0")),
-        Input("Another time D1.", DiscourseFunction.EpisodicAssertion, "p-digression", Set("digression"), Vector("P1"), Vector("L1"), Vector("K1")),
-        Input("U2.", DiscourseFunction.EpisodicAssertion, "p-unattached", Set("unattached"), Vector("P2"), Vector("L2"), Vector("K2"))
+        Input(
+          "T0.",
+          DiscourseFunction.EpisodicAssertion,
+          "p-target",
+          Set("cue-target"),
+          Vector("P0"),
+          Vector("L0"),
+          Vector("K0")
+        ),
+        Input(
+          "Another time D1.",
+          DiscourseFunction.EpisodicAssertion,
+          "p-digression",
+          Set("digression"),
+          Vector("P1"),
+          Vector("L1"),
+          Vector("K1")
+        ),
+        Input(
+          "U2.",
+          DiscourseFunction.EpisodicAssertion,
+          "p-unattached",
+          Set("unattached"),
+          Vector("P2"),
+          Vector("L2"),
+          Vector("K2")
+        )
       ),
       cue
     ),
     Case(
       "ambiguous",
       Vector(
-        Input("T0.", DiscourseFunction.EpisodicAssertion, "p-target", Set("cue-target"), Vector("P0"), Vector("L0"), Vector("K0")),
-        Input("Another time D1.", DiscourseFunction.EpisodicAssertion, "p-digression", Set("digression"), Vector("P1"), Vector("L1"), Vector("K1")),
-        Input("A2.", DiscourseFunction.EpisodicAssertion, "p-ambiguous", Set("ambiguous"), Vector("P2"), Vector("L0", "L1"), Vector("K2"))
+        Input(
+          "T0.",
+          DiscourseFunction.EpisodicAssertion,
+          "p-target",
+          Set("cue-target"),
+          Vector("P0"),
+          Vector("L0"),
+          Vector("K0")
+        ),
+        Input(
+          "Another time D1.",
+          DiscourseFunction.EpisodicAssertion,
+          "p-digression",
+          Set("digression"),
+          Vector("P1"),
+          Vector("L1"),
+          Vector("K1")
+        ),
+        Input(
+          "A2.",
+          DiscourseFunction.EpisodicAssertion,
+          "p-ambiguous",
+          Set("ambiguous"),
+          Vector("P2"),
+          Vector("L0", "L1"),
+          Vector("K2")
+        )
       ),
       cue
     ),
     Case(
       "habitual",
       Vector(
-        Input("Always H0.", DiscourseFunction.EpisodicAssertion, "p-habitual", Set("habitual"), Vector("P0"), Vector.empty, Vector.empty)
+        Input(
+          "Always H0.",
+          DiscourseFunction.EpisodicAssertion,
+          "p-habitual",
+          Set("habitual"),
+          Vector("P0"),
+          Vector.empty,
+          Vector.empty
+        )
       ),
       cue
     ),
     Case(
       "general-fact",
       Vector(
-        Input("G0 is a city.", DiscourseFunction.EpisodicAssertion, "p-general", Set("general"), Vector("P0"), Vector.empty, Vector.empty)
+        Input(
+          "G0 is a city.",
+          DiscourseFunction.EpisodicAssertion,
+          "p-general",
+          Set("general"),
+          Vector("P0"),
+          Vector.empty,
+          Vector.empty
+        )
       ),
       cue
     ),
     Case(
       "discourse-and-uninterpretable",
       Vector(
-        Input("M0.", DiscourseFunction.SourceMonitoring, "p-discourse", Set("monitoring"), Vector("P0"), Vector.empty, Vector.empty),
-        Input("X1.", DiscourseFunction.Uninterpretable, "p-uninterpretable", Set("uninterpretable"), Vector("P1"), Vector.empty, Vector.empty)
+        Input(
+          "M0.",
+          DiscourseFunction.SourceMonitoring,
+          "p-discourse",
+          Set("monitoring"),
+          Vector("P0"),
+          Vector.empty,
+          Vector.empty
+        ),
+        Input(
+          "X1.",
+          DiscourseFunction.Uninterpretable,
+          "p-uninterpretable",
+          Set("uninterpretable"),
+          Vector("P1"),
+          Vector.empty,
+          Vector.empty
+        )
       ),
       cue
     )
@@ -111,7 +190,8 @@ object InterviewRoutingJvmWitness:
   private def q(s: String): String =
     "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
 
-  private def strings(xs: Iterable[String]): String = xs.toVector.sorted.map(q).mkString("[", ",", "]")
+  private def strings(xs: Iterable[String]): String =
+    xs.toVector.sorted.map(q).mkString("[", ",", "]")
 
   private def source(text: String): StorySource =
     StorySource.fromText(text).fold(e => throw IllegalArgumentException(e.message), identity)
@@ -121,7 +201,8 @@ object InterviewRoutingJvmWitness:
     val segmented = RecallSegmenter.segment(src)
     require(segmented.ordered.size == c.input.size, s"unexpected segmentation for ${c.name}")
     val units = segmented.ordered.zip(c.input).map { case (u, supplied) =>
-      val participants = supplied.participantLabels.map(label => SketchParticipant(SketchRole.Agent, None, label))
+      val participants =
+        supplied.participantLabels.map(label => SketchParticipant(SketchRole.Agent, None, label))
       u.copy(
         function = supplied.function,
         proposition = PropositionSketch(
@@ -136,10 +217,12 @@ object InterviewRoutingJvmWitness:
         )
       )
     }
-    RecallGraph.validated(segmented.copy(units = units)).fold(
-      errors => throw IllegalArgumentException(errors.toString),
-      identity
-    )
+    RecallGraph
+      .validated(segmented.copy(units = units))
+      .fold(
+        errors => throw IllegalArgumentException(errors.toString),
+        identity
+      )
 
   private def inputJson(u: RecallUnit): String =
     val p = u.proposition
@@ -153,15 +236,17 @@ object InterviewRoutingJvmWitness:
       s"{\"kind\":\"Episode\",\"episodeId\":${q(id.value)},\"scope\":${q(scope.toString)}}"
     case MemoryAddress.PersonalKnowledge(kind) =>
       s"{\"kind\":\"PersonalKnowledge\",\"personalKnowledgeKind\":${q(kind.toString)}}"
-    case MemoryAddress.GeneralKnowledge => "{\"kind\":\"GeneralKnowledge\"}"
+    case MemoryAddress.GeneralKnowledge    => "{\"kind\":\"GeneralKnowledge\"}"
     case MemoryAddress.Discourse(function) =>
       s"{\"kind\":\"Discourse\",\"function\":${q(function.toString)}}"
     case MemoryAddress.Unresolved => "{\"kind\":\"Unresolved\"}"
 
   private def distributionJson(d: Distribution[MemoryAddress]): String =
-    d.toVector.map { case (address, mass) =>
-      s"{\"address\":${addressJson(address)},\"mass\":${java.lang.Double.toString(mass)}}"
-    }.mkString("[", ",", "]")
+    d.toVector
+      .map { case (address, mass) =>
+        s"{\"address\":${addressJson(address)},\"mass\":${java.lang.Double.toString(mass)}}"
+      }
+      .mkString("[", ",", "]")
 
   private def outputJson(
       units: Vector[RecallUnit],
@@ -170,7 +255,10 @@ object InterviewRoutingJvmWitness:
   ): String =
     val rows = units.map { u =>
       val distributions = details.filter(_.sourceUnit == u.id).map { d =>
-        result.addresses.getOrElse(d.id, throw IllegalStateException(s"no address for ${d.id.value}"))
+        result.addresses.getOrElse(
+          d.id,
+          throw IllegalStateException(s"no address for ${d.id.value}")
+        )
       }
       val first = distributions.headOption.getOrElse(
         throw IllegalStateException(s"no generated details for ordinal ${u.ordinal}")
@@ -189,9 +277,14 @@ object InterviewRoutingJvmWitness:
     val units = graph.ordered
     val details = units.flatMap(u => AtomProjection.fromUnit(u, TurnId.unsafe("routing-witness")))
     val result = TargetInduction.induce(graph, details, c.cue)
-    require(result.repetitions.isEmpty, s"unexpected repetitions for ${c.name}: ${result.repetitions}")
+    require(
+      result.repetitions.isEmpty,
+      s"unexpected repetitions for ${c.name}: ${result.repetitions}"
+    )
     s"{\"name\":${q(c.name)},\"cue\":${q(c.cue.text)},\"input\":[${units.map(inputJson).mkString(",")}]," +
       s"\"output\":${outputJson(units, details, result)}}"
 
   def main(args: Array[String]): Unit =
-    println(s"{\"schema\":${q(schema)},\"referenceSha\":${q(referenceSha)},\"cases\":[${cases.map(run).mkString(",")}]}" )
+    println(
+      s"{\"schema\":${q(schema)},\"referenceSha\":${q(referenceSha)},\"cases\":[${cases.map(run).mkString(",")}]}"
+    )
