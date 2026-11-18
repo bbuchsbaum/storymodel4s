@@ -1,0 +1,1 @@
+{"actor":"codex-boundary-use","entity":"port-boundary-use","kind":"reserve_open","mode":"exclusive","op":"20261118T191409.571154Z-p72021-c0000-r2b2a-h298a1b","paths":["port/src/storymodel/feature_lineage.py"],"reservation_id":"rv-01M7R19BH3YHB94MDVMR9CNPP0","ts":"2026-11-18T19:14:09.571154Z","ttl_s":3600,"v":2}
