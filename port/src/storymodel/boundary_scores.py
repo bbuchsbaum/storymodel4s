@@ -236,6 +236,13 @@ def _score_level(
 
 def boundary_scores(account: SupportedAccount, request: BoundaryRequest) -> BoundaryResult:
     """Score actual sentence gaps using observed, enabled signals and report scientific overlap."""
+    return _score_sentences(account, request)[0]
+
+
+def _score_sentences(
+    account: SupportedAccount, request: BoundaryRequest
+) -> tuple[BoundaryResult, tuple[Span, ...]]:
+    """Retain the scored sentence axis, including the singleton with no adjacent gap."""
     request = _validate_instance(BoundaryRequest, request)
     changes = tuple(c for c in request.channels if isinstance(c, SentenceChange))
     for c in request.channels:
@@ -264,7 +271,8 @@ def boundary_scores(account: SupportedAccount, request: BoundaryRequest) -> Boun
         axis = surface_windows(
             account, SurfaceWindowSpec(document=request.document, basis="sentences", width=1)
         ).windows
-    pairs = [(left.support, right.support) for left, right in zip(axis, axis[1:])]
+    sentences = tuple(row.support for row in axis)
+    pairs = list(zip(sentences, sentences[1:]))
     valid_pairs = set(pairs)
 
     # Restrict ancestry to scientific variables. Document, recipe, target, implementation
@@ -358,7 +366,7 @@ def boundary_scores(account: SupportedAccount, request: BoundaryRequest) -> Boun
         stage=request.stage,
         bindings=bindings,
         gaps=tuple(gaps),
-    )
+    ), sentences
 
 
 def verify_boundary_scores(

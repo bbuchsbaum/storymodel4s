@@ -413,6 +413,7 @@ def main(argv: list[str] | None = None) -> int:
         ("narrative-windows", "reduce features over narrative neighbors"),
         ("feature-lineage", "trace computed scalar measurements to their inputs"),
         ("boundary-scores", "score adjacent sentence gaps and audit feature use"),
+        ("segment-boundaries", "select nested event segments from scored sentence gaps"),
     ):
         for verb in (name, "verify-" + name):
             surface = commands.add_parser(verb, help=help_text)
@@ -2352,6 +2353,8 @@ def main(argv: list[str] | None = None) -> int:
             "verify-feature-lineage",
             "boundary-scores",
             "verify-boundary-scores",
+            "segment-boundaries",
+            "verify-segment-boundaries",
         ):
             from .evidence_features import EvidenceFeatureSpec, evidence_features
             from .narrative_windows import NarrativeWindowSpec, narrative_windows
@@ -2368,11 +2371,21 @@ def main(argv: list[str] | None = None) -> int:
                 "surface-windows": "surface window",
                 "feature-lineage": "feature lineage",
                 "boundary-scores": "boundary score",
+                "segment-boundaries": "segment partition",
             }[workflow]
             if exporting and surface_account.export_permission != "allowed":
                 raise PermissionError(f"producer denies {subject} export")
             surface_recipe = strict_json(Path(args.spec).read_bytes())
-            if workflow == "boundary-scores":
+            if workflow == "segment-boundaries":
+                from .segmentation import SegmentationRequest, segment_boundaries
+
+                segmentation_request = SegmentationRequest.model_validate_json(
+                    canonical(surface_recipe)
+                )
+                segments = segment_boundaries(surface_account, segmentation_request)
+                surface_payload = segments.model_dump(mode="json")
+                surface_account_sha = segments.boundaries.account_sha256
+            elif workflow == "boundary-scores":
                 from .boundary_scores import BoundaryRequest, boundary_scores
 
                 boundary_request = BoundaryRequest.model_validate_json(canonical(surface_recipe))

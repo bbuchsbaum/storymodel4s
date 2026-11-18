@@ -124,3 +124,77 @@ Verification is recorded in [hierarchy.json](../evidence/hierarchy.json): source
 BLOCK after 50 focused tests and 14 probes; a v1 policy/projection/local-evidence specimen
 matched the baseline byte-for-byte. The [installed workflow](../evidence/hierarchy-installed.py)
 and [mutation script](../evidence/hierarchy-mutations.py) retain reproducible checks.
+
+## Select a hierarchy from sentence-boundary scores
+
+Use `segment_boundaries` to test a specific grouping rule against the measured
+gaps on one document. The example uses an absolute change in mean word length.
+A change of two or more opens a scene. A change of four or more opens an episode.
+Both cutoffs are illustrative. Supply cutoffs in the units of your scoring rule.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.boundary_scores import BoundaryLevel, BoundaryRequest, SentenceChange, SignalWeight
+from storymodel.model import Document, Span, Support, Unit
+from storymodel.segmentation import HierarchyAttachment, SegmentationRequest, SegmentRule, segment_boundaries
+from storymodel.source_transitions import SourceProjectionPolicy, project_source
+from storymodel.surface_windows import SurfaceWindowSpec
+
+doc = Document.create("example", "source", "AA! BBBB! CCC! DDDDDDD!")
+rows = tuple(
+    Unit(kind="row", support=Support(document=doc.id, spans=(Span(start=a, end=b),)))
+    for a, b in ((0, 3), (4, 9), (10, 14), (15, 23))
+)
+account = make_account((doc,), units=rows, export_permission="allowed")
+length = SurfaceWindowSpec(document=doc.id, basis="sentences", width=1)
+weights = (SignalWeight(signal="discourse-cue", weight=1),)
+scoring = BoundaryRequest(
+    document=doc.id, stage="event-induction",
+    channels=(SentenceChange(signal="discourse-cue", recipe=length),),
+    levels=tuple(BoundaryLevel(level=n, weights=weights) for n in (1, 2)),
+)
+request = SegmentationRequest(
+    scoring=scoring, unscored="error", hierarchy=HierarchyAttachment(),
+    rules=(SegmentRule(level=1, threshold=2, kind="scene"),
+           SegmentRule(level=2, threshold=4, kind="episode")),
+)
+result = segment_boundaries(account, request)
+scenes, episodes = result.partitions
+assert [(s.start, s.stop) for s in scenes.segments] == [(0, 1), (1, 3), (3, 4)]
+assert [(s.start, s.stop) for s in episodes.segments] == [(0, 3), (3, 4)]
+projection = project_source(account, SourceProjectionPolicy(
+    recipe="account-source-layers/v2", hierarchy=result.hierarchy.spec,
+))
+assert set(result.hierarchy.groups.values()) <= {n.anchor for n in projection.nodes}
+```
+
+Rules list the scoring levels from finest to coarsest. At each gap a score equal
+to its threshold qualifies. A coarser cut also splits every finer partition,
+including when those scores fall below their thresholds. `decisions` records
+threshold cuts, inherited cuts, rejected candidates, and joins across unscored
+gaps. Every original score, contributor, and reuse finding remains in
+`result.boundaries`. To assess feature reuse in a fine partition, inspect the
+coarser rules that can induce its cuts as well. Withholding a feature in the
+scoring request recomputes both scores and cuts.
+
+Choose `unscored="error"` to require a score at every requested gap and level.
+Choose `"join"` to allow a gap to remain within a segment unless a coarser level
+cuts it. This applies to missing and unrepresentable scores. With one sentence
+there is one segment per level and no decisions. Empty text gives no segments.
+The segment ranges index `result.sentences` with a half-open end. Each sentence
+has its original UTF-16 span.
+
+Omit `hierarchy` to compute partitions directly from the text. Request an
+attachment when existing account units or situations can populate every finest
+segment. Supply any explicit situation-to-unit memberships via
+`HierarchyAttachment(memberships=...)`. Existing parent edges remain binding.
+The builder assigns each existing root by the full extent of its evidence. It
+refuses roots outside the selected document, roots crossing a selected cut,
+and segments with no account occurrences. An attached group's evidence is the
+exact union of its members' supports. The sentence ranges retain the full
+selection even when the members cite only part of the text.
+
+```sh
+storymodel segment-boundaries account.json request.json --output segments.json
+storymodel verify-segment-boundaries account.json request.json segments.json
+```

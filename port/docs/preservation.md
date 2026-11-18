@@ -1398,7 +1398,19 @@ the ordinary score (2.6), missing-level outcome, and feature use for an observed
 zero. Two differences are deliberate. Withholding the semantic input reduces
 the score to 1.0 and clears its overlap. Scala clears the warning while retaining
 2.6. A zero-weight-only rule yields an absent score in Python and 0.0 in Scala.
-This covers raw sentence-gap scoring. Selecting a hierarchy from those scores,
-other boundary axes, and general stage/purpose ledger import remain open.
+This covers raw sentence-gap scoring. Other boundary axes and general
+stage/purpose ledger import remain open.
 [Runnable workflow](feature-workflow.md#score-sentence-boundaries-and-audit-feature-reuse) ·
 [JVM comparison](../evidence/boundary-use/RERUN.md)
+
+### Selection of nested sentence segments
+
+Scala retains candidate boundary beliefs alongside the selected primary containment
+edges. The Python selection workflow retains every measured gap and can produce
+a primary hierarchy for the existing projection consumer. The caller supplies the
+thresholds, nesting levels and missing-score policy. Threshold selection is a
+Python method. The engineering checks cover inclusive cutoffs, coarser decisions
+propagating to finer levels, withholding, singleton and empty texts, attachment
+to source and recall occurrences, and replay. Historical calibrated Scala belief
+import and evaluation against independently annotated event boundaries remain open.
+[Runnable hierarchy workflow](hierarchy.md#select-a-hierarchy-from-sentence-boundary-scores)
