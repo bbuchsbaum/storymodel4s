@@ -1316,7 +1316,7 @@ A local Python 3.12 run measured 1,000 situations each citing one of 1,000 token
 All 1,000 ordinary means took 0.030 s at half-width 1 and 0.049 s at half-width 499.
 The triangular kernel took 0.077 s at half-width 5, with 80.5 MiB peak process RSS
 across the three runs. Each timing includes account validation and result construction.
-Feature-use recording for induction and circularity checks remains open.
+For sentence-boundary induction, see [boundary scores and feature use](#boundary-scores-and-feature-use).
 [Python workflow](feature-workflow.md#windows-over-ordered-narrative-units) ·
 [JVM comparison](../evidence/narrative-windows/RERUN.md)
 
@@ -1384,7 +1384,21 @@ It preserves order-sensitive recipes, joins canonical artifact digests to
 measurement identities, and distinguishes changes to measurement inputs from
 changes to the enclosing account. A common document is a computational
 dependency. Determining whether a feature was used to induce a boundary
-requires a feature-use record. Boundary scoring and circularity auditing remain
-open, as does import of historical Scala feature-space and derivation IDs.
+requires a feature-use record. The sentence-boundary workflow below constructs
+that record. Import of historical Scala feature-space and derivation IDs remains open.
 [Runnable workflow](feature-workflow.md#trace-a-measurement-to-its-inputs) ·
 [Scala comparison](../evidence/feature-lineage/RERUN.md)
+
+### Boundary scores and feature use
+
+Python v1 scores adjacent sentence occurrences on source or recall documents.
+Every level records the sources and coefficients used and the scientific inputs
+they share with requested analysis features. The five-case JVM fixture preserves
+the ordinary score (2.6), missing-level outcome, and feature use for an observed
+zero. Two differences are deliberate. Withholding the semantic input reduces
+the score to 1.0 and clears its overlap. Scala clears the warning while retaining
+2.6. A zero-weight-only rule yields an absent score in Python and 0.0 in Scala.
+This covers raw sentence-gap scoring. Selecting a hierarchy from those scores,
+other boundary axes, and general stage/purpose ledger import remain open.
+[Runnable workflow](feature-workflow.md#score-sentence-boundaries-and-audit-feature-reuse) ·
+[JVM comparison](../evidence/boundary-use/RERUN.md)

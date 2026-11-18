@@ -412,6 +412,7 @@ def main(argv: list[str] | None = None) -> int:
         ("evidence-features", "reduce token features over account evidence"),
         ("narrative-windows", "reduce features over narrative neighbors"),
         ("feature-lineage", "trace computed scalar measurements to their inputs"),
+        ("boundary-scores", "score adjacent sentence gaps and audit feature use"),
     ):
         for verb in (name, "verify-" + name):
             surface = commands.add_parser(verb, help=help_text)
@@ -2349,6 +2350,8 @@ def main(argv: list[str] | None = None) -> int:
             "verify-narrative-windows",
             "feature-lineage",
             "verify-feature-lineage",
+            "boundary-scores",
+            "verify-boundary-scores",
         ):
             from .evidence_features import EvidenceFeatureSpec, evidence_features
             from .narrative_windows import NarrativeWindowSpec, narrative_windows
@@ -2364,11 +2367,19 @@ def main(argv: list[str] | None = None) -> int:
                 "narrative-windows": "narrative window",
                 "surface-windows": "surface window",
                 "feature-lineage": "feature lineage",
+                "boundary-scores": "boundary score",
             }[workflow]
             if exporting and surface_account.export_permission != "allowed":
                 raise PermissionError(f"producer denies {subject} export")
             surface_recipe = strict_json(Path(args.spec).read_bytes())
-            if workflow == "feature-lineage":
+            if workflow == "boundary-scores":
+                from .boundary_scores import BoundaryRequest, boundary_scores
+
+                boundary_request = BoundaryRequest.model_validate_json(canonical(surface_recipe))
+                boundaries = boundary_scores(surface_account, boundary_request)
+                surface_payload = boundaries.model_dump(mode="json")
+                surface_account_sha = boundaries.account_sha256
+            elif workflow == "feature-lineage":
                 from .feature_lineage import FeatureLineageRequest, feature_lineage
 
                 lineage_request = FeatureLineageRequest.model_validate_json(

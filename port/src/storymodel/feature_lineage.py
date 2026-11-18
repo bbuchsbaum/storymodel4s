@@ -16,7 +16,10 @@ from .rich_account import SupportedAccount, validate_supported_account
 from .serialization import digest
 from .surface_windows import (
     MeasuredWindowSpec,
+    MeasuredWindowTrack,
+    SurfaceWindow,
     SurfaceWindowSpec,
+    SurfaceWindowTrack,
     TokenFeatureTrack,
     surface_windows,
 )
@@ -149,6 +152,16 @@ class FeatureLineage(Model):
 
 def feature_lineage(account: SupportedAccount, request: FeatureLineageRequest) -> FeatureLineage:
     """Execute the feature workflows and bind their inputs, measurements and artifact digests."""
+    return _compute_lineage(account, request)
+
+
+def _compute_lineage(
+    account: SupportedAccount,
+    request: FeatureLineageRequest,
+    *,
+    windows: dict[str, tuple[SurfaceWindow, ...]] | None = None,
+) -> FeatureLineage:
+    """Optionally retain computed window rows for downstream consumers within the same run."""
     account = validate_supported_account(account)
     request = _validate_instance(FeatureLineageRequest, request)
     nodes: dict[str, FeatureNode] = {}
@@ -190,6 +203,8 @@ def feature_lineage(account: SupportedAccount, request: FeatureLineageRequest) -
             document = spec.document
             targets = spec.targets
 
+        if windows is not None and isinstance(result, (SurfaceWindowTrack, MeasuredWindowTrack)):
+            windows[recipe] = result.windows
         add(document, "document")
         if isinstance(measure, TokenFeatureTrack):
             receipt = add("receipt:" + measure.receipt_sha256, "producer-receipt")

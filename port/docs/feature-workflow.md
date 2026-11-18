@@ -458,3 +458,59 @@ or the CLI. Each recipe in a serialized request carries its own `schema_version`
 storymodel feature-lineage account.json request.json --output lineage.json
 storymodel verify-feature-lineage account.json request.json lineage.json
 ```
+
+## Score sentence boundaries and audit feature reuse
+
+Suppose a downstream analysis asks whether ratings change across inferred event
+boundaries. If those same ratings helped choose the boundaries, the result can
+partly reflect the selection rule. Score each adjacent sentence gap, inspect its
+contributing features, and rerun the rule with the rating withheld.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.boundary_scores import (
+    BoundaryLevel, BoundaryRequest, SentenceChange, SignalWeight, boundary_scores,
+)
+from storymodel.feature_windows import Lexicon
+from storymodel.model import Document
+from storymodel.surface_windows import SurfaceWindowSpec
+
+doc = Document.create("boundary-example", "source", "AA! BBBB? CC.")
+account = make_account((doc,), export_permission="allowed")
+rating = Lexicon(name="rating", units="points", entries={"aa": 1, "bbbb": 4, "cc": 4})
+length = SurfaceWindowSpec(document=doc.id, basis="sentences", width=1)
+rated = SurfaceWindowSpec(document=doc.id, basis="sentences", width=1,
+                          measure="lexicon", lexicon=rating)
+request = BoundaryRequest(
+    document=doc.id, stage="event-induction", analysis=(rating.id,),
+    channels=(SentenceChange(signal="affect", recipe=rated),
+              SentenceChange(signal="discourse-cue", recipe=length)),
+    levels=(BoundaryLevel(level=1, weights=(SignalWeight(signal="affect", weight=2),
+                                            SignalWeight(signal="discourse-cue", weight=1))),),
+)
+result = boundary_scores(account, request)
+assert [g.scores[0].raw_score for g in result.gaps] == [8.0, 2.0]
+assert result.gaps[0].scores[0].overlaps[0].analysis == rating.id
+held_out = boundary_scores(account, request.model_copy(update={"withheld": (rating.id,)}))
+assert [g.scores[0].raw_score for g in held_out.gaps] == [2.0, 2.0]
+assert all(g.scores[0].overlaps == () for g in held_out.gaps)
+```
+
+Each gap retains both UTF-16 sentence spans. A computed channel uses the absolute
+change in its sentence measurement. A supplied channel accepts signed readings
+keyed to the same pair of spans, with a producer receipt and declared upstream
+feature IDs. Use `reference_features` to make additional measurement recipes
+available for comparison. Reuse warnings cover the declared scientific ancestry.
+Two measures taken on the same text can have independent feature inputs.
+
+The level score is the unnormalized sum of available readings times their signed
+weights. Missing readings and withheld or zero-weight channels contribute nothing.
+If none can contribute, the score is absent. An observed zero with a nonzero
+coefficient still counts as feature use. Withholding any shared scientific input
+removes the whole affected channel. Raw readings remain inspectable. These scores
+can support a later segmentation decision and carry no probability interpretation.
+
+```sh
+storymodel boundary-scores account.json request.json --output scores.json
+storymodel verify-boundary-scores account.json request.json scores.json
+```

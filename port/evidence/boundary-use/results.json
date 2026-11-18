@@ -1,0 +1,70 @@
+{
+  "referenceSha": "46f4223e8827313e3b237cd86517eaca73d29189",
+  "rows": [
+    {
+      "case": "ordinary",
+      "rawScore": 2.6,
+      "entries": 1,
+      "recorded": [
+        "place",
+        "smooth"
+      ],
+      "effective": [
+        "place",
+        "smooth"
+      ],
+      "warnRaw": true,
+      "warnPlace": true,
+      "warnAffect": false
+    },
+    {
+      "case": "excluded-smooth",
+      "rawScore": 2.6,
+      "entries": 1,
+      "recorded": [
+        "place",
+        "smooth"
+      ],
+      "effective": [
+        "place"
+      ],
+      "warnRaw": false,
+      "warnPlace": true,
+      "warnAffect": false
+    },
+    {
+      "case": "zero-weight-only",
+      "rawScore": 0.0,
+      "entries": 1,
+      "recorded": [],
+      "effective": [],
+      "warnRaw": false,
+      "warnPlace": false,
+      "warnAffect": false
+    },
+    {
+      "case": "missing-level",
+      "rawScore": null,
+      "entries": 0,
+      "recorded": [],
+      "effective": [],
+      "warnRaw": false,
+      "warnPlace": false,
+      "warnAffect": false
+    },
+    {
+      "case": "observed-zero",
+      "rawScore": 0.0,
+      "entries": 1,
+      "recorded": [
+        "place"
+      ],
+      "effective": [
+        "place"
+      ],
+      "warnRaw": false,
+      "warnPlace": true,
+      "warnAffect": false
+    }
+  ]
+}
