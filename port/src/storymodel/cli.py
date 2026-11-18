@@ -929,9 +929,35 @@ def main(argv: list[str] | None = None) -> int:
             graph_export.add_argument("--output")
         else:
             graph_export.add_argument("result", type=Path)
+    for name in ("evaluate-calibration", "verify-calibration"):
+        calibration = commands.add_parser(
+            name, help="evaluate judged state probabilities across stories"
+        )
+        calibration.add_argument("study", type=Path)
+        if name == "evaluate-calibration":
+            calibration.add_argument("--output")
+        else:
+            calibration.add_argument("result", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command in ("export-penman", "verify-penman-export"):
+        if args.command in ("evaluate-calibration", "verify-calibration"):
+            from .calibration_study import CalibrationStudy, evaluate_calibration
+
+            study = CalibrationStudy.model_validate_json(
+                canonical(strict_json(args.study.read_bytes()))
+            )
+            if any(
+                a.export_permission != "allowed" for c in study.cases for a in (c.source, c.recall)
+            ):
+                raise PermissionError("an account denies calibration result export")
+            evaluation = evaluate_calibration(study).model_dump(mode="json")
+            if args.command == "verify-calibration":
+                if canonical(strict_json(args.result.read_bytes())) != canonical(evaluation):
+                    raise ValueError("saved calibration differs from the recomputed study")
+                emit({"valid": True, "study_sha256": evaluation["study_sha256"]}, None)
+            else:
+                emit(evaluation, args.output)
+        elif args.command in ("export-penman", "verify-penman-export"):
             from .amr_export import export_observation
             from .chart_evidence import AccountCharts
             from .frame_lexicon import FrameLexicon
