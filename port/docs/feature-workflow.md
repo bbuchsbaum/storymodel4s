@@ -273,3 +273,56 @@ Each feature row then joins to the corresponding reference by the situation ID a
 the same citations. With the two-proposition example and a synthetic norm of 2 for PP and
 8 for QQ, each claim had one measured word in three eligible words. Their means were 2
 and 8 even though both claims belonged to the same utterance.
+
+## Windows over ordered narrative units
+
+Use `narrative_windows` to ask how a measurement changes across a sequence of
+situations, scenes, annotation rows, recall units or details. Supply occurrences of
+one family in the order the analysis calls for. For example, three situations below
+cite AA and CC, CC and DD, and BB respectively.
+
+```python
+from storymodel.accounts import make_account
+from storymodel.feature_windows import Lexicon
+from storymodel.model import Context, Document, Event, Span, Support
+from storymodel.narrative_windows import NarrativeKernel, NarrativeWindowSpec, narrative_windows
+
+doc = Document.create("ordered-control", "source", "AA BB CC DD")
+context = Context(side="source", kind="narrated")
+words = [Span(start=i, end=i + 2) for i in (0, 3, 6, 9)]
+situations = tuple(
+    Event(side="source", context=context.id, predicate=name,
+          evidence=(Support(document=doc.id, spans=tuple(words[i] for i in cited)),))
+    for name, cited in [("A", (0, 2)), ("B", (2, 3)), ("C", (1,))]
+)
+account = make_account((doc,), events=situations, export_permission="allowed")
+ratings = Lexicon(name="control", units="points", entries={"aa": 2, "bb": 11, "cc": 7, "dd": 9})
+spec = NarrativeWindowSpec(
+    document=doc.id, family="situation", targets=tuple(s.id for s in situations),
+    measure=ratings, half_width=1, kernel=NarrativeKernel(shape="triangular", bandwidth=2),
+)
+result = narrative_windows(account, spec)
+middle = result.rows[1]
+assert (middle.observed, middle.eligible, middle.value) == (4, 4, 7.5)
+assert result.spans_for(middle.target) == tuple(words)
+```
+
+The center situation supplies CC and DD with weight 1. Its neighbors supply AA and BB
+with weight ½. CC counts once at distance zero, so the weighted mean is
+`(7 + 9 + 0.5 * (2 + 11)) / 3`. At the start and end, the window clips to the supplied
+order. Each row identifies the slice of contributing members and the deduplicated token
+ranges. For kernel means, `distance_runs` gives the nearest citing member's distance
+for each covered range. The `members` table retains each occurrence's original citations.
+
+Omit the kernel for the ordinary scalar reducers. Slope uses document token positions.
+With a kernel, bandwidth is measured in member positions. Zero pools all observations
+tied at the nearest observed distance. A rectangular kernel includes the boundary and
+a positive-width triangular kernel gives it weight zero. Coverage is assessed on the
+eligible tokens of the whole window before applying weights. A compact kernel with no
+positive observed weight reports `outside-kernel-support`. Gaussian weights are
+scaled relative to the nearest observed distance, including for very narrow bandwidths.
+
+```sh
+storymodel narrative-windows account.json spec.json --output windows.json
+storymodel verify-narrative-windows account.json spec.json windows.json
+```

@@ -1,0 +1,786 @@
+{
+  "schema": "storymodel4s/narrative-windows-jvm-witness/v1",
+  "referenceSha": "4ec2f096b42624bdf66b82d0afb4678b0cccb7cd",
+  "source": "Go go ٢,١ _1 _.",
+  "tokens": [
+    {
+      "ordinal": 0,
+      "text": "Go",
+      "start": 0,
+      "endExclusive": 2,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 1.0
+      }
+    },
+    {
+      "ordinal": 1,
+      "text": "go",
+      "start": 3,
+      "endExclusive": 5,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 3.0
+      }
+    },
+    {
+      "ordinal": 2,
+      "text": "٢,١",
+      "start": 6,
+      "endExclusive": 9,
+      "lexical": true,
+      "reading": {
+        "state": "Missing",
+        "reason": "NotInLexicon"
+      }
+    },
+    {
+      "ordinal": 3,
+      "text": "_1",
+      "start": 10,
+      "endExclusive": 12,
+      "lexical": true,
+      "reading": {
+        "state": "Observed",
+        "value": 9.0
+      }
+    },
+    {
+      "ordinal": 4,
+      "text": "_",
+      "start": 13,
+      "endExclusive": 14,
+      "lexical": false,
+      "reading": {
+        "state": "Observed",
+        "value": 10.0
+      }
+    },
+    {
+      "ordinal": 5,
+      "text": ".",
+      "start": 14,
+      "endExclusive": 15,
+      "lexical": false,
+      "reading": {
+        "state": "Ineligible"
+      }
+    }
+  ],
+  "bases": [
+    {
+      "name": "shared",
+      "units": [
+        {
+          "ordinal": 0,
+          "target": "zeta-first",
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            }
+          ]
+        },
+        {
+          "ordinal": 1,
+          "target": "omega-middle",
+          "support": [
+            {
+              "start": 3,
+              "endExclusive": 9
+            }
+          ]
+        },
+        {
+          "ordinal": 2,
+          "target": "alpha-last",
+          "support": [
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gap",
+      "units": [
+        {
+          "ordinal": 0,
+          "target": "zeta-first",
+          "support": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            }
+          ]
+        },
+        {
+          "ordinal": 1,
+          "target": "omega-middle",
+          "support": [
+            {
+              "start": 6,
+              "endExclusive": 9
+            }
+          ]
+        },
+        {
+          "ordinal": 2,
+          "target": "alpha-last",
+          "support": [
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "id": "shared-mean",
+      "basis": "shared",
+      "recipe": {
+        "halfWidth": 1,
+        "reducer": "Mean"
+      },
+      "outputs": [
+        {
+          "target": "alpha-last",
+          "basisOrdinal": 2,
+          "outputSupport": [
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 6.0
+          }
+        },
+        {
+          "target": "omega-middle",
+          "basisOrdinal": 1,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 4.333333333333333
+          }
+        },
+        {
+          "target": "zeta-first",
+          "basisOrdinal": 0,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "shared-slope",
+      "basis": "shared",
+      "recipe": {
+        "halfWidth": 1,
+        "reducer": "Slope"
+      },
+      "outputs": [
+        {
+          "target": "alpha-last",
+          "basisOrdinal": 2,
+          "outputSupport": [
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 3.0
+          }
+        },
+        {
+          "target": "omega-middle",
+          "basisOrdinal": 1,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.7142857142857144
+          }
+        },
+        {
+          "target": "zeta-first",
+          "basisOrdinal": 0,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "shared-rectangular",
+      "basis": "shared",
+      "recipe": {
+        "halfWidth": 1,
+        "reducer": "Kernel(Rectangular(1.0))"
+      },
+      "outputs": [
+        {
+          "target": "alpha-last",
+          "basisOrdinal": 2,
+          "outputSupport": [
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 6.0
+          }
+        },
+        {
+          "target": "omega-middle",
+          "basisOrdinal": 1,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 4.333333333333333
+          }
+        },
+        {
+          "target": "zeta-first",
+          "basisOrdinal": 0,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "shared-triangular",
+      "basis": "shared",
+      "recipe": {
+        "halfWidth": 1,
+        "reducer": "Kernel(Triangular(2.0))"
+      },
+      "outputs": [
+        {
+          "target": "alpha-last",
+          "basisOrdinal": 2,
+          "outputSupport": [
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 7.0
+          }
+        },
+        {
+          "target": "omega-middle",
+          "basisOrdinal": 1,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 4.0
+          }
+        },
+        {
+          "target": "zeta-first",
+          "basisOrdinal": 0,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "shared-gaussian",
+      "basis": "shared",
+      "recipe": {
+        "halfWidth": 1,
+        "reducer": "Kernel(Gaussian(1.0))"
+      },
+      "outputs": [
+        {
+          "target": "alpha-last",
+          "basisOrdinal": 2,
+          "outputSupport": [
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 6.734755987211128
+          }
+        },
+        {
+          "target": "omega-middle",
+          "basisOrdinal": 1,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 4,
+            "observed": 3
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 4.096274476244788
+          }
+        },
+        {
+          "target": "zeta-first",
+          "basisOrdinal": 0,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 5
+            },
+            {
+              "start": 3,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "gap-point-tie",
+      "basis": "gap",
+      "recipe": {
+        "halfWidth": 1,
+        "reducer": "Kernel(Gaussian(0.0))"
+      },
+      "outputs": [
+        {
+          "target": "alpha-last",
+          "basisOrdinal": 2,
+          "outputSupport": [
+            {
+              "start": 6,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 9.0
+          }
+        },
+        {
+          "target": "omega-middle",
+          "basisOrdinal": 1,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 6,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 5.0
+          }
+        },
+        {
+          "target": "zeta-first",
+          "basisOrdinal": 0,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 6,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "gap-narrow-gaussian",
+      "basis": "gap",
+      "recipe": {
+        "halfWidth": 1,
+        "reducer": "Kernel(Gaussian(0.01))"
+      },
+      "outputs": [
+        {
+          "target": "alpha-last",
+          "basisOrdinal": 2,
+          "outputSupport": [
+            {
+              "start": 6,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 9.0
+          }
+        },
+        {
+          "target": "omega-middle",
+          "basisOrdinal": 1,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 6,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "Undefined(OutsideKernelSupport)"
+          }
+        },
+        {
+          "target": "zeta-first",
+          "basisOrdinal": 0,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 6,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "gap-compact",
+      "basis": "gap",
+      "recipe": {
+        "halfWidth": 1,
+        "reducer": "Kernel(Rectangular(0.5))"
+      },
+      "outputs": [
+        {
+          "target": "alpha-last",
+          "basisOrdinal": 2,
+          "outputSupport": [
+            {
+              "start": 6,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 9.0
+          }
+        },
+        {
+          "target": "omega-middle",
+          "basisOrdinal": 1,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 6,
+              "endExclusive": 9
+            },
+            {
+              "start": 10,
+              "endExclusive": 12
+            }
+          ],
+          "coverage": {
+            "eligible": 3,
+            "observed": 2
+          },
+          "estimate": {
+            "state": "Missing",
+            "reason": "Undefined(OutsideKernelSupport)"
+          }
+        },
+        {
+          "target": "zeta-first",
+          "basisOrdinal": 0,
+          "outputSupport": [
+            {
+              "start": 0,
+              "endExclusive": 2
+            },
+            {
+              "start": 6,
+              "endExclusive": 9
+            }
+          ],
+          "coverage": {
+            "eligible": 2,
+            "observed": 1
+          },
+          "estimate": {
+            "state": "Observed",
+            "value": 1.0
+          }
+        }
+      ]
+    }
+  ]
+}

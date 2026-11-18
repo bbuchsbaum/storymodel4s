@@ -24,12 +24,9 @@ from .surface_windows import (
 )
 
 
-class EvidenceFeatureSpec(_ReductionPolicy):
-    """Select ordered graph owners and the scalar measure to aggregate over their evidence."""
+class _GraphFeatureSpec(_ReductionPolicy):
+    """Bind graph owners and their scalar feature to one document."""
 
-    schema_version: Literal["storymodel.evidence-feature-spec/v1"] = (
-        "storymodel.evidence-feature-spec/v1"
-    )
     document: Name
     targets: tuple[Name, ...]
     measure: Literal["length", "type-frequency"] | Lexicon | TokenFeatureTrack = "length"
@@ -46,6 +43,26 @@ class EvidenceFeatureSpec(_ReductionPolicy):
         elif self.reducer == "weighted-mean":
             raise ValueError("weighted mean requires a supplied token track")
         return self
+
+
+class EvidenceFeatureSpec(_GraphFeatureSpec):
+    """Select ordered graph owners and the scalar measure to aggregate over their evidence."""
+
+    schema_version: Literal["storymodel.evidence-feature-spec/v1"] = (
+        "storymodel.evidence-feature-spec/v1"
+    )
+
+
+type _Family = Literal["situation", "row", "scene", "recall", "detail"]
+
+
+class FeatureOwner(Model):
+    """A graph occurrence and the text and token coordinates of its own evidence."""
+
+    target: Name
+    family: _Family
+    evidence: tuple[Support, ...]
+    token_ranges: _TokenRuns
 
 
 class EvidenceFeatureRow(Model):
@@ -84,12 +101,10 @@ def _token_runs(evidence: tuple[Support, ...], starts: list[int], ends: list[int
     return tuple(runs)
 
 
-def evidence_features(
-    account: SupportedAccount, spec: EvidenceFeatureSpec
-) -> EvidenceFeatureResult:
-    """Score graph-owned evidence using each overlapping token once, in document coordinates."""
-    account = validate_supported_account(account)
-    spec = _validate_instance(EvidenceFeatureSpec, spec)
+def _graph_inputs(
+    account: SupportedAccount,
+    spec: _GraphFeatureSpec,
+) -> tuple[tuple[SurfaceSample, ...], tuple[FeatureOwner, ...]]:
     document = next((d for d in account.documents if d.id == spec.document), None)
     if document is None:
         raise ValueError("feature document is outside the supplied account")
@@ -98,14 +113,13 @@ def evidence_features(
         samples = _measured_samples(document, spec.measure, spec.eligibility)
     else:
         samples = _samples(document, spec.measure)
-    owners: dict[str, tuple[Literal["situation", "unit", "detail"], tuple[AnySupport, ...]]] = {}
+    owners: dict[str, tuple[_Family, tuple[AnySupport, ...]]] = {}
     owners.update((s.id, ("situation", s.evidence)) for s in account._situations())
-    owners.update((u.id, ("unit", (u.support,))) for u in account.units)
+    owners.update((u.id, (u.kind, (u.support,))) for u in account.units)
     owners.update((d.id, ("detail", (d.support,))) for d in account.details)
     starts = [s.span.start for s in samples]
     ends = [s.span.end for s in samples]
-    index = _ScalarIndex(samples, spec.reducer)
-    rows = []
+    members = []
     for target in spec.targets:
         if target not in owners:
             raise ValueError("unknown situation, unit or detail in the supplied account")
@@ -114,16 +128,32 @@ def evidence_features(
         if any(s.document != document.id for s in supports):
             raise ValueError("all target evidence must belong to the selected document")
         runs = _token_runs(supports, starts, ends)
-        reduced = index.reduce(runs, spec, target)
+        members.append(
+            FeatureOwner(target=target, family=kind, evidence=supports, token_ranges=runs)
+        )
+    return samples, tuple(members)
+
+
+def evidence_features(
+    account: SupportedAccount, spec: EvidenceFeatureSpec
+) -> EvidenceFeatureResult:
+    """Score graph-owned evidence using each overlapping token once, in document coordinates."""
+    account = validate_supported_account(account)
+    spec = _validate_instance(EvidenceFeatureSpec, spec)
+    samples, members = _graph_inputs(account, spec)
+    index = _ScalarIndex(samples, spec.reducer)
+    rows = []
+    for member in members:
+        reduced = index.reduce(member.token_ranges, spec, member.target)
         rows.append(
             EvidenceFeatureRow(
-                target=target,
-                kind=kind,
-                evidence=supports,
-                token_ranges=runs,
+                target=member.target,
+                kind=member.family if member.family in ("situation", "detail") else "unit",
+                evidence=member.evidence,
+                token_ranges=member.token_ranges,
                 eligible=reduced.eligible,
                 observed=reduced.observed,
-                status=reduced.status if runs else "no-overlapping-tokens",
+                status=reduced.status if member.token_ranges else "no-overlapping-tokens",
                 value=reduced.value,
             )
         )

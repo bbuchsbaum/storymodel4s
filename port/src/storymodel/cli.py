@@ -410,6 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     for name, help_text in (
         ("surface-windows", "measure sliding lexical windows on one account document"),
         ("evidence-features", "reduce token features over account evidence"),
+        ("narrative-windows", "reduce features over narrative neighbors"),
     ):
         for verb in (name, "verify-" + name):
             surface = commands.add_parser(verb, help=help_text)
@@ -2343,8 +2344,11 @@ def main(argv: list[str] | None = None) -> int:
             "verify-surface-windows",
             "evidence-features",
             "verify-evidence-features",
+            "narrative-windows",
+            "verify-narrative-windows",
         ):
             from .evidence_features import EvidenceFeatureSpec, evidence_features
+            from .narrative_windows import NarrativeWindowSpec, narrative_windows
             from .surface_windows import MeasuredWindowSpec, SurfaceWindowSpec, surface_windows
 
             surface_account = read_supported_account(
@@ -2352,7 +2356,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             exporting = not args.command.startswith("verify-")
             on_evidence = args.command.endswith("evidence-features")
-            subject = "evidence feature" if on_evidence else "surface window"
+            on_narrative = args.command.endswith("narrative-windows")
+            subject = (
+                "evidence feature"
+                if on_evidence
+                else "narrative window"
+                if on_narrative
+                else "surface window"
+            )
             if exporting and surface_account.export_permission != "allowed":
                 raise PermissionError(f"producer denies {subject} export")
             surface_recipe = strict_json(Path(args.spec).read_bytes())
@@ -2361,6 +2372,11 @@ def main(argv: list[str] | None = None) -> int:
                 evidence_track = evidence_features(surface_account, evidence_recipe)
                 surface_payload = evidence_track.model_dump(mode="json")
                 surface_account_sha = evidence_track.account_sha256
+            elif on_narrative:
+                narrative_spec = NarrativeWindowSpec.model_validate_json(canonical(surface_recipe))
+                narrative_result = narrative_windows(surface_account, narrative_spec)
+                surface_payload = narrative_result.model_dump(mode="json")
+                surface_account_sha = narrative_result.account_sha256
             else:
                 surface_model = (
                     MeasuredWindowSpec

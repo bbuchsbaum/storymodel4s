@@ -1291,6 +1291,28 @@ document produced 500 slopes in 0.102 s, including account validation and result
 construction (76.8 MiB peak process RSS). Each situation cited two tokens 7,000 positions apart.
 Slopes retain original token coordinates. Python distinguishes a citation
 overlapping no tokens from one covering tokens with no eligible readings. Native media
-features and centered windows across multiple narrative units remain separate work.
+features remain separate work.
 [Account example](feature-workflow.md#features-of-graph-evidence) ·
 [JVM comparison](../evidence/evidence-features/RERUN.md)
+
+### Centered windows over an ordered narrative basis
+
+Scala `Windowed.overBasis` consumes an explicit order of units. Python preserves that
+order through output and resolves each selected occurrence in the account. Shared
+tokens contribute once at the distance to the closest citing unit. The pinned JVM
+probe covers clipping, overlapping citations, coverage, original-position slope,
+three kernel shapes, nearest-distance ties and compact-support missingness.
+Python checks all 24 output rows against it, including one deliberate correction. Python v1 rejects negative bandwidths
+and rescales Gaussian weights before averaging. A positive bandwidth with a missing
+center and very distant observations can therefore return a finite value where
+direct exponentiation would lose all the weights. At bandwidth 0.01, the JVM reports
+no support for two equally distant observed values of 1 and 9. Python returns 5. Independent tests exercise both
+this case and a tiny weight multiplied by a large finite observation.
+A local Python 3.12 run measured 1,000 situations each citing one of 1,000 tokens.
+All 1,000 ordinary means took 0.030 s at half-width 1 and 0.049 s at half-width 499.
+The triangular kernel took 0.077 s at half-width 5, with 80.5 MiB peak process RSS
+across the three runs. Each timing includes account validation and result construction.
+Sentence segmentation, kernels on the token axis and the feature derivation ledger
+remain open.
+[Python workflow](feature-workflow.md#windows-over-ordered-narrative-units) ·
+[JVM comparison](../evidence/narrative-windows/RERUN.md)
