@@ -30,7 +30,7 @@ This path handles offline PENMAN proposals with the explicit-index-list marker d
 
 ## Replay with a particular frame lexicon
 
-A numbered role such as `ARG1` has a meaning specific to its frame. An explicit lexicon can supply a licensed participant role, an argument with no functional tag, or several senses of the same lemma. A custom tag retains its PropBank namespace. The chart always retains the source argument number.
+A numbered role such as `ARG1` has a meaning specific to its frame. An explicit lexicon can supply a licensed participant role, an argument with no functional tag, or several senses of the same lemma. A custom tag retains its PropBank namespace. Tag parsing follows the reference lexicon’s ASCII case and padding rules. A nonbreaking space is part of a tag’s identity. The chart always retains the source argument number.
 
 Supply a full lexicon on a v2 parser binding. The example accepts its JSON representation and uses it for both accounts. Run from `port/` with a fresh output directory.
 

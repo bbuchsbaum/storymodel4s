@@ -27,6 +27,8 @@ _FUNCTIONAL_ROLES = {
     "PRD": ParticipantRole.RESULT,
     "DIR": ParticipantRole.DESTINATION,
 }
+# Java String.trim removes code units through U+0020, preserving other Unicode spelling.
+_TAG_PADDING = "".join(map(chr, range(33)))
 _ASCII_UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
 
@@ -35,7 +37,7 @@ class FrameArgument(Model):
 
     index: ArgumentIndex
     description: str
-    functional_tag: Name | None = None
+    functional_tag: str | None = None
     required: bool = False
 
     @field_validator("functional_tag")
@@ -43,10 +45,7 @@ class FrameArgument(Model):
     def normalize_tag(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        tag = value.strip().translate(_ASCII_UPPER)
-        if not tag:
-            raise ValueError("use null for an untagged frame argument")
-        return tag
+        return value.strip(_TAG_PADDING).translate(_ASCII_UPPER) or None
 
     @property
     def role(self) -> ParticipantRole | CustomParticipantRole | None:
@@ -156,13 +155,15 @@ class FrameLexicon(Model):
                     FrameFinding(kind="unknown-frame", node=node, frame=frame.id, index=None)
                 )
                 continue
-            for index, count in sorted(counts[node].items()):
-                if count > 1:
+            indices = sorted(counts[node])
+            for index in indices:
+                if counts[node][index] > 1:
                     findings.append(
                         FrameFinding(
                             kind="duplicate-argument", node=node, frame=frame.id, index=index
                         )
                     )
+            for index in indices:
                 if spec.argument(index) is None:
                     findings.append(
                         FrameFinding(

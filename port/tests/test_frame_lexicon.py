@@ -150,6 +150,7 @@ def test_python_replays_scala_frame_normalization_and_schema_findings():
             for frame, tag, required in (
                 ("tagged-01", " pag ", False),
                 ("custom-01", " x-new ", False),
+                ("padded-01", "\u00a0PAG\u00a0", False),
                 ("untagged-01", None, False),
                 ("required-01", None, True),
             )
@@ -159,6 +160,7 @@ def test_python_replays_scala_frame_normalization_and_schema_findings():
     frames = {
         "known-tag": "tagged-01",
         "custom-tag": "custom-01",
+        "nbsp-tag": "padded-01",
         "untagged": "untagged-01",
         "unknown-frame": "absent-01",
         "abstract-91": "have-org-role-91",
@@ -194,3 +196,26 @@ def test_python_replays_scala_frame_normalization_and_schema_findings():
         assert [
             {"finding": names[f.kind], "severity": f.severity.title()} for f in lexicon.check(chart)
         ] == row["findings"]
+
+
+def test_custom_tags_preserve_unicode_spacing_and_empty_tags_are_untyped():
+    assert custom(" pag ").frames[0].argument(1).role is ParticipantRole.AGENT
+    padded = "\u00a0PAG\u00a0"
+    assert custom(padded).frames[0].argument(1).role == CustomParticipantRole(
+        namespace="propbank", label=padded
+    )
+    for blank in ("", " \t\n", "\x00"):
+        assert custom(blank).frames[0].argument(1).role is None
+
+
+def test_schema_findings_group_duplicates_then_unlicensed_then_missing():
+    lex = custom()
+    graph, _ = decode_penman(
+        "(f / test-01 :ARG3 (a / aa) :ARG6 (b / bb) :ARG6 (c / cc))", lexicon=lex
+    )
+    assert [(x.kind, x.index) for x in lex.check(graph)] == [
+        ("duplicate-argument", 6),
+        ("unlicensed-argument", 3),
+        ("unlicensed-argument", 6),
+        ("missing-required", 0),
+    ]

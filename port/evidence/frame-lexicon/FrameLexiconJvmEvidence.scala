@@ -76,12 +76,18 @@ object FrameLexiconJvmEvidence:
     val evidenceLexicon = InMemoryLexicon.of(
       "frame-lexicon-evidence-1",
       Frames.frame("tagged-01", "synthetic known tag", Frames.arg(0, "role", " pag ")),
+      Frames.frame(
+        "padded-01",
+        "synthetic non-breaking-space tag",
+        Frames.arg(0, "role", "\u00a0PAG\u00a0")
+      ),
       Frames.frame("custom-01", "synthetic custom tag", Frames.arg(0, "role", " x-new ")),
       Frames.frame("untagged-01", "synthetic untagged", Frames.arg(0, "role")),
       Frames.frame("required-01", "synthetic required", Frames.arg(0, "role", required = true))
     )
     val normalization = Vector(
       observedRole("known-tag", "(k / tagged-01 :ARG0 (x / entity))", evidenceLexicon),
+      observedRole("nbsp-tag", "(p / padded-01 :ARG0 (x / entity))", evidenceLexicon),
       observedRole("custom-tag", "(c / custom-01 :ARG0 (x / entity))", evidenceLexicon),
       observedRole("untagged", "(u / untagged-01 :ARG0 (x / entity))", evidenceLexicon),
       observedRole("unknown-frame", "(z / absent-01 :ARG0 (x / entity))", evidenceLexicon),
