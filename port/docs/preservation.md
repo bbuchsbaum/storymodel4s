@@ -1012,6 +1012,12 @@ unit retains its measured recall duration with an explicit reason for the absent
 Target-conditional comparisons require comparable measured semantic costs and assign a
 single prior share per target. The temporal grid accepts the supplied-destination population.
 
+The [proposition-reference workflow](local-evidence.md#proposition-local-reference) applies
+the same pricing rules to each evidenced situation in a recall unit. Each claim can
+refer to a different source event. The parent retains its identity, chart and utterance
+boundary. The result supplies independent local scores. Within-utterance joint inference
+and allocation of the parent's duration across its claims remain open.
+
 The [Scala JVM oracle](../evidence/local-reference/README.md) at `ea146bbb7` ran twice
 with identical output. Two independent synthetic accounts reproduced the seven-state
 prices and weights for supplied destinations, including a polarity-distorted state.

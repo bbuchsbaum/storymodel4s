@@ -100,7 +100,14 @@ from .local_evidence import (
     _resolve_account_inference,
     derive_local_evidence,
 )
-from .local_reference import LocalReferenceSpec, local_reference
+from .local_reference import (
+    LocalReferenceResult,
+    LocalReferenceSpec,
+    PropositionReferenceResult,
+    PropositionReferenceSpec,
+    local_reference,
+    proposition_reference,
+)
 from .model import Account, canonical
 from .organization import (
     AccountOrganizationResult,
@@ -858,6 +865,8 @@ def main(argv: list[str] | None = None) -> int:
         ("verify-transport", "verify a saved account transport plan"),
         ("local-reference", "normalize independently measured costs on a declared source level"),
         ("verify-local-reference", "verify local score mass against both original accounts"),
+        ("proposition-reference", "score separate propositions in the same recall unit"),
+        ("verify-proposition-reference", "recompute and verify each proposition reference"),
     ):
         local = commands.add_parser(name, help=summary)
         local.add_argument("source")
@@ -1669,6 +1678,8 @@ def main(argv: list[str] | None = None) -> int:
             "verify-account-inference",
             "local-reference",
             "verify-local-reference",
+            "proposition-reference",
+            "verify-proposition-reference",
             "align-transport",
             "verify-transport",
         ):
@@ -1695,11 +1706,16 @@ def main(argv: list[str] | None = None) -> int:
                         local_source, local_recall, transport_spec, Path(args.result).read_bytes()
                     )
                     emit({"valid": True, "source_sha256": checked_transport.source_sha256}, None)
-            elif args.command in ("local-reference", "verify-local-reference"):
-                ref_spec = LocalReferenceSpec.model_validate_json(
-                    canonical(strict_json(Path(args.spec).read_bytes()))
-                )
-                reference_result = local_reference(local_source, local_recall, ref_spec)
+            elif args.command.endswith("-reference"):
+                recipe_json = canonical(strict_json(Path(args.spec).read_bytes()))
+                if args.command.endswith("proposition-reference"):
+                    proposition_spec = PropositionReferenceSpec.model_validate_json(recipe_json)
+                    reference_result: PropositionReferenceResult | LocalReferenceResult = (
+                        proposition_reference(local_source, local_recall, proposition_spec)
+                    )
+                else:
+                    ref_spec = LocalReferenceSpec.model_validate_json(recipe_json)
+                    reference_result = local_reference(local_source, local_recall, ref_spec)
                 ref_payload = reference_result.model_dump(mode="json")
                 if exporting:
                     emit(ref_payload, args.output)

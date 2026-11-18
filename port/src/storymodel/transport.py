@@ -162,7 +162,7 @@ def _transport_costs(
         for word in prepared.targets[target].lemmas:
             postings[word].append(j)
     for u in spec.units:
-        content, _ = prepared.units[u.unit]
+        content = prepared.queries[u.unit].content
         hits = {j for term in content.lemmas for j in postings.get(term, ())}
         rows.append(
             {j: _lexical_distance(content, prepared.targets[columns[j]]) for j in sorted(hits)}
@@ -184,8 +184,8 @@ def align_transport(
     retrieval = tuple(
         _nominate(
             u.unit,
-            prepared.units[u.unit][1],
-            prepared.units[u.unit][0],
+            prepared.queries[u.unit].situation,
+            prepared.queries[u.unit].content,
             u,
             prepared.targets,
             postings,

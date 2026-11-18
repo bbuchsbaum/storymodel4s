@@ -188,6 +188,14 @@ class SemanticCell(Model):
     estimate: SemanticEstimate
 
 
+class PropositionMeasurement(Model):
+    """A semantic measurement of one recall situation against one source anchor."""
+
+    situation: Name
+    target: Name
+    estimate: SemanticEstimate
+
+
 class RecallSelection(Model):
     """Select an ambiguous unit's sketch explicitly; function remains a declared input."""
 
@@ -851,8 +859,12 @@ class _ReferencePolicy(Protocol):
 class _PricedRows:
     projection: SourceProjection
     retrieval: tuple[RetrievalRow, ...]
-    cells: tuple[LocalCell, ...]
+    cell_groups: tuple[tuple[LocalCell, ...], ...]
     rows: tuple[SequenceRow, ...]
+
+    @property
+    def cells(self) -> tuple[LocalCell, ...]:
+        return tuple(cell for group in self.cell_groups for cell in group)
 
 
 def _measured_semantic_cell(
@@ -887,24 +899,32 @@ type _ChartedContent = tuple[_Content, str | None]
 type _TargetKey = tuple[_ChartedContent, str, frozenset[tuple[_ChartedContent, int]]]
 
 
+@dataclass(frozen=True)
+class _RecallQuery:
+    selection: RecallSelection
+    content: _Content
+    situation: str | None
+
+
 def _content_table(
-    spec: LocalEvidenceSpec,
-    units: dict[str, tuple[_Content, str | None]],
+    table: dict[str, dict[str, SemanticEstimate]],
+    queries: dict[str, _RecallQuery],
     target_keys: dict[str, _TargetKey],
     recall_keys: dict[str, str],
 ) -> Callable[[str], dict[str, SemanticEstimate]]:
-    keys = {s.unit: (s.function, units[s.unit][0], recall_keys.get(s.unit)) for s in spec.units}
+    keys = {
+        key: (q.selection.function, q.content, recall_keys.get(key)) for key, q in queries.items()
+    }
     anchors: dict[_TargetKey, list[str]] = defaultdict(list)
-    for anchor, key in target_keys.items():
-        anchors[key].append(anchor)
+    for anchor, target_key in target_keys.items():
+        anchors[target_key].append(anchor)
     by_content: dict[tuple[Function, _Content, str | None], dict[_TargetKey, SemanticEstimate]] = (
         defaultdict(dict)
     )
-    for cell in spec.semantic_cells:
-        if cell.target in target_keys:
-            row = by_content[keys[cell.unit]]
-            target = target_keys[cell.target]
-            if row.setdefault(target, cell.estimate) != cell.estimate:
+    for key, measurements in table.items():
+        row = by_content[keys[key]]
+        for anchor, estimate in measurements.items():
+            if anchor in target_keys and row.setdefault(target_keys[anchor], estimate) != estimate:
                 raise ValueError(
                     "equal content pairs carry conflicting local reference measurements"
                 )
@@ -920,7 +940,7 @@ class _AccountContent:
     projection: SourceProjection
     targets: dict[str, _Content]
     members: dict[str, tuple[str, ...]]
-    units: dict[str, tuple[_Content, str | None]]
+    queries: dict[str, _RecallQuery]
     table: dict[str, dict[str, SemanticEstimate]]
 
 
@@ -929,6 +949,8 @@ def _prepare_account_content(
     recall: SupportedAccount,
     spec: LocalEvidenceSpec,
     unit_memberships: dict[str, str | None] | None = None,
+    propositions: dict[str, tuple[str, ...]] | None = None,
+    measurements: tuple[PropositionMeasurement, ...] = (),
 ) -> _AccountContent:
     """Resolve actual account occurrences and their scoring content before selecting a method."""
     projection, anchor_supports = _project_source_and_supports(source, spec.projection)
@@ -990,25 +1012,22 @@ def _prepare_account_content(
             )
     for entries in by_document.values():
         entries.sort()
-    sensory_by_unit: dict[str, set[str]] = defaultdict(set)
+    sensory: dict[tuple[str, str | None], set[str]] = defaultdict(set)
     for detail in recall.details:
-        if detail.kind == "perceptual":
-            sensory_by_unit[detail.unit].update(stem_set(detail.content))
-    selected_units = {s.unit for s in spec.units}
-    semantic_table: dict[str, dict[str, SemanticEstimate]] = defaultdict(dict)
-    for cell_input in spec.semantic_cells:
-        semantic_table[cell_input.unit][cell_input.target] = cell_input.estimate
-    if any(c.unit not in selected_units or c.target not in targets for c in spec.semantic_cells):
-        raise ValueError("semantic cell is outside selected units or source anchors")
-    unit_content: dict[str, tuple[_Content, str | None]] = {}
+        if detail.kind == "perceptual" and (propositions is None or detail.event is not None):
+            sensory[(detail.unit, detail.event if propositions is not None else None)].update(
+                stem_set(detail.content)
+            )
+    queries: dict[str, _RecallQuery] = {}
     for selected in spec.units:
         unit = recall_units.get(selected.unit)
         if unit is None:
             raise ValueError("selected unit is outside the recall account")
+        explicit = propositions.get(unit.id) if propositions is not None else None
         available = []
-        if unit_memberships is not None or (
-            selected.situation is None and selected.content == "auto"
-        ):
+        if selected.situation is not None:
+            explicit = (selected.situation,)
+        if unit_memberships is not None or (explicit is None and selected.content == "auto"):
             support = text_support(unit.support)
             entries = by_document.get(support.document, [])
             first = bisect_left(entries, (support.spans[0].start, ""))
@@ -1021,33 +1040,60 @@ def _prepare_account_content(
             if unit_memberships is not None:
                 for member in available:
                     unit_memberships[member.id] = None if member.id in unit_memberships else unit.id
-        situation = None
-        if selected.situation is not None:
-            situation = recall_situations.get(selected.situation)
-            if situation is None or not all(
-                contained_in(s, (unit.support,)) for s in situation.evidence
-            ):
-                raise ValueError("selected situation must have all evidence within its recall unit")
-        elif selected.content == "auto":
-            if len(available) > 1:
-                raise ValueError(
-                    "several situations fit recall unit; select one or use text-only content"
+        if explicit is not None:
+            available = []
+            for key in explicit:
+                situation = recall_situations.get(key)
+                if situation is None or not all(
+                    contained_in(e, (unit.support,)) for e in situation.evidence
+                ):
+                    raise ValueError(
+                        "selected situation must have all evidence within its recall unit"
+                    )
+                available.append(situation)
+        if propositions is not None:
+            for situation in available:
+                if situation.id in queries:
+                    raise ValueError("one recall situation was selected in several units")
+                content = _situation_content(
+                    situation, recall_labels, recall_contexts, recall_docs, distinct_roles
                 )
-            situation = available[0] if available else None
-        unit_text = _text((text_support(unit.support),), recall_docs)
-        content = (
-            _situation_content(
-                situation, recall_labels, recall_contexts, recall_docs, distinct_roles
+                content = replace(
+                    content, sensory=frozenset(sensory.get((unit.id, situation.id), ()))
+                )
+                queries[situation.id] = _RecallQuery(selected, content, situation.id)
+            continue
+        if len(available) > 1 and selected.content == "auto":
+            raise ValueError(
+                "several situations fit recall unit; select one or use text-only content"
             )
-            if situation is not None
-            else _Content(None, (), "narrated", "unknown", "unknown", stem_set(unit_text))
+        single = available[0] if available and selected.content == "auto" else None
+        unit_text = stem_set(_text((text_support(unit.support),), recall_docs))
+        content = (
+            _situation_content(single, recall_labels, recall_contexts, recall_docs, distinct_roles)
+            if single is not None
+            else _Content(None, (), "narrated", "unknown", "unknown", unit_text)
         )
-        # Unit-local text remains available even when the selected graph covers only part of it.
-        sensory = frozenset(sensory_by_unit.get(unit.id, ()))
-        content = replace(content, lemmas=content.lemmas | stem_set(unit_text), sensory=sensory)
-        unit_content[unit.id] = content, situation.id if situation else None
+        content = replace(
+            content,
+            lemmas=content.lemmas | unit_text,
+            sensory=frozenset(sensory.get((unit.id, None), ())),
+        )
+        queries[unit.id] = _RecallQuery(selected, content, single.id if single else None)
 
-    return _AccountContent(projection, targets, leaves, unit_content, semantic_table)
+    table: dict[str, dict[str, SemanticEstimate]] = defaultdict(dict)
+    coordinates = (
+        ((m.situation, m.target, m.estimate) for m in measurements)
+        if propositions is not None
+        else ((c.unit, c.target, c.estimate) for c in spec.semantic_cells)
+    )
+    for query, target, estimate in coordinates:
+        if query not in queries or target not in targets:
+            if propositions is not None:
+                raise ValueError("measurement is outside selected situations or source anchors")
+            raise ValueError("semantic cell is outside selected units or source anchors")
+        table[query][target] = estimate
+    return _AccountContent(projection, targets, leaves, queries, table)
 
 
 def _candidate_postings(
@@ -1174,24 +1220,30 @@ def _price_account_rows(
     spec: LocalEvidenceSpec,
     unit_memberships: dict[str, str | None] | None = None,
     reference: _ReferencePolicy | None = None,
+    *,
+    propositions: dict[str, tuple[str, ...]] | None = None,
+    measurements: tuple[PropositionMeasurement, ...] = (),
 ) -> _PricedRows:
     """Construct unit content and all admitted state prices before any sequence operations."""
-    prepared = _prepare_account_content(source, recall, spec, unit_memberships)
+    prepared = _prepare_account_content(
+        source, recall, spec, unit_memberships, propositions, measurements
+    )
     projection, targets = prepared.projection, prepared.targets
-    unit_content, semantic_table = prepared.units, prepared.table
+    queries, semantic_table = prepared.queries, prepared.table
     nodes = {n.anchor: n for n in projection.nodes}
     max_level = max((n.level for n in projection.nodes), default=0)
     source_charts = spec.charts.source._bind(source, "source") if spec.charts else {}
     recall_charts = spec.charts.recall._bind(recall, "recall") if spec.charts else {}
     selected_charts: dict[str, ChartObservation] = {}
-    for unit, (_, situation) in unit_content.items():
-        record = recall_charts.get(unit)
+    for key, query in queries.items():
+        situation = query.situation
+        record = recall_charts.get(query.selection.unit) if propositions is None else None
         if situation is not None and situation in recall_charts:
             if record is not None:
                 raise ValueError("both recall unit and selected situation supply a chart")
             record = recall_charts[situation]
         if record is not None:
-            selected_charts[unit] = record
+            selected_charts[key] = record
     program = spec.structural
     observations = (
         {
@@ -1225,7 +1277,7 @@ def _price_account_rows(
             raise ValueError("local reference requires a nonempty source level cut")
     elif any(u.targets is None for u in spec.units):
         postings = _candidate_postings(targets)
-    retrieval, cells, rows = [], [], []
+    retrieval, cell_groups, rows = [], [], []
     content_table = None
     if reference is not None and spec.semantic == "table":
         # Scores must depend only on content available to this scorer. Repeated
@@ -1259,18 +1311,18 @@ def _price_account_rows(
             for anchor in cut
         }
         recall_keys = {u: content_key(obs) for u, obs in selected_charts.items()}
-        content_table = _content_table(spec, unit_content, target_keys, recall_keys)
-    for selected in spec.units:
+        content_table = _content_table(semantic_table, queries, target_keys, recall_keys)
+    for key, query in queries.items():
+        selected, content, selected_situation = query.selection, query.content, query.situation
         unit_id = selected.unit
-        content, selected_situation = unit_content[unit_id]
-        unit_table = content_table(unit_id) if content_table else semantic_table.get(unit_id, {})
+        unit_table = content_table(key) if content_table else semantic_table.get(key, {})
         nominated = (
             reference._nominate(unit_id, selected_situation, content, cut, unit_table)
             if reference is not None
             else _nominate(unit_id, selected_situation, content, selected, targets, postings, spec)
         )
         retrieval.append(nominated)
-        recall_chart = selected_charts.get(unit_id)
+        recall_chart = selected_charts.get(key)
 
         @cache
         def compare_member(member: str) -> tuple[MemberGate, ComparedMember | None]:
@@ -1286,6 +1338,7 @@ def _price_account_rows(
                 structural_measure if program is not None else None,
             )
 
+        cells = []
         costs = []
         for nomination in nominated.nominations:
             anchor = nomination.target
@@ -1359,8 +1412,9 @@ def _price_account_rows(
                     state=SequenceState(kind="external", external=destination), cost=external_cost
                 )
             )
+        cell_groups.append(tuple(cells))
         rows.append(SequenceRow(unit=unit_id, costs=tuple(costs)))
-    return _PricedRows(projection, tuple(retrieval), tuple(cells), tuple(rows))
+    return _PricedRows(projection, tuple(retrieval), tuple(cell_groups), tuple(rows))
 
 
 def _derive_local_evidence(

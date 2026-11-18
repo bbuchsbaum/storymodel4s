@@ -12,12 +12,14 @@ from .local_evidence import (
     LocalCell,
     LocalEvidenceSpec,
     Nomination,
+    PropositionMeasurement,
     RetrievalRow,
     SemanticEstimate,
     _Content,
     _lexical_distance,
     _price_account_rows,
 )
+from .model import Support, text_evidence
 from .rich_account import SupportedAccount, require_text_account
 from .sequence import Probability, SequenceRow, SequenceState, StateCost
 from .serialization import digest
@@ -175,7 +177,7 @@ class LocalReferenceResult(Model):
 def _score_row(
     prices: SequenceRow,
     receipt: ReferenceRetrieval,
-    cells: list[LocalCell],
+    cells: tuple[LocalCell, ...],
     spec: LocalReferenceSpec,
 ) -> LocalReferenceRow:
     def unavailable(reason: _Status) -> LocalReferenceRow:
@@ -239,15 +241,14 @@ def local_reference(
     spec = _validate_instance(LocalReferenceSpec, spec)
     source, recall = require_text_account(source), require_text_account(recall)
     priced = _price_account_rows(source, recall, spec.evidence, reference=spec)
-    cells: dict[str, list[LocalCell]] = defaultdict(list)
-    for cell in priced.cells:
-        cells[cell.unit].append(cell)
     receipts = []
     rows = []
-    for prices, retrieval in zip(priced.rows, priced.retrieval, strict=True):
+    for prices, retrieval, cells in zip(
+        priced.rows, priced.retrieval, priced.cell_groups, strict=True
+    ):
         assert isinstance(retrieval, ReferenceRetrieval)
         receipts.append(retrieval)
-        rows.append(_score_row(prices, retrieval, cells[prices.unit], spec))
+        rows.append(_score_row(prices, retrieval, cells, spec))
     return LocalReferenceResult(
         source_sha256=priced.projection.account_sha256,
         recall_sha256=digest(recall.model_dump(mode="json")),
@@ -257,4 +258,118 @@ def local_reference(
         retrieval=tuple(receipts),
         cells=priced.cells,
         rows=tuple(rows),
+    )
+
+
+class PropositionReferenceSpec(Model):
+    """Score each selected situation using its own evidence within the indicated recall unit."""
+
+    schema_version: Literal["storymodel.proposition-reference-spec/v1"] = (
+        "storymodel.proposition-reference-spec/v1"
+    )
+    reference: LocalReferenceSpec
+    situations: dict[Name, tuple[Name, ...]] = Field(default_factory=dict)
+    measurements: tuple[PropositionMeasurement, ...] = ()
+
+    @model_validator(mode="after")
+    def check_ownership(self) -> Self:
+        evidence = self.reference.evidence
+        if evidence.semantic_cells:
+            raise ValueError("unit-owned semantic cells cannot measure individual propositions")
+        if self.measurements and evidence.semantic != "table":
+            raise ValueError("proposition measurements require table semantics")
+        if len({(m.situation, m.target) for m in self.measurements}) != len(self.measurements):
+            raise ValueError("duplicate proposition measurement")
+        if self.situations.keys() - {s.unit for s in evidence.units}:
+            raise ValueError("situation selection names an unselected recall unit")
+        for u in evidence.units:
+            if u.content == "text-only":
+                raise ValueError("proposition reference requires situation evidence")
+            if u.unit in self.situations:
+                if u.situation is not None:
+                    raise ValueError("two situation selections supplied for the same recall unit")
+                ids = self.situations[u.unit]
+                if len(set(ids)) != len(ids):
+                    raise ValueError("duplicate situation in recall unit selection")
+        return self
+
+
+class PropositionReferenceClaim(Model):
+    """Evidence and independent reference weights for one expressed situation."""
+
+    situation: Name
+    evidence: tuple[Support, ...]
+    retrieval: ReferenceRetrieval
+    cells: tuple[LocalCell, ...]
+    reference: LocalReferenceRow
+
+
+class PropositionReferenceUnit(Model):
+    """The original utterance groups its claims and retains any whole-unit chart receipt."""
+
+    unit: Name
+    unit_chart: Name | None
+    claims: tuple[PropositionReferenceClaim, ...]
+
+
+class PropositionReferenceResult(Model):
+    """Replayable local references grouped by utterance, preserving empty units."""
+
+    schema_version: Literal["storymodel.proposition-reference/v1"] = (
+        "storymodel.proposition-reference/v1"
+    )
+    measure: Literal["normalized-score-mass"] = "normalized-score-mass"
+    source_sha256: Digest
+    recall_sha256: Digest
+    spec: PropositionReferenceSpec
+    projection: SourceProjection
+    universe: tuple[Name, ...]
+    units: tuple[PropositionReferenceUnit, ...]
+
+
+def proposition_reference(
+    source: SupportedAccount, recall: SupportedAccount, spec: PropositionReferenceSpec
+) -> PropositionReferenceResult:
+    """Locate each expressed situation separately while retaining its actual recall unit."""
+    spec = _validate_instance(PropositionReferenceSpec, spec)
+    source, recall = require_text_account(source), require_text_account(recall)
+    evidence = spec.reference.evidence
+    priced = _price_account_rows(
+        source,
+        recall,
+        evidence,
+        reference=spec.reference,
+        propositions=spec.situations,
+        measurements=spec.measurements,
+    )
+    situations = {s.id: s for s in recall._situations()}
+    claims: dict[str, list[PropositionReferenceClaim]] = defaultdict(list)
+    for prices, receipt, cells in zip(
+        priced.rows, priced.retrieval, priced.cell_groups, strict=True
+    ):
+        assert isinstance(receipt, ReferenceRetrieval) and receipt.situation is not None
+        claims[prices.unit].append(
+            PropositionReferenceClaim(
+                situation=receipt.situation,
+                evidence=text_evidence(situations[receipt.situation].evidence),
+                retrieval=receipt,
+                cells=cells,
+                reference=_score_row(prices, receipt, cells, spec.reference),
+            )
+        )
+    charts = {o.owner: o.id for o in evidence.charts.recall.observations} if evidence.charts else {}
+    return PropositionReferenceResult(
+        source_sha256=priced.projection.account_sha256,
+        recall_sha256=digest(recall.model_dump(mode="json")),
+        spec=spec,
+        projection=priced.projection,
+        universe=tuple(
+            sorted(n.anchor for n in priced.projection.nodes if n.level == spec.reference.level)
+        ),
+        units=tuple(
+            PropositionReferenceUnit(
+                unit=s.unit, unit_chart=charts.get(s.unit), claims=tuple(claims[s.unit])
+            )
+            for s in evidence.units
+        ),
     )

@@ -157,3 +157,28 @@ This profile does not claim full LocalEvidence or full P4 parity.
 The [recorded semantic adapter](semantic.md) now supplies model/space-bound half-cosine cells
 and bounded extra nominations to this same engine. Its lexical baseline, channel availability
 and budget diagnostics remain separate; existing gates and measured-support rules still apply.
+
+## Proposition-local reference
+
+`proposition-reference` keeps a recall unit as its provenance container while scoring each
+selected situation independently. Each claim retains its exact evidence, retrieval receipt,
+local prices and a reference row. Normalization and tie handling apply separately to each claim.
+The default selects all graph situations whose evidence falls entirely inside the unit.
+A unit with no selected situations remains visible with an empty claim list. To resolve
+overlapping units or score a subset, supply situation IDs by unit in the spec's `situations` map.
+
+Only a situation's own text, graph, chart and linked perceptual details contribute to its
+scores. Each claim uses the declared discourse function of its utterance for any function
+prior. A whole-unit chart remains inspectable on the parent. For table scoring, key each
+measurement by recall situation and source target. As in local reference scoring, identical
+scoring content shares measurements and conflicting values for equal content are rejected.
+
+```sh
+python examples/proposition_reference.py data/proposition-reference
+cd data/proposition-reference
+storymodel verify-proposition-reference source.json recall.json spec.json result.json
+```
+
+In the example the two propositions have distinct evidence spans within one utterance. Each
+retrieves a different source situation at zero lexical distance. The computation assigns
+no transition or duration between the two claims.
