@@ -765,6 +765,12 @@ def main(argv: list[str] | None = None) -> int:
         "attributed-identity-roles",
     ):
         attribution = commands.add_parser(name, help="checked context holder attribution")
+        if name == "attribution-table":
+            attribution.add_argument(
+                "--include-enclosing",
+                action="store_true",
+                help="include verified holder decisions of enclosing contexts, nearest first",
+            )
         attribution.add_argument("account")
         attribution.add_argument("annotations")
         attribution.add_argument("proposals")
@@ -2535,6 +2541,7 @@ def main(argv: list[str] | None = None) -> int:
                                 form_annotations,
                                 holder_proposals,
                                 saved_attribution,
+                                include_enclosing=args.include_enclosing,
                             )
                         ],
                         args.output,

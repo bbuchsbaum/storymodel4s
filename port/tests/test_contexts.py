@@ -27,7 +27,7 @@ from storymodel.artifacts import publish_json, read_supported_account
 from storymodel.cli import main
 from storymodel.held_identity import AttributedIdentityResult
 from storymodel.identity import resolve_text_identity
-from storymodel.model import Account, Context, ExtendedContext, Span, State
+from storymodel.model import Account, Context, ExtendedContext, Span, State, _holder_scopes
 from storymodel.rich_account import situation_table, validate_rich_account
 from storymodel.rich_construction import (
     RichConstructionProposal,
@@ -204,6 +204,64 @@ def test_root_first_person_stays_outside_held_context():
     assert last.outcome == "open" and last.reason == "outside-held-context"
 
 
+def test_attribution_inspection_retains_unresolved_inner_and_named_outer_holders():
+    account, forms, _, reported, memory = _nested_account("memory")
+    conditional = ExtendedContext(
+        side="source", kind="hypothetical", parent=memory.id, evidence=memory.evidence
+    )
+    inner = ExtendedContext(
+        side="source", kind="counterfactual", parent=conditional.id, evidence=memory.evidence
+    )
+    state = account.states[0].model_copy(update={"id": "", "context": inner.id})
+    account = validate_rich_account(
+        account.model_copy(
+            update={"contexts": (*account.contexts, inner, conditional), "states": (state,)}
+        )
+    )
+    forms_raw, holders_raw = raw(account, forms), canonical(packet(account))
+    saved = resolve_context_holders(account, forms_raw, holders_raw)
+    inputs = (account, forms_raw, holders_raw, saved)
+    by_context = {h.context: h for h in saved.holders}
+    baseline = attribution_table(*inputs)
+    assert all("enclosing_holders" not in r.model_dump(mode="json") for r in baseline)
+    expanded = attribution_table(*inputs, include_enclosing=True)
+    (leaf,) = (r for r in expanded if r.situation == account.states[0].id)
+    assert leaf.context == inner and leaf.holder.status == "not-applicable"
+    assert leaf.enclosing_holders == (by_context[memory.id], by_context[reported.id])
+    assert [h.status for h in leaf.enclosing_holders] == ["not-attempted", "named"]
+    assert leaf.enclosing_holders[1].evidence == reported.evidence
+    assert all(r.enclosing_holders == () for r in expanded if r.context == reported)
+    assert [r.model_dump(exclude={"enclosing_holders"}) for r in expanded] == [
+        r.model_dump() for r in baseline
+    ]
+    with pytest.raises(ValueError, match="boolean"):
+        attribution_table(*inputs, include_enclosing="false")
+
+
+def test_holder_scope_index_visits_a_deep_reverse_ordered_hierarchy_once():
+    _, _, _, outer, _ = _nested_account("hypothetical")
+    root = Context(side="source", kind="narrated")
+    frames = [root, outer]
+    for _ in range(2048):
+        frames.append(
+            ExtendedContext(
+                side="source", kind="hypothetical", parent=frames[-1].id, evidence=outer.evidence
+            )
+        )
+
+    class CountReads(dict):
+        reads = 0
+
+        def __getitem__(self, key):
+            self.reads += 1
+            return super().__getitem__(key)
+
+    contexts = CountReads((c.id, c) for c in reversed(frames))
+    actual = _holder_scopes(contexts)
+    assert actual == {c.id: None if c == root else outer.id for c in frames}
+    assert contexts.reads <= 2 * len(frames)
+
+
 @pytest.mark.parametrize("mutation", ("root", "quote", "cross-context", "scope"))
 def test_v2_admission_rejects_invalid_context_claims_without_partial_graph(mutation):
     request = v2_request()
@@ -357,6 +415,29 @@ def test_full_context_example_saved_consumers_and_cli(tmp_path, capsys):
         assert json.loads(output.read_text()) == saved.model_dump(mode="json")
         assert main(["verify-attributed-identity", *inputs, str(output)]) == 0
         assert json.loads(capsys.readouterr().out)["verified"] is True
+        assert (
+            main(
+                [
+                    "attribution-table",
+                    *inputs,
+                    str(directory / "attribution.json"),
+                    "--include-enclosing",
+                ]
+            )
+            == 0
+        )
+        rows = json.loads(capsys.readouterr().out)
+        by_id = {c.id: c for c in account.contexts}
+        for row in rows:
+            parent = row["context"]["parent"]
+            expected = []
+            while parent is not None:
+                frame = by_id[parent]
+                if frame.kind not in {"narrated", "hypothetical", "counterfactual"}:
+                    expected.append(parent)
+                parent = frame.parent
+            assert [h["context"] for h in row["enclosing_holders"]] == expected
+        assert any(row["enclosing_holders"] for row in rows)
 
     source = read_supported_account(destination / "source/account.json")
     for number in (1, 2):

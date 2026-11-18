@@ -12,7 +12,7 @@ from .model import (
     Name,
     State,
     Support,
-    _holder_scope,
+    _holder_scopes,
     _validate_instance,
     text_evidence,
 )
@@ -107,7 +107,7 @@ def resolve_attributed_identity(
     parsed = strict_json(identity_annotations)
     supplied = {item["mention"]: item for item in parsed["mentions"]}
     entities = {e.id: e for e in account.entities}
-    context_records = {c.id: c for c in account.contexts}
+    holder_scopes = _holder_scopes({c.id: c for c in account.contexts})
     holders = {h.context: h for h in checked.holders}
     base_referents = {r.id: r for r in base.referents}
     placements: dict[str, set[str]] = {}
@@ -127,7 +127,7 @@ def resolve_attributed_identity(
             if len(contexts) != 1:
                 decision = decision.model_copy(update={"reason": "ambiguous-context"})
             else:
-                holder_scope = _holder_scope(contexts[0], context_records)
+                holder_scope = holder_scopes[contexts[0]]
                 # The verified base pass admits this branch only when a held scope exists.
                 assert holder_scope is not None
                 holder = holders[holder_scope]

@@ -159,15 +159,23 @@ def _has_holder(context: AnyContext) -> bool:
     return context.kind in ("reported", "believed", "intended", "desire", "memory", "imagination")
 
 
-def _holder_scope(context_id: str, contexts: Mapping[str, AnyContext]) -> str | None:
-    """Find the nearest holder-bearing frame in an already validated context hierarchy."""
-    current: str | None = context_id
-    while current is not None:
-        context = contexts[current]
-        if _has_holder(context):
-            return current
-        current = context.parent
-    return None
+def _holder_scopes(contexts: Mapping[str, AnyContext]) -> dict[str, str | None]:
+    """Index the nearest holder-bearing frame for every context in a validated hierarchy."""
+    scopes: dict[str, str | None] = {}
+    for context_id in contexts:
+        current: str | None = context_id
+        path: list[str] = []
+        while current is not None and current not in scopes:
+            context = contexts[current]
+            if _has_holder(context):
+                scopes[current] = current
+                break
+            path.append(current)
+            current = context.parent
+        nearest = scopes[current] if current is not None else None
+        for child in path:
+            scopes[child] = nearest
+    return scopes
 
 
 class Inventory(Model):

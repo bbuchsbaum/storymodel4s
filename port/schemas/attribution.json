@@ -1413,6 +1413,22 @@
         ],
         "title": "Context"
       },
+      "enclosing_holders": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/$defs/ContextHolder"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Verified holder decisions for strict ancestors, nearest first, when requested.",
+        "title": "Enclosing Holders"
+      },
       "evidence": {
         "items": {
           "anyOf": [

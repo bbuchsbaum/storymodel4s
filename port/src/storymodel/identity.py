@@ -21,7 +21,7 @@ from .model import (
     Name,
     State,
     Support,
-    _holder_scope,
+    _holder_scopes,
     _validate_instance,
     contained_in,
     text_evidence,
@@ -246,7 +246,7 @@ def resolve_text_identity(value: SupportedAccount, raw: str) -> IdentityResult:
         introducing.update((m, index) for m in members)
         group_documents.append(entities[members[0]].origin_document)
     attached: dict[str, int] = dict(introducing)
-    context_by_id = {c.id: c for c in account.contexts}
+    holder_scopes = _holder_scopes({c.id: c for c in account.contexts})
     mention_contexts: dict[str, set[str]] = {}
     for situation in account._situations():
         for participation in situation.participants:
@@ -258,10 +258,7 @@ def resolve_text_identity(value: SupportedAccount, raw: str) -> IdentityResult:
             continue
         if current_annotation.person != "third":
             # The base pass records placement eligibility; the explicit second pass uses holders.
-            held = {
-                _holder_scope(c, context_by_id) is not None
-                for c in mention_contexts.get(mention, ())
-            }
+            held = {holder_scopes[c] is not None for c in mention_contexts.get(mention, ())}
             reasons[mention] = (
                 "context-unknown"
                 if not held

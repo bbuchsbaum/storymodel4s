@@ -48,6 +48,19 @@ including its export grant, invalidates the input binding. The API can compute p
 denied accounts; CLI producers check the grant before opening the recordings. The verifier
 can check denied artifacts but emits only a verification receipt.
 
+For a situation inside a quotation, belief or imagined scene, request the enclosing holders
+with `attribution_table(..., include_enclosing=True)` or `attribution-table --include-enclosing`.
+`row.context` and `row.holder` describe the immediate frame.
+`row.enclosing_holders` lists the holder decisions for its ancestors, nearest first. Each
+decision carries its frame ID, status, and any supporting mentions and evidence. Use the
+frame ID to retrieve the context kind and parent from the account. An empty list means that
+no ancestor has a holder role. The default output omits this field.
+
+For example, consider a counterfactual inside an unattributed memory inside a named report.
+The counterfactual's own holder is inapplicable. The enclosing list contains the memory's
+unresolved holder followed by the report's named speaker. First-person identity stops at
+the memory. The named speaker remains available when inspecting who reported the passage.
+
 Run the complete abstract construction example and its installed commands:
 
 ```sh

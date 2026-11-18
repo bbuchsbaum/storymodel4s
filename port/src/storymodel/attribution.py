@@ -3,7 +3,7 @@
 from hashlib import sha256
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from .identity import IdentityResult, MentionIdentity, resolve_text_identity
 from .model import (
@@ -16,6 +16,7 @@ from .model import (
     State,
     Support,
     _has_holder,
+    _holder_scopes,
     _validate_instance,
     contained_in,
     text_evidence,
@@ -219,6 +220,11 @@ class AttributedSituation(Model):
     predicate: Name
     context: AnyContext
     holder: ContextHolder
+    enclosing_holders: tuple[ContextHolder, ...] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Verified holder decisions for strict ancestors, nearest first, when requested.",
+    )
     participants: tuple[Participation, ...]
     evidence: Evidence
 
@@ -228,12 +234,27 @@ def attribution_table(
     identity_annotations: str,
     proposals: str,
     result: AttributionResult,
+    *,
+    include_enclosing: bool = False,
 ) -> tuple[AttributedSituation, ...]:
-    """Inspect every event/state with its verified holder without promoting held claims."""
+    """Inspect direct attribution and optionally all strictly enclosing holders, nearest first."""
+    if not isinstance(include_enclosing, bool):
+        raise ValueError("include_enclosing must be a boolean")
     account = require_text_account(value)
     checked = verify_attribution(account, identity_annotations, proposals, result)
     contexts = {c.id: c for c in account.contexts}
     holders = {h.context: h for h in checked.holders}
+    situations = account._situations()
+    enclosing: dict[str, tuple[ContextHolder, ...]] = {}
+    if include_enclosing:
+        scopes = _holder_scopes(contexts)
+        for context_id in {s.context for s in situations}:
+            chain = []
+            parent = contexts[context_id].parent
+            while parent is not None and (scope := scopes[parent]) is not None:
+                chain.append(holders[scope])
+                parent = contexts[scope].parent
+            enclosing[context_id] = tuple(chain)
     return tuple(
         AttributedSituation(
             situation=s.id,
@@ -241,8 +262,9 @@ def attribution_table(
             predicate=s.predicate,
             context=contexts[s.context],
             holder=holders[s.context],
+            enclosing_holders=enclosing.get(s.context),
             participants=s.participants,
             evidence=s.evidence,
         )
-        for s in account._situations()
+        for s in situations
     )
