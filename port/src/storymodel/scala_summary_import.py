@@ -248,7 +248,19 @@ def import_scala_summaries(
         raise ValueError("selected source document differs from the Scala canonical edition")
     base, supports = _project_source_and_supports(checked, request.projection)
     bound, ambiguous = _bind(model, request, base, supports)
-    prior = base.policy.summaries
+    return _apply_summary_bindings(checked, model, request, bound, ambiguous)
+
+
+def _apply_summary_bindings(
+    checked: SupportedAccount,
+    model: ScalaTextModel,
+    request: ScalaSummaryImportRequest,
+    bound: dict[str, str],
+    ambiguous: set[str],
+) -> ScalaSummaryImportResult:
+    """Apply proven occurrence bindings from either an external or archive-built hierarchy."""
+    account_sha, archive_sha = request.account_sha256, request.archive_sha256
+    prior = request.projection.summaries
     entries = dict(prior.entries) if prior is not None else {}
     rows = []
     for old, segment in sorted(model.segments.items()):
@@ -275,7 +287,9 @@ def import_scala_summaries(
     catalog = SegmentSummaries(account_sha256=account_sha, entries=entries)
     projection = project_source(
         checked,
-        base.policy.model_copy(update={"recipe": "account-source-layers/v4", "summaries": catalog}),
+        request.projection.model_copy(
+            update={"recipe": "account-source-layers/v4", "summaries": catalog}
+        ),
     )
     return ScalaSummaryImportResult(
         archive_version=model.schema_version,

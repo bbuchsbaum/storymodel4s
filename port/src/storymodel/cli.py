@@ -399,6 +399,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     friends.add_argument("study")
     friends.add_argument("--output")
+    for name in ("import-scala-source", "verify-scala-source"):
+        archive_source = commands.add_parser(
+            name, help="reconstruct a source account from a Scala text model"
+        )
+        archive_source.add_argument("archive")
+        if name == "import-scala-source":
+            archive_source.add_argument("--allow-export", action="store_true")
+            archive_source.add_argument(
+                "--part", choices=("result", "account", "projection"), default="result"
+            )
+        else:
+            archive_source.add_argument("result")
+        archive_source.add_argument("--output")
     for name in ("import-scala-summaries", "verify-scala-summaries"):
         imported = commands.add_parser(
             name, help="bind Scala text-model summaries to a source account"
@@ -2395,6 +2408,30 @@ def main(argv: list[str] | None = None) -> int:
                 )
             else:
                 emit(feature_result, args.output)
+        elif args.command in ("import-scala-source", "verify-scala-source"):
+            from .scala_source_import import import_scala_source
+
+            exporting = args.command == "import-scala-source"
+            if exporting and not args.allow_export:
+                raise PermissionError("export of an imported Scala source requires --allow-export")
+            from_archive = import_scala_source(
+                Path(args.archive).read_bytes(), export_permission="allowed"
+            )
+            if exporting:
+                selected_part = {
+                    "result": from_archive,
+                    "account": from_archive.account,
+                    "projection": from_archive.summaries.projection.policy,
+                }[args.part]
+                emit(selected_part.model_dump(mode="json"), args.output)
+            else:
+                saved = strict_json(Path(args.result).read_bytes())
+                if canonical(saved) != canonical(from_archive.model_dump(mode="json")):
+                    raise ValueError("saved Scala source import differs from replay")
+                emit(
+                    {"valid": True, "archive_sha256": from_archive.summaries.archive_sha256},
+                    args.output,
+                )
         elif args.command in ("import-scala-summaries", "verify-scala-summaries"):
             from .scala_summary_import import ScalaSummaryImportRequest, import_scala_summaries
 

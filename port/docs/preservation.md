@@ -1482,5 +1482,12 @@ conflicts with an existing description remain visible to the caller.
 The numerical check imports JVM-authored models and retrieves the bound source row
 at lexical distance 0.5 for the selected description. Rival wording alone yields
 no hit, and every archived gap retains distance 0 for an exact support match.
-Importing the rest of the narrative graph and mapping cross-runtime premise IDs
-remain open. [Runnable import](local-evidence.md#import-a-scala-text-model-archive) · [Scala archive writers](../evidence/scala-summary-import/RERUN.md)
+Python now also constructs the source account, contextualized situations, supported
+participants and primary hierarchy directly from the archive. A Scala-validated
+two-situation case distinguishes coextensive story and scene occurrences, a source
+agent, and a negative hypothetical state. Group declarations can preserve a
+producer's wider extent while checking exact child containment. Remaining archive
+work includes live conversion of temporal, causal and other relation layers, qualified
+events and portable premise bindings for inferred summaries.
+[Source-account example](local-evidence.md#build-a-source-account-from-a-scala-archive) ·
+[Scala graph validation](../evidence/scala-source-import/README.md). [Runnable import](local-evidence.md#import-a-scala-text-model-archive) · [Scala archive writers](../evidence/scala-summary-import/RERUN.md)

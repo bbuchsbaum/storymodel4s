@@ -168,6 +168,14 @@ class ScalaTextModel:
     schema_version: str
 
 
+@dataclass(frozen=True)
+class _DecodedTextArchive:
+    model: ScalaTextModel
+    wire: dict[str, Any]
+    units: dict[str, ScalaTextInterval]
+    endpoints: frozenset[int]
+
+
 def _credence(v: Any, p: str) -> ClaimCredence:
     o = _object(v, p)
     score = _field(o, "score", p)
@@ -304,6 +312,10 @@ def _stated(
 
 def parse_scala_text_model(raw: bytes) -> ScalaTextModel:
     """Read source and segment records from the 0.5.0, 0.6.0 and 0.7.0 text codecs."""
+    return _decode_text_archive(raw).model
+
+
+def _decode_text_archive(raw: bytes) -> _DecodedTextArchive:
     try:
         root = _object(strict_json(raw.decode("utf-8")), "$")
     except ValueError as e:
@@ -407,9 +419,10 @@ def parse_scala_text_model(raw: bytes) -> ScalaTextModel:
         raise ScalaTextModelError("primary segment parent must have higher level than its child")
     if segments and len(segments) - len(parents) != 1:
         raise ScalaTextModelError("archive requires one primary segment root")
-    return ScalaTextModel(
+    model = ScalaTextModel(
         _id(_field(src, "id", "$.source"), "$"),
         canonical,
         segments,
         version,
     )
+    return _DecodedTextArchive(model, root, units, endpoints)

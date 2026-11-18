@@ -177,6 +177,55 @@ storymodel story-title source.json title-request.json --output title-result.json
 storymodel verify-story-title source.json title-request.json title-result.json
 ```
 
+### Build a source account from a Scala archive
+
+When the archive contains the source graph, Python can construct the account directly.
+The following example reads a Scala-validated model with an agent, an event and a
+negative hypothetical state. Run it from `port/`.
+
+```python
+from pathlib import Path
+
+from storymodel.scala_source_import import import_scala_source, verify_scala_source
+
+archive = Path("evidence/scala-source-import/source-0.7.0.json").read_bytes()
+source = import_scala_source(archive)
+event, = source.account.events
+state, = source.account.states
+assert event.participants[0].entity == source.bindings.entity_ids["person"]
+assert state.context != event.context
+assert (state.polarity, state.modality) == ("negative", "possible")
+assert source.archive_only == {"trajectory.steps": 1}
+verify_scala_source(archive, source)
+```
+
+Supply `source.account` and `source.summaries.projection.policy` to the usual
+account-inference workflow. The same source works with any number of independent
+recalls. In this example the story and the scene cover the same six characters.
+Their actual primary members distinguish them, and their declared extent includes
+the characters between the event and the state. Both survive in the projection.
+
+The default Python import is private. To write an account for other CLI commands,
+grant export explicitly. The full result carries the original ID mappings, primary
+membership claims, weights and summary outcomes.
+
+```sh
+storymodel import-scala-source model.json --allow-export --output recovered.json
+storymodel verify-scala-source model.json recovered.json
+storymodel import-scala-source model.json --allow-export --part account --output source.json
+storymodel import-scala-source model.json --allow-export --part projection --output projection-policy.json
+```
+
+The live graph includes contexts, entities, supported participants, states, positive
+asserted events without an aspect, and primary segments. Holder assignments, scoped
+attributes, rival entity labels, mention IDs and original claim metadata are available
+in `source.bindings`. Populated auxiliary hierarchies, relation layers beyond
+participation, trajectories and feature layers appear by count in `source.archive_only`;
+the original bytes supply their records. Input that would collapse distinct node
+identities, discard a live event qualifier or attach a child outside its parent's exact
+coverage fails construction. An archive with zero-width **summary** citations can
+still supply a source graph, while live occurrence extents require positive text spans.
+
 ### Import a Scala text-model archive
 
 A Python source account can reuse accepted summaries and recorded gaps from an existing

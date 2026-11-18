@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Annotated, ClassVar, Literal, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import (
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from .model import (
     AnySupport,
@@ -22,7 +28,7 @@ from .model import (
     support_origin,
 )
 from .playback import PlaybackSupport, union_playback
-from .rich_account import SupportedAccount, validate_supported_account
+from .rich_account import SupportedAccount, _validate_citations, validate_supported_account
 from .serialization import digest
 
 
@@ -51,9 +57,27 @@ class SituationMembership(Model):
 class HierarchySpec(Model):
     """Account-bound primary grouping; partial construction is distinct from a complete tree."""
 
-    schema_version: Literal["storymodel.hierarchy-spec/v1"] = "storymodel.hierarchy-spec/v1"
+    model_config = ConfigDict(
+        json_schema_extra={
+            "if": {
+                "anyOf": [
+                    {
+                        "properties": {"schema_version": {"const": "storymodel.hierarchy-spec/v1"}},
+                        "required": ["schema_version"],
+                    },
+                    {"not": {"required": ["schema_version"]}},
+                ]
+            },
+            "then": {"not": {"required": ["group_supports"]}},
+        }
+    )
+    schema_version: Literal["storymodel.hierarchy-spec/v1", "storymodel.hierarchy-spec/v2"] = (
+        "storymodel.hierarchy-spec/v1"
+    )
     account_sha256: Digest
     groups: tuple[HierarchyGroup, ...] = ()
+    # A v2 declaration may cover more of the source than its observed members do.
+    group_supports: dict[Name, Evidence] = Field(default_factory=dict)
     memberships: tuple[SituationMembership, ...] = ()
     completeness: Literal["complete", "partial"] = "complete"
     reason: Name | None = None
@@ -61,11 +85,23 @@ class HierarchySpec(Model):
 
     @model_validator(mode="after")
     def partial_reason(self) -> Self:
+        if self.schema_version == "storymodel.hierarchy-spec/v1" and (
+            "group_supports" in self.model_fields_set or self.group_supports
+        ):
+            raise ValueError("declared group support requires hierarchy spec v2")
         if self.completeness == "partial" and self.reason is None:
             raise ValueError("partial hierarchy requires a reason")
         if self.completeness == "complete" and self.reason is not None:
             raise ValueError("complete hierarchy cannot carry a partial reason")
         return self
+
+    @model_serializer(mode="wrap")
+    def wire_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Keep the v1 declaration bytes unchanged while v2 records declared extent."""
+        data: dict[str, Any] = handler(self)
+        if self.schema_version == "storymodel.hierarchy-spec/v1":
+            data.pop("group_supports", None)
+        return data
 
 
 class HierarchySegment(Identified):
@@ -149,6 +185,10 @@ def prepare_hierarchy(
     account: SupportedAccount,
     groups: tuple[HierarchyGroup, ...] = (),
     *,
+    schema_version: Literal["storymodel.hierarchy-spec/v1", "storymodel.hierarchy-spec/v2"] = (
+        "storymodel.hierarchy-spec/v1"
+    ),
+    group_supports: dict[Name, Evidence] | None = None,
     memberships: tuple[SituationMembership, ...] = (),
     completeness: Literal["complete", "partial"] = "complete",
     reason: str | None = None,
@@ -156,13 +196,29 @@ def prepare_hierarchy(
 ) -> HierarchySpec:
     """Bind ordinary grouping declarations to the actual independent account snapshot."""
     checked = validate_supported_account(account)
-    spec = HierarchySpec(
-        account_sha256=digest(checked.model_dump(mode="json")),
-        groups=groups,
-        memberships=memberships,
-        completeness=completeness,
-        reason=reason,
-        expected_root=expected_root,
+    account_sha = digest(checked.model_dump(mode="json"))
+    if schema_version == "storymodel.hierarchy-spec/v1" and group_supports is not None:
+        raise ValueError("declared group support requires hierarchy spec v2")
+    spec = (
+        HierarchySpec(
+            account_sha256=account_sha,
+            groups=groups,
+            memberships=memberships,
+            completeness=completeness,
+            reason=reason,
+            expected_root=expected_root,
+        )
+        if schema_version == "storymodel.hierarchy-spec/v1"
+        else HierarchySpec(
+            schema_version=schema_version,
+            account_sha256=account_sha,
+            groups=groups,
+            group_supports={} if group_supports is None else group_supports,
+            memberships=memberships,
+            completeness=completeness,
+            reason=reason,
+            expected_root=expected_root,
+        )
     )
     # Admission here makes prepare useful on its own; consumption revalidates later.
     return build_hierarchy(checked, spec).spec
@@ -184,6 +240,17 @@ def build_hierarchy(account: SupportedAccount, spec: HierarchySpec) -> Hierarchy
     groups = {g.key: g for g in selected.groups}
     if len(groups) != len(selected.groups):
         raise ValueError("duplicate hierarchy group key")
+    if unknown := set(selected.group_supports) - set(groups):
+        raise ValueError(f"declared support names an unknown hierarchy group: {sorted(unknown)!r}")
+    _validate_citations(
+        checked,
+        (support for evidence in selected.group_supports.values() for support in evidence),
+        side,
+    )
+    # Normalize at admission, so equivalent declaration order and overlapping spans have one extent.
+    declared_supports = {
+        ("group", key): _union(evidence) for key, evidence in selected.group_supports.items()
+    }
     # Qualified internal keys keep user group names separate from content-addressed anchors.
     type Key = tuple[str, str]
     keys: set[Key] = {("anchor", a) for a in (*situations, *units)} | {
@@ -230,7 +297,9 @@ def build_hierarchy(account: SupportedAccount, spec: HierarchySpec) -> Hierarchy
         child_keys = children[key]
         if key[0] == "group":
             group = groups[key[1]]
-            evidence = _union(tuple(e for c in child_keys for e in supports[c]))
+            evidence = declared_supports.get(key)
+            if evidence is None:
+                evidence = _union(tuple(e for c in child_keys for e in supports[c]))
             segment = HierarchySegment(
                 kind=group.kind,
                 members=tuple(sorted(resolved[c] for c in child_keys)),

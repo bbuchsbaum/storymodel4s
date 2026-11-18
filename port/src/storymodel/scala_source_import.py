@@ -1,0 +1,231 @@
+"""Construct an independent Python source account from a historical Scala text model."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from hashlib import sha256
+from typing import Any, Literal
+
+from ._base import Model, Name, _validate_instance
+from .hierarchy import HierarchyGroup, HierarchyRef, HierarchySpec, build_hierarchy
+from .model import Document, Evidence, Recipe, acyclic
+from .rich_account import RichAccount
+from .scala_source_nodes import SourceNodeBindings, build_source_nodes, text_support_for
+from .scala_summary_import import (
+    ScalaSummaryImportRequest,
+    ScalaSummaryImportResult,
+    _apply_summary_bindings,
+)
+from .scala_text_model import (
+    ScalaClaimMeta,
+    ScalaStated,
+    _array,
+    _claim,
+    _decode_text_archive,
+    _DecodedTextArchive,
+    _double,
+    _field,
+    _id,
+    _object,
+)
+from .serialization import digest
+from .source_transitions import SourceProjectionPolicy
+
+
+class ArchiveMembership(Model):
+    """Primary membership as asserted by the producer, with its own weight and claim."""
+
+    parent: Name
+    member_kind: Literal["Segment", "Situation"]
+    member: Name
+    weight: float
+    meta: ScalaClaimMeta
+
+
+class ScalaSourceImport(Model):
+    """A reusable source account, original-to-Python identities and its inference projection."""
+
+    schema_version: Literal["storymodel.scala-source-import/v1"] = (
+        "storymodel.scala-source-import/v1"
+    )
+    account: RichAccount
+    bindings: SourceNodeBindings
+    primary_membership: tuple[ArchiveMembership, ...]
+    summaries: ScalaSummaryImportResult
+    archive_only: dict[str, int]
+
+
+def _memberships(
+    decoded: _DecodedTextArchive, situation_ids: dict[str, str]
+) -> tuple[tuple[ArchiveMembership, ...], dict[str, list[HierarchyRef]]]:
+    children: dict[str, list[HierarchyRef]] = defaultdict(list)
+    memberships = []
+    attached: set[str] = set()
+    for edge in decoded.wire["hierarchy"]["containment"]:
+        if edge["kind"] != "PrimarySegmentation":
+            continue
+        key = "$.hierarchy.containment"
+        parent = _id(_field(edge, "parent", key), key)
+        if parent not in decoded.model.segments:
+            raise ValueError("primary membership names an unknown archive segment")
+        member = edge["member"]
+        child = _id(_field(member, "id", key), key)
+        if member["type"] == "Segment":
+            ref = HierarchyRef(kind="group", key=child)
+        else:
+            if child not in situation_ids or child in attached:
+                raise ValueError("primary situation membership requires a unique known occurrence")
+            attached.add(child)
+            ref = HierarchyRef(kind="anchor", key=situation_ids[child])
+        children[parent].append(ref)
+        weight = _double(_field(edge, "weight", key), key)
+        if not 0 <= weight <= 1:
+            raise ValueError("archive membership weight must be in [0, 1]")
+        meta = _claim(_field(edge, "meta", key), key + ".meta", decoded.units, decoded.endpoints)
+        memberships.append(
+            ArchiveMembership(
+                parent=parent, member_kind=member["type"], member=child, weight=weight, meta=meta
+            )
+        )
+    if attached != situation_ids.keys():
+        raise ValueError("each archived situation needs primary membership")
+    return tuple(memberships), children
+
+
+def _archive_only(wire: dict[str, Any]) -> dict[str, int]:
+    """Count populated layers left in the archive, using the producer's collection names."""
+    relations = _object(_field(wire["graph"], "relations", "$.graph"), "$.graph.relations")
+    counts = {
+        f"graph.relations.{key}": len(_array(value, f"$.graph.relations.{key}"))
+        for key, value in relations.items()
+        if key != "participants"
+    }
+    hierarchy = wire["hierarchy"]
+    counts["hierarchy.auxiliaryMemberships"] = sum(
+        e["kind"] != "PrimarySegmentation" for e in hierarchy["containment"]
+    )
+    counts["hierarchy.boundaryBeliefs"] = len(
+        _array(_field(hierarchy, "boundaryBeliefs", "$.hierarchy"), "$.hierarchy.boundaryBeliefs")
+    )
+    trajectory = _object(_field(wire, "trajectory", "$"), "$.trajectory")
+    counts["trajectory.steps"] = len(
+        _array(_field(trajectory, "steps", "$.trajectory"), "$.trajectory.steps")
+    )
+    for key in ("featureRefs", "descriptors", "hypotheses"):
+        counts[key] = len(_array(_field(wire, key, "$"), key))
+    for key in ("featureSpaces", "sidecars", "sensoryProfiles"):
+        counts[key] = len(_object(_field(wire, key, "$"), key))
+    return {key: count for key, count in counts.items() if count}
+
+
+def _check_claims(
+    decoded: _DecodedTextArchive,
+    bindings: SourceNodeBindings,
+    memberships: tuple[ArchiveMembership, ...],
+) -> None:
+    """Each live claim has a unique identity and a traceable basis inside the recovered graph."""
+    live = list(bindings.claim_metadata.values())
+    live.extend(edge.meta for edge in memberships)
+    described = []
+    for segment in decoded.model.segments.values():
+        if segment.meta is not None:
+            live.append(segment.meta)
+        if isinstance(segment.summary, ScalaStated):
+            described.append(segment.summary.meta.id)
+    live_ids = {claim.id for claim in live}
+    if len(live_ids) != len(live) or live_ids.intersection(described):
+        raise ValueError("duplicate claim ID across archived graph records")
+    links: list[tuple[str, str]] = []
+    for claim in live:
+        if claim.status == "human-adjudicated":
+            raise ValueError(f"archive claim {claim.id!r} has no bound adjudicator")
+        premises = {p for e in claim.evidence for p in e.upstream}
+        if premises - live_ids:
+            raise ValueError(
+                f"archived claim {claim.id!r} cites premises outside the constructed graph"
+            )
+        if (
+            claim.status
+            in ("structurally-derived", "linguistically-entailed", "world-knowledge-inferred")
+            and not premises
+        ):
+            raise ValueError(f"inferred archive claim {claim.id!r} needs bound premises")
+        direct = any(s.end > s.start for e in claim.evidence for s in e.spans or ())
+        if not direct and (claim.status == "surface-explicit" or not premises):
+            raise ValueError(f"archived claim {claim.id!r} has no grounded text evidence")
+        links.extend((p, claim.id) for p in premises)
+    acyclic(links, "archive claim premises")
+
+
+def import_scala_source(
+    archive: bytes, *, export_permission: Literal["allowed", "denied"] = "denied"
+) -> ScalaSourceImport:
+    """Recover source occurrences, their primary nesting and summaries without any recall input."""
+    decoded = _decode_text_archive(archive)
+    model = decoded.model
+    archive_sha = sha256(archive).hexdigest()
+    doc = Document.create(model.story_id, "source", model.canonical_text)
+    nodes = build_source_nodes(decoded.wire["graph"], doc, decoded.units, decoded.endpoints)
+    account = RichAccount(
+        schema_version="storymodel.account/v5",
+        documents=(doc,),
+        units=(),
+        contexts=nodes.contexts,
+        entities=nodes.entities,
+        events=nodes.events,
+        states=nodes.states,
+        recipe=Recipe(name="scala-text-source/v1", input_sha256=(doc.sha256, archive_sha)),
+        export_permission=export_permission,
+    )
+    account_sha = digest(account.model_dump(mode="json"))
+    memberships, children = _memberships(decoded, nodes.bindings.situation_ids)
+    _check_claims(decoded, nodes.bindings, memberships)
+    groups = []
+    scopes: dict[str, Evidence] = {}
+    for key, segment in sorted(model.segments.items()):
+        if key not in children:
+            raise ValueError(f"archived primary segment {key!r} has no members")
+        groups.append(
+            HierarchyGroup.model_validate(
+                {"key": key, "kind": segment.kind.lower(), "members": tuple(children[key])}
+            )
+        )
+        scopes[key] = (text_support_for(segment.support, doc.id),)
+    hierarchy_spec = HierarchySpec(
+        schema_version="storymodel.hierarchy-spec/v2",
+        account_sha256=account_sha,
+        groups=tuple(groups),
+        group_supports=scopes,
+    )
+    hierarchy = build_hierarchy(account, hierarchy_spec)
+    request = ScalaSummaryImportRequest(
+        account_sha256=account_sha,
+        archive_sha256=archive_sha,
+        document=doc.id,
+        bindings=hierarchy.groups,
+        projection=SourceProjectionPolicy(
+            recipe="account-source-layers/v3", hierarchy=hierarchy_spec
+        ),
+    )
+    summaries = _apply_summary_bindings(account, model, request, hierarchy.groups, set())
+    return ScalaSourceImport(
+        account=account,
+        bindings=nodes.bindings,
+        primary_membership=memberships,
+        summaries=summaries,
+        archive_only=_archive_only(decoded.wire),
+    )
+
+
+def verify_scala_source(
+    archive: bytes,
+    result: ScalaSourceImport,
+    *,
+    export_permission: Literal["allowed", "denied"] = "denied",
+) -> ScalaSourceImport:
+    """Replay the account, crosswalk, graph membership and summaries against the original bytes."""
+    actual = _validate_instance(ScalaSourceImport, result)
+    expected = import_scala_source(archive, export_permission=export_permission)
+    if expected != actual:
+        raise ValueError("saved Scala source import differs from replay")
+    return expected

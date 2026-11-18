@@ -19,6 +19,7 @@ from storymodel.hierarchy import (
     HierarchyGroup,
     HierarchyRef,
     HierarchyResult,
+    HierarchySpec,
     SituationMembership,
     build_hierarchy,
     prepare_hierarchy,
@@ -279,6 +280,85 @@ def test_membership_refuses_a_same_document_gap_outside_its_parent_support():
         )
 
 
+def test_v2_declared_text_extent_can_be_wider_than_member_evidence_but_stays_input_bound():
+    account, _, rows = _source()
+    document = account.documents[0]
+    group = HierarchyGroup(
+        key="archived-scene", kind="scene", members=(HierarchyRef(kind="anchor", key=rows[0].id),)
+    )
+    v1 = prepare_hierarchy(account, (group,), completeness="partial", reason="legacy")
+    assert "group_supports" not in json.loads(v1.model_dump_json())
+    declared = prepare_hierarchy(
+        account,
+        (group,),
+        schema_version="storymodel.hierarchy-spec/v2",
+        group_supports={"archived-scene": (_support(document, 0, 8),)},
+        completeness="partial",
+        reason="archive retains the whole scene extent",
+    )
+    segment = build_hierarchy(account, declared).segments[0]
+    assert segment.evidence == (_support(document, 0, 8),)
+    assert declared.group_supports["archived-scene"] == (_support(document, 0, 8),)
+    with pytest.raises(ValueError, match="unknown hierarchy group"):
+        prepare_hierarchy(
+            account,
+            (group,),
+            schema_version="storymodel.hierarchy-spec/v2",
+            group_supports={"missing": (_support(document, 0, 2),)},
+            completeness="partial",
+            reason="bad key",
+        )
+    with pytest.raises(ValueError, match="requires hierarchy spec v2"):
+        HierarchySpec(
+            account_sha256=v1.account_sha256,
+            groups=(group,),
+            group_supports={"archived-scene": (_support(document, 0, 8),)},
+            completeness="partial",
+            reason="wrong version",
+        )
+    with pytest.raises(ValueError, match="requires hierarchy spec v2"):
+        prepare_hierarchy(
+            account,
+            (group,),
+            group_supports={"archived-scene": (_support(document, 0, 8),)},
+            completeness="partial",
+            reason="v1 preparation cannot discard declared support",
+        )
+    v1_schema_rule = {
+        "if": {
+            "anyOf": [
+                {
+                    "properties": {"schema_version": {"const": "storymodel.hierarchy-spec/v1"}},
+                    "required": ["schema_version"],
+                },
+                {"not": {"required": ["schema_version"]}},
+            ]
+        },
+        "then": {"not": {"required": ["group_supports"]}},
+    }
+    schema = HierarchySpec.model_json_schema()
+    nested = HierarchyResult.model_json_schema()["$defs"]["HierarchySpec"]
+    assert {key: schema[key] for key in v1_schema_rule} == v1_schema_rule
+    assert {key: nested[key] for key in v1_schema_rule} == v1_schema_rule
+    with pytest.raises(ValueError, match="requires hierarchy spec v2"):
+        build_hierarchy(
+            account,
+            v1.model_copy(
+                update={"group_supports": {"archived-scene": (_support(document, 0, 8),)}}
+            ),
+        )
+    foreign = Document.create("foreign-archive", "source", "AA BB CC")
+    with pytest.raises(ValueError, match="foreign document"):
+        prepare_hierarchy(
+            account,
+            (group,),
+            schema_version="storymodel.hierarchy-spec/v2",
+            group_supports={"archived-scene": (_support(foreign, 0, 2),)},
+            completeness="partial",
+            reason="foreign citation",
+        )
+
+
 def test_stale_account_binding_is_rejected_before_hierarchy_consumption():
     account, events, rows = _source()
     groups, memberships = _tree(events, rows)
@@ -430,6 +510,20 @@ def test_native_hierarchy_retains_interval_gaps_points_and_refuses_foreign_axis(
         TickInterval(start="20", end="25"),
     )
     assert segment.evidence[0].points == ("2", "10")
+    declared = prepare_hierarchy(
+        account,
+        (group,),
+        schema_version="storymodel.hierarchy-spec/v2",
+        group_supports={
+            "native": (
+                PlaybackSupport(source=media.id, intervals=(TickInterval(start="0", end="25"),)),
+            )
+        },
+    )
+    declared_segment = build_hierarchy(account, declared).segments[0]
+    assert declared_segment.evidence == (
+        PlaybackSupport(source=media.id, intervals=(TickInterval(start="0", end="25"),)),
+    )
     foreign = MediaSource(
         key="other-native",
         side=side,

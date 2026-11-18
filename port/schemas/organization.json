@@ -1187,10 +1187,34 @@
       "HierarchySpec": {
         "additionalProperties": false,
         "description": "Account-bound primary grouping; partial construction is distinct from a complete tree.",
+        "if": {
+          "anyOf": [
+            {
+              "properties": {
+                "schema_version": {
+                  "const": "storymodel.hierarchy-spec/v1"
+                }
+              },
+              "required": [
+                "schema_version"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "schema_version"
+                ]
+              }
+            }
+          ]
+        },
         "properties": {
           "schema_version": {
-            "const": "storymodel.hierarchy-spec/v1",
             "default": "storymodel.hierarchy-spec/v1",
+            "enum": [
+              "storymodel.hierarchy-spec/v1",
+              "storymodel.hierarchy-spec/v2"
+            ],
             "title": "Schema Version",
             "type": "string"
           },
@@ -1206,6 +1230,27 @@
             },
             "title": "Groups",
             "type": "array"
+          },
+          "group_supports": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Support"
+                  },
+                  {
+                    "$ref": "#/$defs/PlaybackSupport"
+                  }
+                ]
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "title": "Group Supports",
+            "type": "object"
           },
           "memberships": {
             "default": [],
@@ -1252,6 +1297,13 @@
         "required": [
           "account_sha256"
         ],
+        "then": {
+          "not": {
+            "required": [
+              "group_supports"
+            ]
+          }
+        },
         "title": "HierarchySpec",
         "type": "object"
       },
