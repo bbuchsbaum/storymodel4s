@@ -1464,7 +1464,23 @@ winner. Both implementations recognized the genuinely independent third provider
 
 The title rule carries the caller's attribution and the scope of the source document.
 An unestablished title and a missing title produce distinguishable abstentions. Neither
-turns an input filename into a searchable claim. Historical Scala summary-record import,
-the other claim-family resolution policies, and execution of new external readers remain
+turns an input filename into a searchable claim. Other claim-family resolution policies and execution of new external readers remain
 separate capabilities.
 [Resolution example](local-evidence.md#resolve-recorded-proposals) · [Production checks](../evidence/summary-production/README.md)
+
+
+### Reuse archived Scala summaries
+
+The text-model importer reads actual Scala segment records against an independently
+supplied Python source document and projection. Version 0.5 stores one resolved
+claim on the segment. Versions 0.6 and 0.7 distinguish the segment's own claim
+from the accepted description or its recorded gap. The receipt retains these original
+records, provider provenance, scores, alternatives and exact evidence coordinates.
+Coextensive or absent occurrences, unbound premises, unattributed adjudication and
+conflicts with an existing description remain visible to the caller.
+
+The numerical check imports JVM-authored models and retrieves the bound source row
+at lexical distance 0.5 for the selected description. Rival wording alone yields
+no hit, and every archived gap retains distance 0 for an exact support match.
+Importing the rest of the narrative graph and mapping cross-runtime premise IDs
+remain open. [Runnable import](local-evidence.md#import-a-scala-text-model-archive) · [Scala archive writers](../evidence/scala-summary-import/RERUN.md)

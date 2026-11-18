@@ -1,0 +1,23 @@
+{
+  "schema": "storymodel4s/segment-summary-canonical-archives/v1",
+  "sourceCommit": "14f713ad469e24ca567b7a0d8e17c21f6392ed90",
+  "producer": "SegmentSummaryArchiveJvmEvidence.scala",
+  "archives": {
+    "stated": {
+      "file": "model-0.7.0-stated.json",
+      "sha256": "57edfa9424bb435289bfdf294a22c0449e4ef8963dc17084f611f8fbd20f23db"
+    },
+    "not-proposed": {
+      "file": "model-0.7.0-not-proposed.json",
+      "sha256": "9b1ac45718ed123e8371a32011ed99e75ecf19c17a9582153ed523517096a88a"
+    },
+    "not-accepted": {
+      "file": "model-0.7.0-not-accepted.json",
+      "sha256": "fd415ba480a5bbec2538bc7dec037bbc415076f7315cdc42499f9085075844ac"
+    },
+    "not-emitted": {
+      "file": "model-0.7.0-not-emitted.json",
+      "sha256": "1c5a2d2751cff858c87d372d53e1dbd58874cef95b5267fa5d8ab4347083f33e"
+    }
+  }
+}

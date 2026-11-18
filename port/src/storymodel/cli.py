@@ -399,6 +399,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     friends.add_argument("study")
     friends.add_argument("--output")
+    for name in ("import-scala-summaries", "verify-scala-summaries"):
+        imported = commands.add_parser(
+            name, help="bind Scala text-model summaries to a source account"
+        )
+        imported.add_argument("account")
+        imported.add_argument("archive")
+        imported.add_argument("--spec", help="snapshot-bound document and segment bindings")
+        if name.startswith("verify-"):
+            imported.add_argument("result")
+        imported.add_argument("--output")
     for name in ("feature-windows", "verify-feature-windows"):
         features = commands.add_parser(name, help="measure lexical features in recording windows")
         features.add_argument("plan")
@@ -2385,6 +2395,35 @@ def main(argv: list[str] | None = None) -> int:
                 )
             else:
                 emit(feature_result, args.output)
+        elif args.command in ("import-scala-summaries", "verify-scala-summaries"):
+            from .scala_summary_import import ScalaSummaryImportRequest, import_scala_summaries
+
+            imported_source = read_supported_account(Path(args.account))
+            exporting = args.command == "import-scala-summaries"
+            if exporting and imported_source.export_permission != "allowed":
+                raise PermissionError("producer denies Scala summary export")
+            import_request = (
+                ScalaSummaryImportRequest.model_validate_json(
+                    canonical(strict_json(Path(args.spec).read_bytes()))
+                )
+                if args.spec
+                else None
+            )
+            imported_summaries = import_scala_summaries(
+                imported_source, Path(args.archive).read_bytes(), import_request
+            )
+            imported_payload = imported_summaries.model_dump(mode="json")
+            if exporting:
+                emit(imported_payload, args.output)
+            else:
+                if canonical(strict_json(Path(args.result).read_bytes())) != canonical(
+                    imported_payload
+                ):
+                    raise ValueError("saved Scala summary import differs from replay")
+                emit(
+                    {"valid": True, "archive_sha256": imported_summaries.archive_sha256},
+                    args.output,
+                )
         elif args.command in (
             "surface-windows",
             "verify-surface-windows",

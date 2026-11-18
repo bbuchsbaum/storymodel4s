@@ -177,6 +177,61 @@ storymodel story-title source.json title-request.json --output title-result.json
 storymodel verify-story-title source.json title-request.json title-result.json
 ```
 
+### Import a Scala text-model archive
+
+A Python source account can reuse accepted summaries and recorded gaps from an existing
+Scala model. The following example uses a small JVM-written archive from
+`port/evidence/scala-summary-import/`. Run it from `port/`. The example source has one
+six-character row. In a study, supply the source account and primary hierarchy that
+you already use for recall alignment.
+
+```python
+from pathlib import Path
+
+from storymodel import make_account
+from storymodel.model import Document, Span, Support, Unit
+from storymodel.scala_summary_import import import_scala_summaries, verify_scala_summary_import
+
+archive = Path("evidence/scala-summary-import/model-0.7.0-stated.json").read_bytes()
+document = Document.create("example-edition", "source", "anchor")
+row = Unit(kind="row", support=Support(document=document.id, spans=(Span(start=0, end=6),)))
+source = make_account((document,), units=(row,), export_permission="allowed")
+imported = import_scala_summaries(source, archive)
+assert imported.segments[0].status == "imported"
+assert imported.projection.policy.summaries.entries[row.id].text == "violetmarker"
+verify_scala_summary_import(source, archive, imported)
+```
+
+Use `imported.projection.policy` as the projection in `LocalEvidenceSpec`. The
+import verifies the archive's raw and canonical source checksums, matches canonical
+text to a source document, and compares exact UTF-16 coverage, including internal
+gaps. It matches automatically only when that coverage identifies a single segment
+on each side. The receipt calls this `unique-support`: a declared geometric matching
+rule, without any claim that independently curated labels mean the same thing.
+
+For a repeated edition, a generated hierarchy or coextensive segments, supply
+`ScalaSummaryImportRequest.for_source(source, archive, document=document.id,
+projection=policy, bindings={scala_segment_id: python_segment_id})`. An explicit
+binding must still agree on the document, support and relative ancestry of all
+matched segments. Unmatched or ambiguous records remain in `imported.segments`.
+An existing Python description survives a conflicting import.
+
+Each row retains the archived segment, including its claim metadata, evidence
+identifiers and units. A stated summary can enter scoring with direct text evidence.
+Claims citing upstream Scala IDs or requiring an identifiable human adjudicator
+remain inspectable until those identities can be bound. They do not become empty
+summaries. The importer checks the source, atlas and segment records it consumes.
+Unrelated graph layers retain their Scala validation boundary.
+
+```sh
+storymodel import-scala-summaries source.json model.json --output imported.json
+storymodel verify-scala-summaries source.json model.json imported.json
+```
+
+Pass `--spec bindings.json` to both commands for an explicit import request.
+
+### Lexical retrieval
+
 The shared lexical implementation carries Scala's simple code-point lowercasing, Unicode
 letter/digit tokenization, possessive removal, 90 stopwords, 126 irregular forms, Porter
 stemming and final-y rule. Python avoids recursive consonant evaluation on long y runs.
