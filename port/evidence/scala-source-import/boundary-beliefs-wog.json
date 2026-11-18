@@ -1,0 +1,16 @@
+{
+  "schema": "storymodel.boundary-beliefs-wog/v1",
+  "candidateCount": 9,
+  "positiveTextSupportCount": 150,
+  "candidates": [
+    {"afterUnit": "story:e4b036101a7a:s3", "ordinal": 3, "offset": 124, "level": 1, "rawScore": 0.7, "endingSegments": ["wog:seg:sc1a-hunting"], "interiorSegments": []},
+    {"afterUnit": "story:e4b036101a7a:s7", "ordinal": 7, "offset": 323, "level": 1, "rawScore": 0.6, "endingSegments": ["wog:seg:sc1b-war-cries"], "interiorSegments": []},
+    {"afterUnit": "story:e4b036101a7a:s9", "ordinal": 9, "offset": 430, "level": 2, "rawScore": 0.9, "endingSegments": ["wog:seg:ep1-river"], "interiorSegments": []},
+    {"afterUnit": "story:e4b036101a7a:s18", "ordinal": 18, "offset": 780, "level": 1, "rawScore": 0.8, "endingSegments": ["wog:seg:sc2a-invitation"], "interiorSegments": []},
+    {"afterUnit": "story:e4b036101a7a:s22", "ordinal": 22, "offset": 982, "level": 1, "rawScore": 0.9, "endingSegments": ["wog:seg:sc2b-parting"], "interiorSegments": []},
+    {"afterUnit": "story:e4b036101a7a:s25", "ordinal": 25, "offset": 1098, "level": 1, "rawScore": 0.3, "endingSegments": [], "interiorSegments": ["wog:seg:sc2c-journey-battle"]},
+    {"afterUnit": "story:e4b036101a7a:s29", "ordinal": 29, "offset": 1317, "level": 2, "rawScore": 0.95, "endingSegments": ["wog:seg:ep2-expedition"], "interiorSegments": []},
+    {"afterUnit": "story:e4b036101a7a:s36", "ordinal": 36, "offset": 1613, "level": 1, "rawScore": 0.8, "endingSegments": ["wog:seg:sc3a-retreat"], "interiorSegments": []},
+    {"afterUnit": "story:e4b036101a7a:s43", "ordinal": 43, "offset": 1987, "level": 1, "rawScore": 0.85, "endingSegments": ["wog:seg:sc3b-recounting"], "interiorSegments": []}
+  ]
+}

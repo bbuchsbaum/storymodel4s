@@ -178,6 +178,7 @@ The JVM's comparison table contains only IDs, coordinates and measurements.
 out=$(mktemp -d)
 java --class-path "$classpath" "$evidence/BoundaryBeliefsJvm.java" \
   "$out/model.json" "$out/jvm.json"
+cmp "$out/jvm.json" "$evidence/boundary-beliefs-wog.json"
 storymodel inspect-scala-boundaries "$out/model.json" --allow-export --output "$out/python.json"
 storymodel verify-scala-boundaries "$out/model.json" "$out/python.json"
 ```
