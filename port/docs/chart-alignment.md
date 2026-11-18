@@ -148,3 +148,30 @@ supplies a label for the discontinuous text. A selected child can supply a frame
 its holder evidence even when the holding predicate was not selected as a situation.
 If a holder argument lacks a recognized role or an unambiguous mention, the holder
 proposal records the gap. Other accepted participants keep their evidence.
+
+## Role-exchange gate
+
+Local evidence spec v4 compares whole, case-normalized labels on the same full predicate.
+A reversal requires two distinct labels to move in opposite directions between agent and
+patient. A filler observed in both roles cannot establish either move. The member receipt
+names the labels that moved and records missing roles or predicates separately. If both
+occurrences have charts, their existing proposition comparison supplies the gate. The v4
+graph rule also applies to uncovered members in a partially charted scene. Versions 1–3
+replay the original token-overlap rule, which can flag identical reflexive events.
+
+The example constructs one source and three independent recalls of the same abstract
+text, `AA PP BB`. It retrieves candidates without supplied targets, prices them, and
+decodes each recall. Run these commands from the port directory.
+
+```sh
+python examples/chart_role_alignment.py data/chart-role-alignment
+cd data/chart-role-alignment
+storymodel verify-chart-construction swapped-base.json swapped-charts.json swapped-plan.json swapped-construction.json
+storymodel verify-account-inference source.json swapped.json swapped-spec.json swapped-inference.json
+```
+
+All three recalls have lexical distance zero from the source situation. With both roles
+retained, the decoded source situation has no distortion facet. Swapping them records
+`aa` moving from agent to patient and `bb` from patient to agent, and the decoded state
+carries `role-reversal`. Omitting the patient records `incomplete-roles` and leaves the
+source situation eligible. Eligibility means the supplied evidence permits a match.

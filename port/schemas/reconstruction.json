@@ -1699,7 +1699,8 @@
             "enum": [
               "storymodel.local-evidence/v1",
               "storymodel.local-evidence/v2",
-              "storymodel.local-evidence/v3"
+              "storymodel.local-evidence/v3",
+              "storymodel.local-evidence/v4"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -1779,6 +1780,17 @@
             },
             "title": "Facets",
             "type": "array"
+          },
+          "role_exchange": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoleExchange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -2244,6 +2256,46 @@
           "candidates_seen"
         ],
         "title": "RetrievalRow",
+        "type": "object"
+      },
+      "RoleExchange": {
+        "additionalProperties": false,
+        "description": "Whole labels observed exclusively in opposite roles for the same predicate.",
+        "properties": {
+          "status": {
+            "enum": [
+              "exchanged",
+              "no-exchange",
+              "incomplete-roles",
+              "different-predicate",
+              "missing-predicate"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "agent_to_patient": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Agent To Patient",
+            "type": "array"
+          },
+          "patient_to_agent": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Patient To Agent",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RoleExchange",
         "type": "object"
       },
       "SemanticLink": {

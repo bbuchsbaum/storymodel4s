@@ -10,7 +10,7 @@ import math
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 from functools import cache
 from typing import Annotated, Literal, Protocol, Self
@@ -216,6 +216,14 @@ class LocalEvidenceSpec(Model):
             "allOf": [
                 {
                     "if": {
+                        "properties": {
+                            "schema_version": {"const": "storymodel.local-evidence-spec/v1"}
+                        }
+                    },
+                    "then": {"properties": {"charts": {"type": "null"}}},
+                },
+                {
+                    "if": {
                         "required": ["schema_version"],
                         "properties": {
                             "schema_version": {
@@ -227,7 +235,6 @@ class LocalEvidenceSpec(Model):
                         },
                     },
                     "then": {"required": ["charts"], "properties": {"charts": {"type": "object"}}},
-                    "else": {"properties": {"charts": {"type": "null"}}},
                 },
                 {
                     "if": {
@@ -240,7 +247,24 @@ class LocalEvidenceSpec(Model):
                         "required": ["structural"],
                         "properties": {"structural": {"type": "object"}},
                     },
-                    "else": {"properties": {"structural": {"type": "null"}}},
+                },
+                {
+                    "if": {
+                        "required": ["structural"],
+                        "properties": {"structural": {"type": "object"}},
+                    },
+                    "then": {
+                        "required": ["schema_version", "charts"],
+                        "properties": {
+                            "schema_version": {
+                                "enum": [
+                                    "storymodel.local-evidence-spec/v3",
+                                    "storymodel.local-evidence-spec/v4",
+                                ]
+                            },
+                            "charts": {"type": "object"},
+                        },
+                    },
                 },
             ]
         }
@@ -250,6 +274,7 @@ class LocalEvidenceSpec(Model):
         "storymodel.local-evidence-spec/v1",
         "storymodel.local-evidence-spec/v2",
         "storymodel.local-evidence-spec/v3",
+        "storymodel.local-evidence-spec/v4",
     ] = "storymodel.local-evidence-spec/v1"
     units: Annotated[tuple[RecallSelection, ...], Field(min_length=1)]
     projection: SourceProjectionPolicy = Field(default_factory=SourceProjectionPolicy)
@@ -266,14 +291,20 @@ class LocalEvidenceSpec(Model):
 
     @model_validator(mode="after")
     def unique_inputs(self) -> Self:
-        if (self.charts is not None) != (
-            self.schema_version != "storymodel.local-evidence-spec/v1"
-        ):
-            raise ValueError("chart evidence requires a chart-enabled v2 or v3 local evidence spec")
-        if (self.structural is not None) != (
-            self.schema_version == "storymodel.local-evidence-spec/v3"
-        ):
-            raise ValueError("a structural program requires a v3 local evidence spec")
+        if self.schema_version == "storymodel.local-evidence-spec/v4":
+            if self.structural is not None and self.charts is None:
+                raise ValueError("a structural program requires chart evidence")
+        else:
+            if (self.charts is not None) != (
+                self.schema_version != "storymodel.local-evidence-spec/v1"
+            ):
+                raise ValueError(
+                    "chart evidence requires a chart-enabled v2 or v3 local evidence spec"
+                )
+            if (self.structural is not None) != (
+                self.schema_version == "storymodel.local-evidence-spec/v3"
+            ):
+                raise ValueError("a structural program requires a v3 local evidence spec")
         if len({u.unit for u in self.units}) != len(self.units):
             raise ValueError("duplicate recall selection")
         if self.semantic == "lexical" and self.semantic_cells:
@@ -302,12 +333,45 @@ class RetrievalRow(Model):
     candidates_seen: Annotated[int, Field(ge=0)]
 
 
+class RoleExchange(Model):
+    """Whole labels observed exclusively in opposite roles for the same predicate."""
+
+    status: Literal[
+        "exchanged", "no-exchange", "incomplete-roles", "different-predicate", "missing-predicate"
+    ]
+    agent_to_patient: tuple[Name, ...] = ()
+    patient_to_agent: tuple[Name, ...] = ()
+
+    @model_validator(mode="after")
+    def consistent_exchange(self) -> Self:
+        forward, backward = self.agent_to_patient, self.patient_to_agent
+        for labels in (forward, backward):
+            if tuple(sorted(set(labels))) != labels:
+                raise ValueError("role exchange labels must be unique and ordered")
+        if set(forward).intersection(backward):
+            raise ValueError("one label cannot establish both directions of exchange")
+        if (self.status == "exchanged") != bool(forward and backward):
+            raise ValueError("an exchange requires witnessed movement in both directions")
+        if self.status in ("missing-predicate", "different-predicate") and (forward or backward):
+            raise ValueError("role exchange witnesses require a common predicate")
+        return self
+
+
 class MemberGate(Model):
     """Retain which actual leaves engaged a segment and why they contradicted recall."""
 
     target: Name
     engaged: bool
     facets: tuple[Facet, ...]
+    role_exchange: RoleExchange | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def consistent_role_gate(self) -> Self:
+        if self.role_exchange is not None and (
+            (self.role_exchange.status == "exchanged") != ("role-reversal" in self.facets)
+        ):
+            raise ValueError("role reversal must agree with the recorded exchange")
+        return self
 
 
 class LocalCell(Model):
@@ -337,6 +401,7 @@ class LocalEvidenceResult(Model):
         "storymodel.local-evidence/v1",
         "storymodel.local-evidence/v2",
         "storymodel.local-evidence/v3",
+        "storymodel.local-evidence/v4",
     ] = "storymodel.local-evidence/v1"
     source_sha256: Digest
     recall_sha256: Digest
@@ -393,6 +458,13 @@ class RefinedAccountInference(Model):
 
 
 @dataclass(frozen=True)
+class _RoleLabels:
+    predicate: str
+    agents: frozenset[str]
+    patients: frozenset[str]
+
+
+@dataclass(frozen=True)
 class _Content:
     predicate: str | None
     participants: tuple[tuple[str, frozenset[str]], ...]
@@ -401,6 +473,7 @@ class _Content:
     modality: str
     lemmas: frozenset[str]
     sensory: frozenset[str] = frozenset()
+    role_labels: _RoleLabels | None = None
 
     def role(self, name: str) -> frozenset[str]:
         # All same-role participants, not whichever happened to be serialized first.
@@ -418,6 +491,7 @@ def _situation_content(
     labels: dict[str, str],
     contexts: dict[str, str],
     documents: dict[str, str],
+    distinct_roles: bool,
 ) -> _Content:
     participants = tuple(
         sorted(
@@ -456,11 +530,44 @@ def _situation_content(
         if isinstance(situation, State)
         else "unknown",
         stem_set(text),
+        role_labels=_RoleLabels(
+            predicate=full_predicate.strip(),
+            agents=frozenset(
+                lower(labels[p.entity]).strip() for p in situation.participants if p.role == "agent"
+            )
+            - {""},
+            patients=frozenset(
+                lower(labels[p.entity]).strip()
+                for p in situation.participants
+                if p.role == "patient"
+            )
+            - {""},
+        )
+        if distinct_roles
+        else None,
     )
 
 
-def _contradictions(unit: _Content, target: _Content) -> tuple[Facet, ...]:
-    same_predicate = unit.predicate is not None and unit.predicate == target.predicate
+def _role_exchange(unit: _RoleLabels | None, target: _RoleLabels | None) -> RoleExchange:
+    if unit is None or target is None or not unit.predicate or not target.predicate:
+        return RoleExchange(status="missing-predicate")
+    if unit.predicate != target.predicate:
+        return RoleExchange(status="different-predicate")
+    # A shared label in both roles cannot distinguish retention from exchange.
+    forward = sorted((target.agents - target.patients) & (unit.patients - unit.agents))
+    backward = sorted((target.patients - target.agents) & (unit.agents - unit.patients))
+    if forward and backward:
+        status: Literal["exchanged", "no-exchange", "incomplete-roles"] = "exchanged"
+    elif not all((target.agents, target.patients, unit.agents, unit.patients)):
+        status = "incomplete-roles"
+    else:
+        status = "no-exchange"
+    return RoleExchange(
+        status=status, agent_to_patient=tuple(forward), patient_to_agent=tuple(backward)
+    )
+
+
+def _historical_reversal(unit: _Content, target: _Content, same_predicate: bool) -> bool:
     ua, up, ta, tp = (
         unit.role("agent"),
         unit.role("patient"),
@@ -468,9 +575,15 @@ def _contradictions(unit: _Content, target: _Content) -> tuple[Facet, ...]:
         target.role("patient"),
     )
     pa, aa, ap, pp = bool(up & ta), bool(ua & ta), bool(ua & tp), bool(up & tp)
-    reversed_roles = (pa and bool(ua) and not aa) or (ap and bool(up) and not pp)
+    one_inverted = (pa and bool(ua) and not aa) or (ap and bool(up) and not pp)
+    return (pa and ap) or (one_inverted and same_predicate)
+
+
+def _contradictions(
+    unit: _Content, target: _Content, same_predicate: bool, reversed_roles: bool
+) -> tuple[Facet, ...]:
     facets: list[Facet] = []
-    if (pa and ap) or (reversed_roles and same_predicate):
+    if reversed_roles:
         facets.append("role-reversal")
     if (
         same_predicate
@@ -825,8 +938,9 @@ def _prepare_account_content(
     source_docs = {d.id: d.text for d in source.documents}
     source_labels = {e.id: e.label for e in source.entities}
     source_contexts: dict[str, str] = {c.id: c.kind for c in source.contexts}
+    distinct_roles = spec.schema_version == "storymodel.local-evidence-spec/v4"
     targets = {
-        key: _situation_content(s, source_labels, source_contexts, source_docs)
+        key: _situation_content(s, source_labels, source_contexts, source_docs, distinct_roles)
         for key, s in source_situations.items()
     }
     children: dict[str, list[str]] = defaultdict(list)
@@ -922,21 +1036,15 @@ def _prepare_account_content(
             situation = available[0] if available else None
         unit_text = _text((text_support(unit.support),), recall_docs)
         content = (
-            _situation_content(situation, recall_labels, recall_contexts, recall_docs)
+            _situation_content(
+                situation, recall_labels, recall_contexts, recall_docs, distinct_roles
+            )
             if situation is not None
             else _Content(None, (), "narrated", "unknown", "unknown", stem_set(unit_text))
         )
         # Unit-local text remains available even when the selected graph covers only part of it.
         sensory = frozenset(sensory_by_unit.get(unit.id, ()))
-        content = _Content(
-            content.predicate,
-            content.participants,
-            content.context,
-            content.polarity,
-            content.modality,
-            content.lemmas | stem_set(unit_text),
-            sensory,
-        )
+        content = replace(content, lemmas=content.lemmas | stem_set(unit_text), sensory=sensory)
         unit_content[unit.id] = content, situation.id if situation else None
 
     return _AccountContent(projection, targets, leaves, unit_content, semantic_table)
@@ -960,14 +1068,31 @@ def _member_comparison(
     recall_chart: ChartObservation | None,
     source_chart: ChartObservation | None,
     order_free: bool,
+    distinct_roles: bool,
     measure_structure: Callable[[str, str], StructuralEstimate] | None,
 ) -> tuple[MemberGate, ComparedMember | None]:
-    facets = _contradictions(unit, target)
-    if recall_chart is None or source_chart is None:
-        engaged = bool(facets) or (
-            unit.predicate is not None and unit.predicate == target.predicate
+    use_graph = recall_chart is None or source_chart is None
+    exchange = None
+    if distinct_roles:
+        ur, tr = unit.role_labels, target.role_labels
+        same_predicate = (
+            ur is not None
+            and tr is not None
+            and bool(ur.predicate)
+            and ur.predicate == tr.predicate
         )
-        return MemberGate(target=member, engaged=engaged, facets=facets), None
+        if use_graph:
+            exchange = _role_exchange(ur, tr)
+        reversed_roles = exchange is not None and exchange.status == "exchanged"
+    else:
+        same_predicate = unit.predicate is not None and unit.predicate == target.predicate
+        reversed_roles = use_graph and _historical_reversal(unit, target, same_predicate)
+    facets = _contradictions(unit, target, same_predicate, reversed_roles)
+    if recall_chart is None or source_chart is None:
+        engaged = bool(facets) or same_predicate
+        return MemberGate(
+            target=member, engaged=engaged, facets=facets, role_exchange=exchange
+        ), None
     report = compare_charts(recall_chart.chart, source_chart.chart, order_free=order_free)
     if len(report.gate_readings) != 1:
         raise AmbiguousChartGates(unit_id, member, report)
@@ -1157,6 +1282,7 @@ def _price_account_rows(
                 recall_chart,
                 source_charts.get(member),
                 reference is not None,
+                spec.schema_version == "storymodel.local-evidence-spec/v4",
                 structural_measure if program is not None else None,
             )
 
@@ -1256,7 +1382,9 @@ def _derive_local_evidence(
         ),
     )
     return LocalEvidenceResult(
-        schema_version="storymodel.local-evidence/v3"
+        schema_version="storymodel.local-evidence/v4"
+        if spec.schema_version == "storymodel.local-evidence-spec/v4"
+        else "storymodel.local-evidence/v3"
         if spec.structural is not None
         else "storymodel.local-evidence/v2"
         if spec.charts
