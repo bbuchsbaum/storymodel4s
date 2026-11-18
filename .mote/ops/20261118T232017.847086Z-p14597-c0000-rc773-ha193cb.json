@@ -1,0 +1,1 @@
+{"actor":"codex-archive-threads","entity":"port-archive-threads","kind":"reserve_open","mode":"exclusive","op":"20261118T232017.847086Z-p14597-c0000-rc773-ha193cb","paths":["port/tests/test_scala_source_import.py"],"reservation_id":"rv-01M7RFC1NQB9TT47HD5JEWHGM0","ts":"2026-11-18T23:20:17.847086Z","ttl_s":3600,"v":2}
