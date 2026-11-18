@@ -7,12 +7,13 @@ from test_chart_placement import specimen
 from test_interview_chart_projection import inputs
 
 from storymodel.accounts import make_account
+from storymodel.amr import decode_penman
 from storymodel.chart_construction import (
     ChartConstructionPlan,
     SituationSelection,
     construct_chart_situations,
 )
-from storymodel.chart_evidence import AccountCharts, project_situation_charts
+from storymodel.chart_evidence import AccountCharts, ChartObservation, project_situation_charts
 from storymodel.model import Document, Span, Support, Unit
 from storymodel.parser_replay import ParserOccurrence, replay_parser
 from storymodel.proposition import Polarity
@@ -165,19 +166,61 @@ def test_unplaced_content_creates_no_graph_claim_or_upgrade():
 def test_distinct_embedding_predicates_sharing_one_marker_do_not_fuse_their_contexts():
     graph, charts, obs = signed(
         "A B C X Y",
-        [("A", "desire", "B"), ("C", "desire", "Y")],
-        {k: "positive" for k in "ABCY"},
-        omit=("A", "C"),
-        extra=((("A", "C"), 0, 1),),
+        [("A", "belief", "B"), ("A", "belief", "C"), ("B", "desire", "X"), ("C", "desire", "Y")],
+        {k: "positive" for k in "ABCXY"},
+        omit=("B", "C"),
+        extra=((("B", "C"), 2, 3),),
     )
     with pytest.raises(ValueError, match="indistinguishable contexts"):
-        construct_chart_situations(graph, charts, plan(obs, ("B", "event"), ("Y", "event")))
+        construct_chart_situations(graph, charts, plan(obs, ("X", "event"), ("Y", "event")))
 
 
-def test_quoted_siblings_share_one_reported_frame_without_an_invented_speaker():
-    graph, charts, obs = signed("“A B”", [], {"A": "positive", "B": "positive"})
-    output = construct_chart_situations(graph, charts, plan(obs, ("A", "event"), ("B", "event")))
+def test_quotation_only_reports_one_unassessed_speaker():
+    graph, charts, obs = signed("“A B”", [], {"A": "positive"})
+    output = construct_chart_situations(graph, charts, plan(obs, ("A", "event")))
     _, reported = output.account.contexts
     assert reported.kind == "reported" and reported.evidence[0].spans == (Span(start=0, end=5),)
-    assert [e.context for e in output.account.events] == [reported.id, reported.id]
-    assert all(r.placement.result.steps[0].holder_status == "unassessed" for r in output.rows)
+    assert output.account.events[0].context == reported.id
+    assert output.rows[0].placement.result.steps[0].holder_status == "unassessed"
+
+
+def amr_specimen(penman):
+    graph, charts, _ = specimen("A B C", [])
+    (previous,) = charts.observations
+    chart, _ = decode_penman(penman)
+    obs = ChartObservation(
+        owner=previous.owner,
+        support=previous.support,
+        producer=previous.producer,
+        receipt_sha256=previous.receipt_sha256,
+        chart=chart,
+        alignments=tuple(a for a in previous.alignments if a.target[0] in chart.concepts),
+    )
+    return graph, AccountCharts(account_sha256=charts.account_sha256, observations=(obs,)), obs.id
+
+
+@pytest.mark.parametrize(
+    ("penman", "selected", "reason"),
+    [
+        ("(A / go-02 :mode imperative)", "A", "unrepresentable-clause-mode"),
+        ("(A / go-02 :mode interrogative)", "A", "unrepresentable-clause-mode"),
+        ("(A / want-01 :ARG1 (B / go-02) :mode imperative)", "B", "unrepresentable-clause-mode"),
+        ("(A / leave-01 :condition (B / rain-01))", "A", "unrepresentable-conditional"),
+        ("(A / leave-01 :condition (B / rain-01))", "B", "unrepresentable-conditional"),
+        ("(A / leave-01 :purpose (B / avoid-01))", "B", "unresolved-governing-context"),
+        ("(A / go-02 :ARG0 (B / amr-unknown))", "A", "unresolved-question-or-choice"),
+    ],
+)
+def test_overt_nonassertive_scope_never_creates_facts_or_orphan_frames(penman, selected, reason):
+    graph, charts, obs = amr_specimen(penman)
+    result = construct_chart_situations(graph, charts, plan(obs, (selected, "event")))
+    assert result.rows[0].refusal == reason
+    assert result.account == graph and result.rows[0].contexts == ()
+
+
+def test_purpose_leaves_its_independently_asserted_main_clause_admissible():
+    graph, charts, obs = amr_specimen("(A / leave-01 :purpose (B / avoid-01))")
+    result = construct_chart_situations(graph, charts, plan(obs, ("A", "event"), ("B", "event")))
+    assert [row.refusal for row in result.rows] == [None, "unresolved-governing-context"]
+    assert [event.predicate for event in result.account.events] == ["leave"]
+    assert result.account.events[0].context == graph.contexts[0].id

@@ -108,3 +108,11 @@ and recall-unit observations can construct situations. Event readings require po
 predicate polarity; property readings are state-only and retain their declared polarity.
 Unknown or negative embedding predicates, pre-existing overlapping situation evidence,
 and unsupported concept kinds remain recorded refusals rather than claims.
+
+Construction v1 requires the selected predicate to be the chart focus or to reach it
+through explicit embedding edges. A purpose clause alone supplies no evidence that its
+event occurred. For example, construction can admit the departure in a departure with
+a stated purpose while it refuses to assert that the purpose was achieved. A marked
+command or question, an unresolved question or choice node, and a conditional whose
+two branches the graph cannot express also produce explicit refusals. The chart and
+its placement remain available for inspection in each case.

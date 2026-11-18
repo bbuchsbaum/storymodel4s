@@ -27,7 +27,7 @@ from .model import (
     Support,
     text_evidence,
 )
-from .proposition import ConceptKind, Polarity
+from .proposition import ConceptKind, NodeTarget, Polarity
 from .quotation import scan_quotations
 from .rich_account import (
     SupportedAccount,
@@ -117,13 +117,40 @@ def _refusal(
         selection.kind == "state" and kind == ConceptKind.PROPERTY
     ):
         return "unsupported-concept-kind"
+    steps = [s.embedding for s in placement.result.steps if isinstance(s, EmbeddedStep)]
+    path = [e.container for e in steps] + [selection.concept]
+    if path[0] != chart.focus:
+        # Unrecognized complements (e.g. purpose) have no embedding step. An empty
+        # path for such a predicate is insufficient evidence of narrated assertion.
+        return "unresolved-governing-context"
+    governed = set(path)
+    if any(
+        c.kind == ConceptKind.SPECIAL and c.lemma in ("amr-unknown", "amr-choice")
+        for c in chart.concepts.values()
+    ):
+        return "unresolved-question-or-choice"
+    links = {(e.container, e.content) for e in steps}
+    for rel in chart.relations:
+        role = rel.role.source
+        if rel.from_id in governed and role.tag == "named":
+            if role.value == "mode":
+                return "unrepresentable-clause-mode"
+            if role.value == "condition":
+                # The condition constrains its consequent too. A child-only frame
+                # would still admit the consequent as a fact of its parent world.
+                return "unrepresentable-conditional"
+            if role.value == "polarity":
+                return "unresolved-polarity-marker"
+        if (
+            isinstance(rel.to, NodeTarget)
+            and rel.to.id in governed
+            and chart.concepts[rel.from_id].kind == ConceptKind.PREDICATE
+            and (rel.from_id, rel.to.id) not in links
+        ):
+            return "unresolved-governing-context"
     if selection.kind == "event" and chart.polarity_of(selection.concept) != Polarity.POSITIVE:
         return "unrepresentable-event-polarity"
-    if any(
-        chart.polarity_of(s.embedding.container) != Polarity.POSITIVE
-        for s in placement.result.steps
-        if isinstance(s, EmbeddedStep)
-    ):
+    if any(chart.polarity_of(edge.container) != Polarity.POSITIVE for edge in steps):
         return "unaffirmed-embedding"
     return None
 
