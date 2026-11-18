@@ -307,3 +307,49 @@ The importer reuses the primary hierarchy and the ordinary thread request.
 This avoids adding auxiliary edges to the primary tree, which would change
 ancestry and influence recall alignment. Existing source receipts through v4
 replay under the original import rules.
+
+### Inspect a Scala archive's candidate boundaries
+
+A Scala text model records a candidate after a specific surface unit, at a
+specific hierarchy level. The selected primary segments have their own text
+supports. You can compare the two directly from a 0.5.0–0.7.0 text archive,
+including archives whose situations have yet to be reconstructed in Python.
+
+```python
+from pathlib import Path
+from storymodel.scala_archive_boundaries import inspect_scala_boundaries
+
+archive = Path("evidence/scala-source-import/boundary-beliefs-0.7.0.json")
+report = inspect_scala_boundaries(archive.read_bytes())
+for candidate in report.candidates:
+    print(candidate.after_unit.id, candidate.level, candidate.raw_score,
+          candidate.ending_segments, candidate.continuing_segments)
+```
+
+For each candidate, the report preserves the original unit ID, kind, ordinal,
+UTF-16 span, level, raw score, reported calibration value and citations. Two
+readings after the same unit retain their positions in producer order. The
+historical field `reported_calibrated` can be absent or zero. The wire format
+supplies no calibration model, so this field stays separate from Python claim
+credence. Upstream IDs in the evidence are recorded as the producer supplied them.
+
+The comparison uses the unit's exclusive end. A same-level segment matches
+when a positive-length piece of its support reaches the cut from the left.
+If its final supported text ends there, its ID appears in `ending_segments`.
+If it has further supported text, its ID appears in `continuing_segments`.
+A gap between pieces can leave both lists empty. Different segments can end
+and continue at the same cut. A segment end at the end of a document is still
+an end. These are geometric observations; the archive supplies no decision
+flag or selection threshold.
+
+```sh
+archive=evidence/scala-source-import/boundary-beliefs-0.7.0.json
+out=$(mktemp -d)
+storymodel inspect-scala-boundaries "$archive" --allow-export --output "$out/report.json"
+storymodel verify-scala-boundaries "$archive" "$out/report.json"
+```
+
+The archive hash and original segment IDs also let you join a report to the
+source importer's segment records from the same archive. The inspector reads
+the hierarchy's original beliefs once. It does not count copies embedded in
+trajectory steps as additional observations.

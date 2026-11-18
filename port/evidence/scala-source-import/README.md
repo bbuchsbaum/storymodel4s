@@ -133,3 +133,56 @@ java --class-path "$classpath" "$evidence/ThreadMemberships.java" \
   "$evidence/summary-premises-0.7.0.json" reproduced.json
 cmp reproduced.json "$evidence/thread-memberships-0.7.0.json"
 ```
+
+## Boundary beliefs
+
+`boundary-beliefs-0.7.0.json` is a JVM-canonical synthetic archive derived from the admitted
+six-character `caused` relation archive. It adds three deterministic `Clause` surface units to
+the unchanged sentence: `[0, 2)`, `[2, 4)`, and `[4, 6)`. This introduces no new source text.
+
+There are three hierarchy boundary candidates. Candidate `c0` at level 1 ends at offset 2, so it
+is interior to the same-level `scene` support `[0, 6)`; its evidence `[0, 4)` covers c0's final
+character and continues into c1. The two candidates after `c2` both end at offset 6, the actual
+end of the level-1 `scene` and level-2 root. Thus the archive has multiple candidates after the
+same surface unit at different levels. The interior candidate has no calibration; the level-1
+end candidate is calibrated exactly to zero; and the level-2 end candidate is calibrated to 0.4.
+Their raw scores are respectively 0.25, 0.875, and 0.625, deliberately distinct from their
+calibrated values.
+
+`BoundaryBeliefs.java` reads the existing relation archive, constructs the checked extended
+surface atlas, invokes production trajectory derivation and the full Scala validator, then writes
+the canonical codec bytes. Reproduce both writer and decode/re-encode identity with the pinned
+standalone clone at `14f713ad469e24ca567b7a0d8e17c21f6392ed90` (whose exported test classpath is
+`fixtures/.jvm/target/streams/test/fullClasspath/_global/streams/export`):
+
+```sh
+archive=/private/tmp/storymodel4s-summary-archive
+evidence=/path/to/storymodel4s/port/evidence/scala-source-import
+git -C "$archive" rev-parse HEAD
+classpath=$(cat "$archive/fixtures/.jvm/target/streams/test/fullClasspath/_global/streams/export")
+java --class-path "$classpath" "$evidence/BoundaryBeliefs.java" \
+  "$evidence/relations-0.7.0.json" reproduced.json
+cmp reproduced.json "$evidence/boundary-beliefs-0.7.0.json"
+java --class-path "$classpath" "$evidence/CheckArchive.java" \
+  "$evidence/boundary-beliefs-0.7.0.json" checked.json
+cmp checked.json "$evidence/boundary-beliefs-0.7.0.json"
+```
+
+### Check the original War of the Ghosts boundary readings
+
+Use the same pinned classpath and evidence directory as above. The original
+model contains story text. Write the full archive to a temporary directory.
+The JVM's comparison table contains only IDs, coordinates and measurements.
+
+```sh
+out=$(mktemp -d)
+java --class-path "$classpath" "$evidence/BoundaryBeliefsJvm.java" \
+  "$out/model.json" "$out/jvm.json"
+storymodel inspect-scala-boundaries "$out/model.json" --allow-export --output "$out/python.json"
+storymodel verify-scala-boundaries "$out/model.json" "$out/python.json"
+```
+
+The JVM table sorts by surface ordinal and hierarchy level. Python preserves
+archive order. Compare rows by original unit ID and level for this fixture.
+The JVM's `interiorSegments` corresponds to Python's `continuing_segments`.
+All nine rows agree, including the rejected level-one candidate at sentence 25.

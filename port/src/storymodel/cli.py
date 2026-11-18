@@ -399,6 +399,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     friends.add_argument("study")
     friends.add_argument("--output")
+    for name in ("inspect-scala-boundaries", "verify-scala-boundaries"):
+        archived_cuts = commands.add_parser(
+            name, help="compare archived candidates to primary segment extents"
+        )
+        archived_cuts.add_argument("archive")
+        if name == "inspect-scala-boundaries":
+            archived_cuts.add_argument("--allow-export", action="store_true")
+        else:
+            archived_cuts.add_argument("report")
+        archived_cuts.add_argument("--output")
     for name in ("import-scala-source", "verify-scala-source"):
         archive_source = commands.add_parser(
             name, help="reconstruct a source account from a Scala text model"
@@ -2408,6 +2418,26 @@ def main(argv: list[str] | None = None) -> int:
                 )
             else:
                 emit(feature_result, args.output)
+        elif args.command in ("inspect-scala-boundaries", "verify-scala-boundaries"):
+            from .scala_archive_boundaries import (
+                ArchiveBoundaryReport,
+                inspect_scala_boundaries,
+                verify_scala_boundaries,
+            )
+
+            exporting = args.command == "inspect-scala-boundaries"
+            if exporting and not args.allow_export:
+                raise PermissionError("export of Scala boundary evidence requires --allow-export")
+            archive = Path(args.archive).read_bytes()
+            if exporting:
+                emit(inspect_scala_boundaries(archive).model_dump(mode="json"), args.output)
+            else:
+                saved = strict_json(Path(args.report).read_bytes())
+                report = ArchiveBoundaryReport.model_validate_json(canonical(saved))
+                verify_scala_boundaries(archive, report)
+                if canonical(saved) != canonical(report.model_dump(mode="json")):
+                    raise ValueError("saved Scala boundary report differs from replay")
+                emit({"valid": True, "archive_sha256": report.archive_sha256}, args.output)
         elif args.command in ("import-scala-source", "verify-scala-source"):
             from .scala_source_import import (
                 ScalaSourceImport,

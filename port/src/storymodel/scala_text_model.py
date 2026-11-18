@@ -247,6 +247,34 @@ def _spans(
     return tuple(sorted(set(out), key=lambda x: (x.start, x.end, x.unit or "")))
 
 
+def _evidence(
+    value: Any, p: str, units: dict[str, ScalaTextInterval], endpoints: frozenset[int]
+) -> tuple[ScalaEvidence, ...]:
+    """Read all historical citations, retaining unit selectors and producer attribution."""
+    ev = []
+    for i, x in enumerate(_array(value, p)):
+        path = f"{p}[{i}]"
+        x = _object(x, path)
+        sv = x.get("spans")
+        if "anchors" in x or isinstance(sv, dict):
+            raise ScalaTextModelError(path + " anchored evidence is not text-model archive")
+        upstream = tuple(
+            sorted(_id(q, path) for q in _array(_field(x, "upstream", path), path + ".upstream"))
+        )
+        if len(upstream) != len(set(upstream)):
+            raise ScalaTextModelError(path + " duplicate upstream claim")
+        ev.append(
+            ScalaEvidence(
+                _id(_field(x, "id", path), path),
+                None if sv is None else _spans(sv, path + ".spans", units, endpoints),
+                upstream,
+                _id(_field(x, "extractor", path), path),
+                _id(_field(x, "stage", path), path),
+            )
+        )
+    return tuple(ev)
+
+
 def _claim(
     v: Any, p: str, units: dict[str, ScalaTextInterval], endpoints: frozenset[int]
 ) -> ScalaClaimMeta:
@@ -254,24 +282,7 @@ def _claim(
     st = _string(_field(o, "status", p), p)
     if st not in _STATUSES:
         raise ScalaTextModelError(p + " unknown status")
-    ev = []
-    for i, x in enumerate(_array(_field(o, "evidence", p), p + ".evidence")):
-        x = _object(x, f"{p}.evidence[{i}]")
-        sv = x.get("spans")
-        if "anchors" in x or isinstance(sv, dict):
-            raise ScalaTextModelError(p + " anchored evidence is not text-model archive")
-        upstream = tuple(sorted(_id(q, p) for q in _array(_field(x, "upstream", p), p)))
-        if len(upstream) != len(set(upstream)):
-            raise ScalaTextModelError(p + " duplicate upstream claim")
-        ev.append(
-            ScalaEvidence(
-                _id(_field(x, "id", p), p),
-                None if sv is None else _spans(sv, p + ".spans", units, endpoints),
-                upstream,
-                _id(_field(x, "extractor", p), p),
-                _id(_field(x, "stage", p), p),
-            )
-        )
+    ev = _evidence(_field(o, "evidence", p), p + ".evidence", units, endpoints)
     if not ev or st == "SurfaceExplicit" and not any(x.spans for x in ev):
         raise ScalaTextModelError(p + " missing attributable direct evidence")
     q = _object(_field(o, "provenance", p), p + ".provenance")
@@ -282,7 +293,7 @@ def _claim(
         _id(_field(o, "id", p), p),
         _STATUSES[st],
         _credence(_field(o, "credence", p), p),
-        tuple(ev),
+        ev,
         ScalaProvenance(
             calls, _string(_field(q, "softwareVersion", p), p), _sha(_field(q, "configHash", p), p)
         ),

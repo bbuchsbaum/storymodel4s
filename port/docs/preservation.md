@@ -1411,8 +1411,9 @@ a primary hierarchy for the existing projection consumer. The caller supplies th
 thresholds, nesting levels and missing-score policy. Threshold selection is a
 Python method. The engineering checks cover inclusive cutoffs, coarser decisions
 propagating to finer levels, withholding, singleton and empty texts, attachment
-to source and recall occurrences, and replay. Historical calibrated Scala belief
-import and evaluation against independently annotated event boundaries remain open.
+to source and recall occurrences, and replay. The [archived boundary inspector](#scores-and-selected-extents-in-archived-hierarchies)
+reads historical scores and reported calibration values. Evaluation against
+independently annotated event boundaries remains open.
 [Runnable hierarchy workflow](hierarchy.md#select-a-hierarchy-from-sentence-boundary-scores)
 
 ### Overlapping narrative memberships
@@ -1507,3 +1508,21 @@ remains available beside each reading. A source-built request can use grounded
 account claims and other imported memberships as premises. Withheld readings
 retain their metadata and reason. Boundary beliefs are a separate archive layer.
 [Runnable thread workflow](hierarchy.md#query-threads-from-a-scala-source-archive)
+
+### Scores and selected extents in archived hierarchies
+
+The installed Python boundary inspector reads each candidate from the original
+Scala hierarchy and resolves its unit on the archived UTF-16 surface axis. It
+lists same-level segments ending at the cut and segments continuing beyond it.
+Overlapping supports, gaps, repeated candidate readings and reported calibrated
+zero have distinct outputs. The source account and its inference projection can
+be reused independently of this report.
+
+On the War of the Ghosts fixture, Python and the pinned JVM query agreed on all
+nine candidate unit IDs, ordinals, offsets, levels, raw scores and segment IDs.
+Eight candidates coincide with a same-level segment end. The candidate at
+sentence ordinal 25, level 1 and raw score 0.3 is inside a continuing scene.
+This comparison tests reconstruction of the producer's candidates and geometry.
+Predictive accuracy against independently annotated boundaries remains open.
+[Workflow](hierarchy.md#inspect-a-scala-archives-candidate-boundaries) ·
+[JVM reproduction](../evidence/scala-source-import/README.md)
