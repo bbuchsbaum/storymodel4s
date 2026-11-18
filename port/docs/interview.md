@@ -50,3 +50,30 @@ Use `InterviewAssessments.bind` to record a supplied interpretation of a specifi
 For each observed detail the scorer normalizes the two weight distributions separately. Within a target episode it multiplies the target share by the facet share to allocate count mass. The five internal columns cover event, place, time, perception and thought/emotion. The other columns cover external events, semantic details, repetitions and other content. Expected counts retain a common calibration model name only when supplied for all assessments in that sheet. Otherwise they are raw weighted counts. The low bound sums the category’s contributions where it was modal. The high bound sums the placed mass of every detail that could enter the category. These bounds describe routing ambiguity. Whole counts use half-up rounding per category by default. The alternative modal policy gives each positive, placed detail one vote in its most heavily weighted category.
 
 In the example, three of four details have observed counts. Ignoring repetitions leaves 1.5 counts assigned to categories, 0.5 unresolved and 1 excluded. The internal ratio is 0.5 / 1.5, or one third. Counting repetitions adds one external count to that denominator and changes the ratio to 0.2. A zero denominator yields JSON `null`. Both CLI commands check the transcript and detail-account export grants. Verification recomputes the full sheet from the original inputs. [JVM comparisons and inputs](../evidence/interview-scoring/RERUN.md)
+
+## Profile participant responses
+
+The same placements can answer a different question. How many participant responses contain evidence about the target episode, regardless of how finely each response was divided into details? The scoring example writes `unit-profile.json`. To reproduce it from the input files above, run
+
+```sh
+storymodel profile-interview "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$scores/account.json" "$scores/assessments.json" --output "$scores/profile-replay.json"
+storymodel verify-interview-profile "$interview/protocol.json" "$interview/transcript.txt" P \
+  "$scores/account.json" "$scores/assessments.json" "$scores/unit-profile.json"
+```
+
+Use `profile_interview` in `storymodel.interview_profile` for the same computation in Python. A response qualifies for a class when at least one of its details assigns half or more of its address weight to that class. Weights for addresses in the same class are summed **within each detail**. Multiple qualifying details still count as one unit. A response can qualify for several classes. A supplied address can establish membership even when the detail’s count mass is missing. Each entry in `units` names the contributing detail IDs, the phase, the preceding prompt and the inventory status.
+
+| Measure | Numerator | Denominator |
+|---|---|---|
+| Event purity | Target units | Target units + other-specific units, counting dual membership in both arms |
+| Semanticization | Units with general or personal knowledge, or repeated/categoric episode placement | Assessed units |
+| Other-event drift | Other-specific units | Assessed units |
+| Redundancy | Units with a repetition placement | Assessed units |
+| Post-free-recall target share (Scala probe gain) | Target units in any later protocol phase | All target units |
+| Post-probe target share | Target units following a recorded interviewer probe | All target units |
+| Episodic density | Target units | Participant words or seconds, as named |
+
+An assessed unit has at least one detail with a supplied placement, including an entirely unresolved one. The profile reports both assessed units and all participant units. Missing assessments, empty inventories and failed inventories remain visible on their individual units. A later phase can be declared without a recorded probe. Both prompt measures describe timing in the protocol. A causal effect of prompting would require a separate study design.
+
+The word denominator counts complete surface tokens containing a letter or decimal digit, supported continuously within one turn of the selected speaker. It includes that speaker’s words even if the chosen recall boundary excludes their clause. Participant seconds come from the union of the speaker’s timed turn intervals. A partial timing record preserves observed milliseconds and leaves the per-second rate unavailable. Empty denominators and a population with no assessed units yield JSON `null`. [Pinned JVM profile inputs and outputs](../evidence/interview-unit-profile/RERUN.md)

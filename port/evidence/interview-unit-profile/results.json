@@ -1,0 +1,433 @@
+{
+  "schema": "storymodel4s/interview-unit-profile-jvm-witness/v1",
+  "referenceSha": "b525b1e96a5d58d4586f60cb9730c7cbacb1a54f",
+  "call": {
+    "participantUnits": 11,
+    "words": 22.0,
+    "seconds": 11.0,
+    "ratings": "None"
+  },
+  "input": [
+    {
+      "id": "free-event",
+      "unit": "free",
+      "phase": "FreeRecall",
+      "atom": "EventOccurrence",
+      "situations": [
+        "s:free"
+      ],
+      "mass": {
+        "state": "Observed",
+        "value": 2.0
+      },
+      "address": [
+        {
+          "kind": "Episode:TargetSpecific",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "free-anchor-copy",
+      "unit": "free",
+      "phase": "FreeRecall",
+      "atom": "SpatialFact",
+      "situations": [
+        "s:free"
+      ],
+      "mass": {
+        "state": "Observed",
+        "value": 4.0
+      },
+      "address": [
+        {
+          "kind": "Episode:TargetSpecific",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "post-visual",
+      "unit": "post",
+      "phase": "GeneralProbe",
+      "atom": "PerceptualFact",
+      "situations": [
+        "s:post"
+      ],
+      "mass": {
+        "state": "Observed",
+        "value": 3.0
+      },
+      "address": [
+        {
+          "kind": "Episode:TargetSpecific",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "both-target",
+      "unit": "both",
+      "phase": "FreeRecall",
+      "atom": "EventOccurrence",
+      "situations": [
+        "s:both"
+      ],
+      "mass": {
+        "state": "Observed",
+        "value": 1.0
+      },
+      "address": [
+        {
+          "kind": "Episode:TargetSpecific",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "both-other",
+      "unit": "both",
+      "phase": "FreeRecall",
+      "atom": "EventOccurrence",
+      "situations": [
+        "s:other"
+      ],
+      "mass": {
+        "state": "Observed",
+        "value": 1.0
+      },
+      "address": [
+        {
+          "kind": "Episode:OtherSpecific",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "semantic-rc",
+      "unit": "semantic-rc",
+      "phase": "FreeRecall",
+      "atom": "EventOccurrence",
+      "situations": [
+        "s:semantic-rc"
+      ],
+      "mass": {
+        "state": "Observed",
+        "value": 1.0
+      },
+      "address": [
+        {
+          "kind": "Episode:RepeatedOrCategoric",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "semantic-gk",
+      "unit": "semantic-gk",
+      "phase": "FreeRecall",
+      "atom": "MentalStateFact",
+      "situations": [],
+      "mass": {
+        "state": "Observed",
+        "value": 1.0
+      },
+      "address": [
+        {
+          "kind": "GeneralKnowledge",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "repetition",
+      "unit": "repetition",
+      "phase": "FreeRecall",
+      "atom": "EventOccurrence",
+      "situations": [
+        "s:repeat"
+      ],
+      "mass": {
+        "state": "Observed",
+        "value": 1.0
+      },
+      "address": [
+        {
+          "kind": "Repetition",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "unresolved",
+      "unit": "unresolved",
+      "phase": "GeneralProbe",
+      "atom": "EventOccurrence",
+      "situations": [
+        "s:unresolved"
+      ],
+      "mass": {
+        "state": "Observed",
+        "value": 1.0
+      },
+      "address": [
+        {
+          "kind": "Unresolved",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "id": "missing",
+      "unit": "missing",
+      "phase": "SpecificProbe",
+      "atom": "EventOccurrence",
+      "situations": [
+        "s:missing"
+      ],
+      "mass": {
+        "state": "Missing",
+        "reason": "ProviderAbstained"
+      },
+      "address": [
+        {
+          "kind": "Episode:TargetSpecific",
+          "weight": 1.0
+        }
+      ]
+    }
+  ],
+  "output": {
+    "targetMass": 10.0,
+    "massCoverage": {
+      "eligible": 10,
+      "observed": 9
+    },
+    "metrics": {
+      "episodicDensityPerWord": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.18181818181818182
+        },
+        "coverage": {
+          "eligible": 11,
+          "observed": 8
+        }
+      },
+      "episodicDensityPerSecond": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.36363636363636365
+        },
+        "coverage": {
+          "eligible": 11,
+          "observed": 8
+        }
+      },
+      "eventPurity": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.8
+        },
+        "coverage": {
+          "eligible": 11,
+          "observed": 8
+        }
+      },
+      "spatiotemporalAnchoring": {
+        "estimate": {
+          "state": "Observed",
+          "value": 1.0
+        },
+        "coverage": {
+          "eligible": 4,
+          "observed": 1
+        }
+      },
+      "relationalIntegration": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.0
+        },
+        "coverage": {
+          "eligible": 4,
+          "observed": 0
+        }
+      },
+      "fragmentation": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.75
+        },
+        "coverage": {
+          "eligible": 4,
+          "observed": 4
+        }
+      },
+      "semanticization": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.25
+        },
+        "coverage": {
+          "eligible": 11,
+          "observed": 8
+        }
+      },
+      "otherEventDrift": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.125
+        },
+        "coverage": {
+          "eligible": 11,
+          "observed": 8
+        }
+      },
+      "redundancy": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.125
+        },
+        "coverage": {
+          "eligible": 11,
+          "observed": 8
+        }
+      },
+      "probeGain": {
+        "estimate": {
+          "state": "Observed",
+          "value": 0.5
+        },
+        "coverage": {
+          "eligible": 11,
+          "observed": 4
+        }
+      }
+    },
+    "perceptualProfile": {
+      "Visual": {
+        "estimate": {
+          "state": "Observed",
+          "value": 1.0
+        },
+        "coverage": {
+          "eligible": 1,
+          "observed": 1
+        }
+      }
+    },
+    "mentalStateProfile": {}
+  },
+  "empty": {
+    "targetMass": 0.0,
+    "massCoverage": {
+      "eligible": 0,
+      "observed": 0
+    },
+    "metrics": {
+      "episodicDensityPerWord": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "episodicDensityPerSecond": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "eventPurity": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "spatiotemporalAnchoring": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "relationalIntegration": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "fragmentation": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "semanticization": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "otherEventDrift": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "redundancy": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      },
+      "probeGain": {
+        "estimate": {
+          "state": "Missing",
+          "reason": "Excluded"
+        },
+        "coverage": {
+          "eligible": 0,
+          "observed": 0
+        }
+      }
+    },
+    "perceptualProfile": {},
+    "mentalStateProfile": {}
+  }
+}

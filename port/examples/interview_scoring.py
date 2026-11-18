@@ -6,6 +6,7 @@ from pathlib import Path
 from storymodel.artifacts import publish_json
 from storymodel.detail_admission import admit_details, detail_request_digest, prepare_details
 from storymodel.interview import prepare_interview
+from storymodel.interview_profile import profile_interview
 from storymodel.interview_protocol import InterviewProtocol
 from storymodel.interview_scores import AddressWeight, Assessment, ScorePolicy
 from storymodel.interview_scoring import InterviewAssessments, score_interview
@@ -85,6 +86,9 @@ def main(interview_dir: Path, output: Path) -> None:
     result = score_interview(protocol, raw, "P", account, recorded, policy=drop)
     assert result.pooled.internal_ratio == 1 / 3 and result.pooled.coverage.observed == 3
     assert result.pooled.resolution.excluded_mass == 1
+    profile = profile_interview(protocol, raw, "P", account, recorded)
+    assert profile.measures.post_probe_target_share == 0.5
+    assert profile.measures.episodic_density_per_word == 2 / 6
     output.mkdir(parents=True, exist_ok=False)
     publish_json(output / "detail-proposal.json", proposal)
     for name, record in (
@@ -92,6 +96,7 @@ def main(interview_dir: Path, output: Path) -> None:
         ("assessments", recorded),
         ("ignore-repetitions", drop),
         ("scores", result),
+        ("unit-profile", profile),
     ):
         publish_json(output / f"{name}.json", record.model_dump(mode="json"))
 

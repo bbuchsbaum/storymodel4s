@@ -72,21 +72,18 @@ class InterviewScoreResult(Model):
     by_phase: tuple[PhaseScores, ...]
 
 
-def score_interview(
+def _bind_units(
     protocol: InterviewProtocol,
     raw: bytes,
     participant: str,
     detail_account: SupportedAccount,
     assessments: InterviewAssessments,
-    *,
-    policy: ScorePolicy | None = None,
-    boundary: Boundary = "turn",
-) -> InterviewScoreResult:
-    """Score supplied placements only after resolving every detail against participant speech."""
+    boundary: Boundary,
+) -> tuple[PreparedInterview, InterviewAssessments, tuple[UnitDetails, ...]]:
+    """Resolve assessment identities, turn ownership and inventory state for interview analyses."""
     prepared = prepare_interview(protocol, raw, participant, boundary=boundary)
     account = require_text_account(detail_account)
     data = _validate_instance(InterviewAssessments, assessments)
-    rules = ScorePolicy() if policy is None else _validate_instance(ScorePolicy, policy)
     if data.interview_sha256 != digest(prepared.model_dump(mode="json")):
         raise ValueError("assessments refer to a different interview, participant or boundary")
     if data.detail_account_sha256 != digest(account.model_dump(mode="json")):
@@ -100,10 +97,15 @@ def score_interview(
     if len(records) != len(data.assessments) or records.keys() != details.keys():
         raise ValueError("supply exactly one assessment for each admitted detail")
 
+    if list(data.episodes.values()).count("target-specific") > 1:
+        raise ValueError("designate at most one target-specific episode")
+
     by_unit: dict[str, list[str]] = defaultdict(list)
     for detail in account.details:
         by_unit[detail.unit].append(detail.id)
         for address in records[detail.id].addresses:
+            if address.kind == "episode" and address.ref not in data.episodes:
+                raise ValueError(f"unknown episode: {address.ref}")
             if address.kind == "repetition":
                 previous = details.get(address.ref or "")
                 if (
@@ -114,21 +116,41 @@ def score_interview(
 
     inventories = {inv.unit: inv for inv in account.inventories}
     population = []
-    phases: dict[Phase, list[Assessment]] = {}
     for owner in prepared.units:
         inv = inventories.get(owner.unit)
         ids = by_unit[owner.unit]
         if inv is not None and inv.status in ("not-attempted", "failed") and ids:
             raise ValueError("an unattempted or failed inventory cannot supply scored details")
         population.append(UnitDetails(owner=owner, inventory=inv, details=tuple(ids)))
-        if rules.phase_handling == "separate":
-            phases.setdefault(owner.phase, []).extend(records[key] for key in ids)
+    return prepared, data, tuple(population)
+
+
+def score_interview(
+    protocol: InterviewProtocol,
+    raw: bytes,
+    participant: str,
+    detail_account: SupportedAccount,
+    assessments: InterviewAssessments,
+    *,
+    policy: ScorePolicy | None = None,
+    boundary: Boundary = "turn",
+) -> InterviewScoreResult:
+    """Score supplied placements only after resolving every detail against participant speech."""
+    _, data, population = _bind_units(
+        protocol, raw, participant, detail_account, assessments, boundary
+    )
+    rules = ScorePolicy() if policy is None else _validate_instance(ScorePolicy, policy)
+    phases: dict[Phase, list[Assessment]] = {}
+    if rules.phase_handling == "separate":
+        records = {row.detail: row for row in data.assessments}
+        for unit in population:
+            phases.setdefault(unit.owner.phase, []).extend(records[key] for key in unit.details)
     return InterviewScoreResult(
         interview_sha256=data.interview_sha256,
         detail_account_sha256=data.detail_account_sha256,
         assessments_sha256=digest(data.model_dump(mode="json")),
         origin=data.origin,
-        units=tuple(population),
+        units=population,
         pooled=compute_scores(data.assessments, data.episodes, rules),
         by_phase=tuple(
             PhaseScores(phase=phase, sheet=compute_scores(rows, data.episodes, rules))

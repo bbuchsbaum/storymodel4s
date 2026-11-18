@@ -495,3 +495,7 @@ Segment within contiguous turn support by default. We rejected assigning an enti
 ## Traditional interview counts (v1, provisional)
 
 Route count mass directly to each scored category, unresolved placement and policy exclusion. The alternative inherited subtraction of unplaced mass from one loses small positive contributions. Keep submitted weights intact for replay and normalize at scoring time. A zero observed count is covered and contributes zero hard votes. Resolution fractions require positive total mass. [Workflow and pinned comparisons](interview.md#score-supplied-detail-placements)
+
+## Unit-level interview membership (v1, provisional)
+
+A membership needs one detail carrying at least half its address weight for that class. Several qualifying details on the same unit yield one contributor unit. Combining weak evidence across details would make the result depend on how an annotator divided a response. We retain Scala’s later-phase target share and additionally report the share following an identified probe. The two can diverge when annotations mark a phase without recording a delivered prompt. [Profile definitions](interview.md#profile-participant-responses)

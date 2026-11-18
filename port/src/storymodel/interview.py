@@ -64,6 +64,13 @@ class _Region(NamedTuple):
     turn: InterviewTurn | None
 
 
+def _utf16_offsets(text: str) -> list[int]:
+    offsets = [0]
+    for char in text:
+        offsets.append(offsets[-1] + (2 if ord(char) > 0xFFFF else 1))
+    return offsets
+
+
 def _regions(protocol: InterviewProtocol, offsets: list[int]) -> list[_Region]:
     # Keep outer bounds separate from authorship. A hole in a turn belongs to nobody.
     regions: list[_Region] = []
@@ -114,9 +121,7 @@ def prepare_interview(
         raise ValueError("transcript bytes differ from the protocol")
     text = story_source_canonicalize(raw.decode("utf-8"))
     doc = Document.create(protocol.key, "recall", text)
-    offsets = [0]
-    for char in text:
-        offsets.append(offsets[-1] + (2 if ord(char) > 0xFFFF else 1))
+    offsets = _utf16_offsets(text)
     regions = _regions(protocol, offsets)
     region_ends = [r.end for r in regions]
     contexts = _walk_contexts(protocol.turns, protocol.speakers)

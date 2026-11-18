@@ -951,9 +951,16 @@ def main(argv: list[str] | None = None) -> int:
             interview.add_argument("--output")
         else:
             interview.add_argument("result", type=Path)
-    for name in ("score-interview", "verify-interview-scores"):
+    score_commands = ("score-interview", "verify-interview-scores")
+    profile_commands = ("profile-interview", "verify-interview-profile")
+    for name in (*score_commands, *profile_commands):
         scoring = commands.add_parser(
-            name, help="score or verify traditional interview detail counts"
+            name,
+            help=(
+                "traditional interview detail counts"
+                if name in score_commands
+                else "unit-level interview profile"
+            ),
         )
         scoring.add_argument("protocol", type=Path)
         scoring.add_argument("transcript", type=Path)
@@ -961,14 +968,15 @@ def main(argv: list[str] | None = None) -> int:
         scoring.add_argument("detail_account", type=Path)
         scoring.add_argument("assessments", type=Path)
         scoring.add_argument("--boundary", choices=("turn", "transcript"), default="turn")
-        scoring.add_argument("--policy", type=Path)
-        if name == "score-interview":
+        if name in score_commands:
+            scoring.add_argument("--policy", type=Path)
+        if name in ("score-interview", "profile-interview"):
             scoring.add_argument("--output")
         else:
             scoring.add_argument("result", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command in ("score-interview", "verify-interview-scores"):
+        if args.command in (*score_commands, *profile_commands):
             from .interview_protocol import InterviewProtocol
             from .interview_scores import ScorePolicy
             from .interview_scoring import (
@@ -985,15 +993,13 @@ def main(argv: list[str] | None = None) -> int:
                 score_protocol.export_permission != "allowed"
                 or scored_account.export_permission != "allowed"
             ):
-                raise PermissionError(
-                    "interview and detail-account grants are required for score export"
-                )
+                raise PermissionError("interview and detail-account grants are required for export")
             scored_readings = InterviewAssessments.model_validate_json(
                 canonical(strict_json(args.assessments.read_bytes()))
             )
             ai_policy = (
                 ScorePolicy.model_validate_json(canonical(strict_json(args.policy.read_bytes())))
-                if args.policy
+                if args.command in score_commands and args.policy
                 else None
             )
             score_inputs = (
@@ -1003,7 +1009,20 @@ def main(argv: list[str] | None = None) -> int:
                 scored_account,
                 scored_readings,
             )
-            if args.command == "verify-interview-scores":
+            if args.command in profile_commands:
+                from .interview_profile import profile_interview, verify_interview_profile
+
+                if args.command == "profile-interview":
+                    unit_profile = profile_interview(*score_inputs, boundary=args.boundary)
+                    emit(unit_profile.model_dump(mode="json"), args.output)
+                else:
+                    unit_profile = verify_interview_profile(
+                        *score_inputs, args.result.read_bytes(), boundary=args.boundary
+                    )
+                    emit(
+                        {"valid": True, "assessments_sha256": unit_profile.assessments_sha256}, None
+                    )
+            elif args.command == "verify-interview-scores":
                 ai_result = verify_interview_scores(
                     *score_inputs,
                     args.result.read_bytes(),
