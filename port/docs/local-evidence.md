@@ -139,7 +139,11 @@ When the evidence cannot distinguish two leaders, both remain alternatives.
 
 An explicit empty bundle means the segment was assessed and nobody proposed a
 description. Omit the segment key when it was outside the assessment. Both leave
-its source support searchable.
+its source support searchable. To extend an existing catalog, pass its projection
+policy to `for_account`. The resolver reassesses only segment keys explicitly present in
+the new request, checks the existing catalog first, and retains all other entries.
+A title request accepts the same projection policy, so the story can gain a title
+while its scene descriptions continue to drive retrieval.
 
 ```sh
 storymodel summary-resolution source.json records.json --output summaries.json

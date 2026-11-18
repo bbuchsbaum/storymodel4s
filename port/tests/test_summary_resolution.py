@@ -317,3 +317,63 @@ def test_one_rival_with_both_observation_types_keeps_its_actual_calibration():
     (rival,) = winner.alternatives
     assert (winner.text, rival.text, rival.credence.raw) == ("amber", "cobalt", records[3].raw)
     assert rival.credence.calibrated == calibration(0.6)
+
+
+def test_document_title_and_segment_proposals_compose_without_changing_other_claims():
+    from storymodel.hierarchy import (
+        HierarchyGroup,
+        HierarchyRef,
+        build_hierarchy,
+        prepare_hierarchy,
+    )
+    from storymodel.source_transitions import SourceProjectionPolicy
+    from storymodel.story_title import StoryTitleRequest, derive_story_title
+
+    source = account("source", "quartz")
+    row = source.units[0].id
+    hierarchy = prepare_hierarchy(
+        source,
+        (
+            HierarchyGroup(
+                key="story", kind="story", members=(HierarchyRef(kind="anchor", key=row),)
+            ),
+        ),
+    )
+    root = build_hierarchy(source, hierarchy).root
+    base = SourceProjectionPolicy(recipe="account-source-layers/v2", hierarchy=hierarchy)
+    batch = request(source, proposal(source), calibrated={"amber": calibration(0.8)})
+    scenes = resolve_summaries(source, batch.model_copy(update={"projection": base}))
+    title = derive_story_title(
+        source,
+        StoryTitleRequest.for_source(
+            source,
+            document=source.documents[0].id,
+            root=root,
+            title="Cobalt",
+            title_origin="editor",
+            projection=scenes.projection.policy,
+        ),
+    )
+    assert (
+        title.projection.policy.summaries.entries[row]
+        == scenes.projection.policy.summaries.entries[row]
+    )
+    assert title.projection.policy.summaries.entries[root].text == "Cobalt"
+    for text, target in (("amber", row), ("cobalt", root)):
+        recall = account("recall", text)
+        inferred = infer_accounts(source, recall, spec(recall, title.projection.policy))
+        assert [c.target for c in inferred.evidence.cells] == [target]
+    # The caller explicitly reassesses only the row. The root retains its exact source claim.
+    reassessed = resolve_summaries(
+        source, request(source).model_copy(update={"projection": title.projection.policy})
+    )
+    assert reassessed.projection.policy.summaries.entries[row] == SummaryGap(reason="not-proposed")
+    assert reassessed.projection.policy.summaries.entries[root] == title.summary
+
+
+def test_reassessment_cannot_hide_a_foreign_prior_catalog():
+    source = account("source", "quartz")
+    other = account("source", "quartz", name="another")
+    foreign = resolve_summaries(other, request(other)).projection.policy
+    with pytest.raises(ValueError, match="another account snapshot"):
+        resolve_summaries(source, request(source).model_copy(update={"projection": foreign}))

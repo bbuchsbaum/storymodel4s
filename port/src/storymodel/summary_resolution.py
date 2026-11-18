@@ -299,8 +299,12 @@ def _resolve_summaries(
         raise ValueError("summary request belongs to another account snapshot")
     _check_calls(checked_request)
     policy = checked_request.projection or SourceProjectionPolicy(recipe="account-source-layers/v3")
-    if policy.recipe == "account-source-layers/v4":
-        raise ValueError("summary resolution requires a projection without a pre-existing catalog")
+    entries: dict[str, StatedSummary | SummaryGap] = {}
+    if policy.summaries is not None:
+        # Validate the supplied catalog before replacing anything, including reassessed entries.
+        prior = project_source(checked, policy).policy.summaries
+        assert prior is not None
+        entries.update(prior.entries)
     determinations = determined or {}
     if determinations.keys() - checked_request.bundles.keys():
         raise ValueError("determination requires a recorded proposal bundle")
@@ -318,10 +322,8 @@ def _resolve_summaries(
         segment: _decision(checked_request.bundles[segment], determinations.get(segment))
         for segment in sorted(checked_request.bundles)
     }
-    catalog = SegmentSummaries(
-        account_sha256=checked_request.account_sha256,
-        entries={segment: _summary(decision) for segment, decision in decisions.items()},
-    )
+    entries.update((segment, _summary(decision)) for segment, decision in decisions.items())
+    catalog = SegmentSummaries(account_sha256=checked_request.account_sha256, entries=entries)
     projected_policy = policy.model_copy(
         update={"recipe": "account-source-layers/v4", "summaries": catalog}
     )
