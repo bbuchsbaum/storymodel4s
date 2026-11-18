@@ -261,3 +261,49 @@ storymodel build-threads account.json request.json --output threads.json
 storymodel query-threads account.json request.json ANCHOR --kind theme --output theme.json
 storymodel verify-threads account.json request.json threads.json
 ```
+
+### Query threads from a Scala source archive
+
+Source import v5 reads the four auxiliary containment kinds from a Scala text
+model. A theme may connect a situation to a segment outside its primary scene.
+The query returns both the asserted theme and the situation's primary parent.
+The two links answer different questions about the same occurrence.
+
+```python
+from pathlib import Path
+from storymodel.hierarchy_threads import ThreadIndex
+from storymodel.scala_source_import import import_scala_source
+
+raw = Path("evidence/scala-source-import/thread-memberships-0.7.0.json").read_bytes()
+source = import_scala_source(raw)
+index = ThreadIndex(source.account, source.thread_request())
+theme = next(row.claim for row in source.threads.records if row.kind == "Theme")
+reading = index.query(theme.member, "theme")
+assert reading.primary_parent != theme.parent
+assert reading.as_member[0].claim == theme
+```
+
+From the port directory, run the same query preparation and replay on the
+synthetic fixture. Each output path must be new.
+
+```sh
+archive=evidence/scala-source-import/thread-memberships-0.7.0.json
+out=$(mktemp -d)
+storymodel import-scala-source "$archive" --allow-export --part account --output "$out/account.json"
+storymodel import-scala-source "$archive" --allow-export --part threads --output "$out/request.json"
+storymodel build-threads "$out/account.json" "$out/request.json" --output "$out/threads.json"
+storymodel verify-threads "$out/account.json" "$out/request.json" "$out/threads.json"
+```
+
+The receipt keeps the original member and parent, membership grade, claim
+metadata, and the translated claim or the reason it was withheld. An inferred
+membership can cite another membership, including one declared later in the
+file. Every citation must resolve. A missing premise withholds the dependent
+reading as well. A cycle in the premise graph makes the archive invalid.
+A weight of zero is a recorded grade and remains queryable. The original
+status and credence travel with the claim.
+
+The importer reuses the primary hierarchy and the ordinary thread request.
+This avoids adding auxiliary edges to the primary tree, which would change
+ancestry and influence recall alignment. Existing source receipts through v4
+replay under the original import rules.

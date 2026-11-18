@@ -333,7 +333,7 @@ def test_lost_context_membership_or_occurrence_refuses_the_whole_construction(da
         import_scala_source(canonical(w).encode())
 
 
-def test_unmapped_relation_layers_are_visible_and_replay_checks_receipt():
+def test_v4_unmapped_relation_layers_are_visible_and_replay_checks_receipt():
     w = rich_wire()
     edge = w["hierarchy"]["containment"][0]
     w["hierarchy"]["containment"].append(dict(edge, kind="Theme"))
@@ -346,7 +346,10 @@ def test_unmapped_relation_layers_are_visible_and_replay_checks_receipt():
         }
     ]
     raw = canonical(w).encode()
-    result = import_scala_source(raw)
+    # v4 counted auxiliary edges without decoding their claim identities.
+    with pytest.raises(ValueError, match="duplicate claim ID"):
+        import_scala_source(raw)
+    result = _import_source(raw, "denied", "storymodel.scala-source-import/v4")
     assert result.archive_only == {
         "graph.relations.goals": 1,
         "hierarchy.auxiliaryMemberships": 1,

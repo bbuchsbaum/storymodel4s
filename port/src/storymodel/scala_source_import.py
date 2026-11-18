@@ -12,8 +12,10 @@ from ._base import Model, Name, _validate_instance
 from .chronology import TemporalClaim
 from .entity_membership import EntityMembership
 from .hierarchy import HierarchyGroup, HierarchyRef, HierarchySpec, build_hierarchy
+from .hierarchy_threads import ThreadIndex, ThreadRequest
 from .model import Document, Evidence, Recipe, Relation, acyclic
 from .rich_account import Circumstance, RichAccount
+from .scala_archive_threads import ImportedThreads, build_archive_threads
 from .scala_source_nodes import SourceNodeBindings, build_source_nodes, text_support_for
 from .scala_source_relations import (
     ArchiveCircumstance,
@@ -59,6 +61,7 @@ ImportVersion = Literal[
     "storymodel.scala-source-import/v2",
     "storymodel.scala-source-import/v3",
     "storymodel.scala-source-import/v4",
+    "storymodel.scala-source-import/v5",
 ]
 
 
@@ -81,6 +84,14 @@ class ScalaSourceImport(Model):
     circumstance_records: tuple[ArchiveCircumstance, ...] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    threads: ImportedThreads | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    def thread_request(self) -> ThreadRequest:
+        """Query recovered auxiliary claims against the same primary hierarchy used by inference."""
+        hierarchy = self.summaries.projection.policy.hierarchy
+        if self.threads is None or hierarchy is None:
+            raise ValueError("thread queries require a source receipt with recovered threads")
+        return self.threads.request(hierarchy)
 
     @model_validator(mode="after")
     def check_receipt_version(self) -> Self:
@@ -90,13 +101,18 @@ class ScalaSourceImport(Model):
             raise ValueError("retained causal records require receipt v2 or later")
         if (self.retained_entity_relations is not None) != (
             self.schema_version
-            in ("storymodel.scala-source-import/v3", "storymodel.scala-source-import/v4")
+            not in ("storymodel.scala-source-import/v1", "storymodel.scala-source-import/v2")
         ):
             raise ValueError("retained entity relations require receipt v3 or later")
         if (self.circumstance_records is not None) != (
-            self.schema_version == "storymodel.scala-source-import/v4"
+            self.schema_version
+            in ("storymodel.scala-source-import/v4", "storymodel.scala-source-import/v5")
         ):
-            raise ValueError("circumstance records require receipt v4")
+            raise ValueError("circumstance records require receipt v4 or later")
+        if (self.threads is not None) != (
+            self.schema_version == "storymodel.scala-source-import/v5"
+        ):
+            raise ValueError("thread records require receipt v5")
         return self
 
 
@@ -137,7 +153,9 @@ def _memberships(
     return tuple(memberships), children
 
 
-def _archive_only(wire: dict[str, Any], admitted: dict[str, int]) -> dict[str, int]:
+def _archive_only(
+    wire: dict[str, Any], admitted: dict[str, int], thread_count: int
+) -> dict[str, int]:
     """Count populated layers left in the archive, using the producer's collection names."""
     relations = _object(_field(wire["graph"], "relations", "$.graph"), "$.graph.relations")
     counts = {
@@ -147,8 +165,8 @@ def _archive_only(wire: dict[str, Any], admitted: dict[str, int]) -> dict[str, i
         if key != "participants"
     }
     hierarchy = wire["hierarchy"]
-    counts["hierarchy.auxiliaryMemberships"] = sum(
-        e["kind"] != "PrimarySegmentation" for e in hierarchy["containment"]
+    counts["hierarchy.auxiliaryMemberships"] = (
+        sum(e["kind"] != "PrimarySegmentation" for e in hierarchy["containment"]) - thread_count
     )
     counts["hierarchy.boundaryBeliefs"] = len(
         _array(_field(hierarchy, "boundaryBeliefs", "$.hierarchy"), "$.hierarchy.boundaryBeliefs")
@@ -168,7 +186,7 @@ def _check_claims(
     decoded: _DecodedTextArchive,
     bindings: SourceNodeBindings,
     memberships: tuple[ArchiveMembership, ...],
-    retained_ids: tuple[str, ...],
+    other_ids: tuple[str, ...],
 ) -> None:
     """Each live claim has a unique identity and a traceable basis inside the recovered graph."""
     live = list(bindings.claim_metadata.values())
@@ -179,7 +197,7 @@ def _check_claims(
             live.append(segment.meta)
         if isinstance(segment.summary, ScalaStated):
             described.append(segment.summary.meta.id)
-    graph_ids = [claim.id for claim in live] + list(retained_ids)
+    graph_ids = [claim.id for claim in live] + list(other_ids)
     if len(set(graph_ids)) != len(graph_ids) or set(graph_ids).intersection(described):
         raise ValueError("duplicate claim ID across archived graph records")
     live_ids = {claim.id for claim in live}
@@ -209,7 +227,7 @@ def import_scala_source(
     archive: bytes, *, export_permission: Literal["allowed", "denied"] = "denied"
 ) -> ScalaSourceImport:
     """Recover a reusable source with scoped relations, primary nesting and summaries."""
-    return _import_source(archive, export_permission, "storymodel.scala-source-import/v4")
+    return _import_source(archive, export_permission, "storymodel.scala-source-import/v5")
 
 
 def _import_source(
@@ -228,13 +246,14 @@ def _import_source(
         temporal, relations, bindings, retained = build_source_relations(decoded, nodes, doc)
     entity_memberships: tuple[EntityMembership, ...] = ()
     retained_entities: tuple[RetainedEntityClaim, ...] | None = None
-    if version in ("storymodel.scala-source-import/v3", "storymodel.scala-source-import/v4"):
+    if version not in ("storymodel.scala-source-import/v1", "storymodel.scala-source-import/v2"):
         entity_memberships, bindings, retained_entities = build_entity_memberships(
             decoded, bindings, doc
         )
     circumstances: tuple[Circumstance, ...] = ()
     circumstance_records: tuple[ArchiveCircumstance, ...] | None = None
-    recover_basis = version == "storymodel.scala-source-import/v4"
+    recover_threads = version == "storymodel.scala-source-import/v5"
+    recover_basis = recover_threads or version == "storymodel.scala-source-import/v4"
     if recover_basis:
         circumstances, bindings, circumstance_records = build_circumstances(decoded, bindings, doc)
     account_fields: dict[str, Any] = dict(
@@ -266,12 +285,11 @@ def _import_source(
     )
     account_sha = digest(account.model_dump(mode="json"))
     memberships, children = _memberships(decoded, nodes.bindings.situation_ids)
-    withheld = (
+    other_claim_ids = (
         tuple(row.meta.id for row in (retained or ()))
         + tuple(row.meta.id for row in (retained_entities or ()))
         + tuple(row.meta.id for row in (circumstance_records or ()) if row.live_id is None)
     )
-    _check_claims(decoded, bindings, memberships, withheld)
     groups = []
     scopes: dict[str, Evidence] = {}
     for key, segment in sorted(model.segments.items()):
@@ -290,8 +308,20 @@ def _import_source(
         group_supports=scopes,
     )
     hierarchy = build_hierarchy(account, hierarchy_spec)
+    threads = None
+    thread_count = 0
+    if recover_threads:
+        threads = build_archive_threads(decoded, bindings, hierarchy.groups, doc.id, archive_sha)
+        other_claim_ids += tuple(row.meta.id for row in threads.records)
+        if threads.records:
+            thread_request = threads.request(hierarchy_spec)
+            ThreadIndex(account, thread_request)
+            thread_count = len(thread_request.memberships)
+    _check_claims(decoded, bindings, memberships, other_claim_ids)
     request = ScalaSummaryImportRequest(
-        schema_version="storymodel.scala-summary-import-request/v2"
+        schema_version="storymodel.scala-summary-import-request/v3"
+        if recover_threads
+        else "storymodel.scala-summary-import-request/v2"
         if recover_basis
         else "storymodel.scala-summary-import-request/v1",
         account_sha256=account_sha,
@@ -314,26 +344,27 @@ def _import_source(
         set(),
         bindings._summary_premises() if recover_basis else {},
     )
+    archive_only = _archive_only(
+        decoded.wire,
+        {
+            "temporal": len(temporal),
+            "causal": len(relations),
+            "entityRelations": len(entity_memberships),
+            "circumstances": sum(row.live_id is not None for row in (circumstance_records or ())),
+        },
+        thread_count,
+    )
     return ScalaSourceImport(
         schema_version=version,
         account=account,
         bindings=bindings,
         primary_membership=memberships,
         summaries=summaries,
-        archive_only=_archive_only(
-            decoded.wire,
-            {
-                "temporal": len(temporal),
-                "causal": len(relations),
-                "entityRelations": len(entity_memberships),
-                "circumstances": sum(
-                    row.live_id is not None for row in (circumstance_records or ())
-                ),
-            },
-        ),
+        archive_only=archive_only,
         retained_causal=retained,
         retained_entity_relations=retained_entities,
         circumstance_records=circumstance_records,
+        threads=threads,
     )
 
 

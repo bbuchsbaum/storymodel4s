@@ -407,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "import-scala-source":
             archive_source.add_argument("--allow-export", action="store_true")
             archive_source.add_argument(
-                "--part", choices=("result", "account", "projection"), default="result"
+                "--part", choices=("result", "account", "projection", "threads"), default="result"
             )
         else:
             archive_source.add_argument("result")
@@ -2421,11 +2421,15 @@ def main(argv: list[str] | None = None) -> int:
             archive = Path(args.archive).read_bytes()
             if exporting:
                 from_archive = import_scala_source(archive, export_permission="allowed")
-                selected_part = {
-                    "result": from_archive,
-                    "account": from_archive.account,
-                    "projection": from_archive.summaries.projection.policy,
-                }[args.part]
+                selected_part = (
+                    from_archive.thread_request()
+                    if args.part == "threads"
+                    else {
+                        "result": from_archive,
+                        "account": from_archive.account,
+                        "projection": from_archive.summaries.projection.policy,
+                    }[args.part]
+                )
                 emit(selected_part.model_dump(mode="json"), args.output)
             else:
                 saved = strict_json(Path(args.result).read_bytes())

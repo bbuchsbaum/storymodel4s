@@ -12,7 +12,13 @@ from pydantic import Field
 from ._base import Digest, Model, Name, _validate_instance
 from .model import Span, Support
 from .rich_account import SupportedAccount, require_text_account
-from .scala_text_model import ScalaSegment, ScalaStated, ScalaTextModel, parse_scala_text_model
+from .scala_text_model import (
+    ScalaClaimMeta,
+    ScalaSegment,
+    ScalaStated,
+    ScalaTextModel,
+    parse_scala_text_model,
+)
 from .segment_summaries import SegmentSummaries, SegmentSummary, StatedSummary
 from .serialization import digest
 from .source_transitions import (
@@ -27,7 +33,9 @@ class ScalaSummaryImportRequest(Model):
     """Pin both input snapshots and any explicit occurrence correspondences."""
 
     schema_version: Literal[
-        "storymodel.scala-summary-import-request/v1", "storymodel.scala-summary-import-request/v2"
+        "storymodel.scala-summary-import-request/v1",
+        "storymodel.scala-summary-import-request/v2",
+        "storymodel.scala-summary-import-request/v3",
     ] = "storymodel.scala-summary-import-request/v1"
     account_sha256: Digest
     archive_sha256: Digest
@@ -51,7 +59,7 @@ class ScalaSummaryImportRequest(Model):
         """Declare the target document; supplied bindings must pass the same geometry checks."""
         checked = require_text_account(source)
         return cls(
-            schema_version="storymodel.scala-summary-import-request/v2"
+            schema_version="storymodel.scala-summary-import-request/v3"
             if bind_recovered_premises
             else "storymodel.scala-summary-import-request/v1",
             account_sha256=digest(checked.model_dump(mode="json")),
@@ -62,17 +70,21 @@ class ScalaSummaryImportRequest(Model):
         )
 
 
-type ImportStatus = Literal[
-    "imported",
-    "already-present",
-    "existing-summary-conflict",
-    "unmatched",
-    "ambiguous",
-    "unbound-premises",
-    "unknown-adjudicator",
-    "no-direct-evidence",
-    "empty-evidence-span",
+type BasisGap = Literal[
+    "unbound-premises", "unknown-adjudicator", "no-direct-evidence", "empty-evidence-span"
 ]
+
+
+type ImportStatus = (
+    BasisGap
+    | Literal[
+        "imported",
+        "already-present",
+        "existing-summary-conflict",
+        "unmatched",
+        "ambiguous",
+    ]
+)
 
 
 class ImportedSegment(Model):
@@ -185,6 +197,39 @@ def _bind(
     return bound, ambiguous
 
 
+def recovered_basis(
+    meta: ScalaClaimMeta, document: str, claim_ids: Mapping[str, str]
+) -> tuple[tuple[Support, ...], tuple[str, ...], BasisGap | None]:
+    """Translate a claim only when its complete cited basis can travel with it."""
+    if meta.status == "human-adjudicated":
+        return (), (), "unknown-adjudicator"
+    upstream = {p for e in meta.evidence for p in e.upstream}
+    if any(p not in claim_ids for p in upstream) or (
+        not upstream
+        and meta.status
+        in (
+            "structurally-derived",
+            "world-knowledge-inferred",
+            "linguistically-entailed",
+        )
+    ):
+        return (), (), "unbound-premises"
+    supports = []
+    for evidence in meta.evidence:
+        if evidence.spans:
+            if any(s.start == s.end for s in evidence.spans):
+                return (), (), "empty-evidence-span"
+            coordinates = _intervals((s.start, s.end) for s in evidence.spans)
+            supports.append(
+                Support(
+                    document=document, spans=tuple(Span(start=a, end=b) for a, b in coordinates)
+                )
+            )
+    if not supports and (not upstream or meta.status == "surface-explicit"):
+        return (), (), "no-direct-evidence"
+    return tuple(supports), tuple(sorted({claim_ids[p] for p in upstream})), None
+
+
 def _transfer(
     segment: ScalaSegment,
     document: str,
@@ -194,39 +239,16 @@ def _transfer(
     claim = segment.summary
     if not isinstance(claim, ScalaStated):
         return claim, "imported"
-    if claim.meta.status == "human-adjudicated":
-        return None, "unknown-adjudicator"
-    upstream = {p for e in claim.meta.evidence for p in e.upstream}
-    if any(p not in claim_ids for p in upstream) or (
-        not upstream
-        and claim.meta.status
-        in (
-            "structurally-derived",
-            "world-knowledge-inferred",
-            "linguistically-entailed",
-        )
-    ):
-        return None, "unbound-premises"
-    supports = []
-    for evidence in claim.meta.evidence:
-        if evidence.spans:
-            if any(s.start == s.end for s in evidence.spans):
-                return None, "empty-evidence-span"
-            coordinates = _intervals((s.start, s.end) for s in evidence.spans)
-            supports.append(
-                Support(
-                    document=document, spans=tuple(Span(start=a, end=b) for a, b in coordinates)
-                )
-            )
-    if not supports and (not upstream or claim.meta.status == "surface-explicit"):
-        return None, "no-direct-evidence"
+    supports, premises, gap = recovered_basis(claim.meta, document, claim_ids)
+    if gap is not None:
+        return None, gap
     return StatedSummary(
         text=claim.text,
         status=claim.meta.status,
-        evidence=tuple(supports),
-        premises=tuple(sorted({claim_ids[p] for p in upstream})),
+        evidence=supports,
+        premises=premises,
         origin=f"scala:{archive_sha}:{claim.meta.id}",
-        procedure="scala-summary-import/v2" if upstream else "scala-summary-import/v1",
+        procedure="scala-summary-import/v2" if premises else "scala-summary-import/v1",
         credence=claim.meta.credence,
         alternatives=claim.alternatives,
     ), "imported"
@@ -247,13 +269,17 @@ def import_scala_summaries(
             raise ValueError(
                 "Scala summary import request belongs to a different account or archive"
             )
-        if request.schema_version == "storymodel.scala-summary-import-request/v2":
+        if request.schema_version != "storymodel.scala-summary-import-request/v1":
             # Reconstruct the owners from the same bytes before allowing an archived
             # claim ID to resolve. Coincident text coordinates cannot establish ownership.
             from .scala_source_import import _import_source
 
             recovered = _import_source(
-                archive, checked.export_permission, "storymodel.scala-source-import/v4"
+                archive,
+                checked.export_permission,
+                "storymodel.scala-source-import/v4"
+                if request.schema_version == "storymodel.scala-summary-import-request/v2"
+                else "storymodel.scala-source-import/v5",
             )
             if recovered.account != checked or request.document != recovered.summaries.document:
                 raise ValueError(
@@ -355,7 +381,7 @@ def _apply_summary_bindings(
     projection = project_source(checked, request.projection.with_summaries(catalog))
     return ScalaSummaryImportResult(
         schema_version="storymodel.scala-summary-import/v2"
-        if request.schema_version == "storymodel.scala-summary-import-request/v2"
+        if request.schema_version != "storymodel.scala-summary-import-request/v1"
         else "storymodel.scala-summary-import/v1",
         archive_version=model.schema_version,
         archive_sha256=archive_sha,

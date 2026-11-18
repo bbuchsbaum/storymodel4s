@@ -107,3 +107,29 @@ classpath=$(cat fixtures/.jvm/target/streams/test/fullClasspath/_global/streams/
 java --class-path "$classpath" "$evidence/CheckArchive.java" "$evidence/summary-premises-0.7.0.json" reproduced.json
 cmp reproduced.json "$evidence/summary-premises-0.7.0.json"
 ```
+
+## Auxiliary thread memberships
+
+`thread-memberships-0.7.0.json` extends `summary-premises-0.7.0.json` without changing its
+six-character synthetic source (`caused`) or any stated source text. Its four primary
+memberships remain unchanged: `segment-summary-archive:event`, `condition`, and `outcome` have
+the primary parent `scene`, while `scene` has the primary parent
+`segment-summary-archive:root`.
+
+Two auxiliary theme memberships target the root. The condition's primary parent
+is still the scene. Claim `condition-root-theme` has grade 0.5 and cites
+condition's existing UTF-16 support at [4, 6). Claim
+`outcome-root-theme-derived` attaches the outcome with grade zero. Its sole
+evidence cites the condition's theme claim. The producer records both grades
+separately from raw credence and its named scorer.
+
+[ThreadMemberships.java](ThreadMemberships.java) uses the pinned Scala producer,
+validator and canonical writer described above. From the reference clone:
+
+```sh
+evidence=../storymodel4s/port/evidence/scala-source-import
+classpath=$(cat fixtures/.jvm/target/streams/test/fullClasspath/_global/streams/export)
+java --class-path "$classpath" "$evidence/ThreadMemberships.java" \
+  "$evidence/summary-premises-0.7.0.json" reproduced.json
+cmp reproduced.json "$evidence/thread-memberships-0.7.0.json"
+```

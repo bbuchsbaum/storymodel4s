@@ -1498,3 +1498,12 @@ and translates summary premises to the actual recovered graph records. Archive
 claims with no corresponding live owner remain unresolved.
 [Source-account example](local-evidence.md#build-a-source-account-from-a-scala-archive) ·
 [Scala graph validation](../evidence/scala-source-import/README.md). [Runnable import](local-evidence.md#import-a-scala-text-model-archive) · [Scala archive writers](../evidence/scala-summary-import/RERUN.md)
+
+### Auxiliary memberships in archived source hierarchies
+
+Source import v5 recovers graded goal arcs, entity threads, location threads
+and themes into the existing Python thread index. The original primary parent
+remains available beside each reading. A source-built request can use grounded
+account claims and other imported memberships as premises. Withheld readings
+retain their metadata and reason. Boundary beliefs are a separate archive layer.
+[Runnable thread workflow](hierarchy.md#query-threads-from-a-scala-source-archive)
