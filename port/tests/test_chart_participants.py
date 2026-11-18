@@ -185,10 +185,14 @@ def test_edge_markers_are_retained_and_repeated_edges_share_one_graph_role():
 def test_missing_or_uninterpreted_holder_cannot_disappear_beside_a_known_candidate():
     graph, obs = base()
     second = Concept(lemma="other", kind=ConceptKind.ENTITY)
-    for normalized in (None, ParticipantRole.EXPERIENCER):
+    for source, normalized in (
+        (SourceRole.numbered(2), None),
+        (SourceRole.named("experiencer"), None),
+        (SourceRole.numbered(2), ParticipantRole.EXPERIENCER),
+    ):
         edge = PropositionRelation(
             from_id="w",
-            role=RoleAssignment(source=SourceRole.numbered(2), normalized=normalized),
+            role=RoleAssignment(source=source, normalized=normalized),
             to=NodeTarget(id="other"),
         )
         chart = obs.chart.model_copy(
@@ -201,3 +205,85 @@ def test_missing_or_uninterpreted_holder_cannot_disappear_beside_a_known_candida
         assert len(packet.account.states[0].participants) == 1
         (proposal,) = packet.holder_proposals.contexts
         assert proposal.status == "unsupported" and not proposal.candidates
+
+
+def test_holder_mention_survives_when_the_container_is_unselected_and_child_has_no_agent():
+    graph, obs = base()
+    chart = obs.chart.model_copy(
+        update={"relations": tuple(r for r in obs.chart.relations if r.from_id != "g")}
+    )
+    packet = build(graph, change(obs, chart=chart), ("g", "event"))
+    (entity,) = packet.account.entities
+    assert entity.label == "boy" and not packet.account.states
+    assert not packet.account.events[0].participants
+    assert packet.holder_proposals.contexts[0].candidates == (entity.id,)
+
+
+def test_batch_wide_overlaps_refuse_both_new_mentions_and_keep_unrelated_sibling():
+    graph, obs = base()
+    extra = {
+        "short": Concept(lemma="fragment", kind=ConceptKind.ENTITY),
+        "other": Concept(lemma="other", kind=ConceptKind.ENTITY),
+    }
+    extras = tuple(
+        PropositionRelation(
+            from_id="g",
+            role=RoleAssignment(source=SourceRole.numbered(i), normalized=role),
+            to=NodeTarget(id=n),
+        )
+        for i, (n, role) in enumerate(
+            [("short", ParticipantRole.PATIENT), ("other", ParticipantRole.LOCATION)], start=1
+        )
+    )
+    for relations in [(*obs.chart.relations, *extras), (*extras[::-1], *obs.chart.relations[::-1])]:
+        chart = obs.chart.model_copy(
+            update={"concepts": {**obs.chart.concepts, **extra}, "relations": relations}
+        )
+        alignments = tuple(
+            ChartAlignment(
+                target=(n,),
+                support=Support(document=graph.documents[0].id, spans=(Span(start=lo, end=hi),)),
+            )
+            for n, lo, hi in [("short", 4, 5), ("other", 0, 3)]
+        )
+        packet = build(
+            graph,
+            change(obs, chart=chart, alignments=(*obs.alignments, *alignments)),
+            ("g", "event"),
+            ("w", "state"),
+        )
+        readings = {r.relation.to.id: r.outcome for r in packet.rows[0].role_readings}
+        assert readings == {
+            "short": "overlapping-mention",
+            "b": "overlapping-mention",
+            "other": "bound",
+        }
+        assert [e.label for e in packet.account.entities] == ["The"]
+        assert packet.holder_proposals.contexts[0].status == "unsupported"
+
+
+def test_checked_existing_entity_can_supply_a_discontinuous_mention_without_inventing_a_label():
+    graph, obs = base()
+    anchor = Support(
+        document=graph.documents[0].id, spans=(Span(start=4, end=5), Span(start=6, end=7))
+    )
+    chart = change(
+        obs,
+        alignments=tuple(a for a in obs.alignments if a.target != ("b",))
+        + (ChartAlignment(target=("b",), support=anchor),),
+    )
+    before = build(graph, chart, ("g", "event"))
+    assert before.rows[0].role_readings[0].outcome == "nonlocal-mention"
+    existing = Entity.create(anchor.document, "recorded mention", (anchor,))
+    after = build(graph.model_copy(update={"entities": (existing,)}), chart, ("g", "event"))
+    assert after.account.entities == (existing,)
+    assert after.rows[0].role_readings[0].mention == existing.id
+    assert after.holder_proposals.contexts[0].candidates == (existing.id,)
+
+
+def test_a_refused_predicate_never_contributes_role_or_holder_entities():
+    graph, obs = base()
+    packet = build(graph, obs, ("b", "event"))
+    assert packet.rows[0].refusal == "unsupported-concept-kind"
+    assert packet.rows[0].role_readings is None
+    assert not packet.holder_proposals.contexts and packet.account == graph

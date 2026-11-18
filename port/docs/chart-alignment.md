@@ -109,10 +109,42 @@ predicate polarity; property readings are state-only and retain their declared p
 Unknown or negative embedding predicates, pre-existing overlapping situation evidence,
 and unsupported concept kinds remain recorded refusals rather than claims.
 
-Construction v1 requires the selected predicate to be the chart focus or to reach it
+Both construction profiles require the selected predicate to be the chart focus or to reach it
 through explicit embedding edges. A purpose clause alone supplies no evidence that its
 event occurred. For example, construction can admit the departure in a departure with
 a stated purpose while it refuses to assert that the purpose was achieved. A marked
 command or question, an unresolved question or choice node, and a conditional whose
 two branches the graph cannot express also produce explicit refusals. The chart and
 its placement remain available for inspection in each case.
+
+## Opt-in participant mentions and holder readout
+
+Add `"participants":"aligned-mentions/v1"` to a construction plan to bind only role
+targets that are uniquely aligned entity mentions in the same chart observation. The
+construction packet then records each chart role's outcome, including unnormalized roles
+and edges whose targets are other predicates.
+
+The offline example reuses the pinned parser request and response used above, constructs
+the narrated `want` state and desire-scoped `go` event, and saves every input and result.
+
+```sh
+python examples/chart_participants.py data/chart-participants
+cd data/chart-participants
+storymodel verify-chart-construction graph.json mental-charts.json construction-plan.json construction.json
+```
+
+Both selected predicates retain the same graph-local `boy` mention as an explicitly
+normalized agent. The `want` edge to the embedded `go` predicate is recorded as a
+non-entity target. The `sleep` observation's unmapped `ARG0` stays open. The example also writes a synthetic, provenance-labelled annotation for the
+already constructed `boy` mention and uses the normal holder readout to show the desire
+holder conditional on that annotation. Omitting the annotation leaves the holder
+unattributed.
+
+A new mention requires one unshared, contiguous filler citation in the observation.
+Distinct overlapping new citations stay open for every affected reading in the batch.
+The resolver can reuse an existing document-local entity whose complete citation exactly
+matches the filler, including a discontinuous citation. Only that existing record
+supplies a label for the discontinuous text. A selected child can supply a frame and
+its holder evidence even when the holding predicate was not selected as a situation.
+If a holder argument lacks a recognized role or an unambiguous mention, the holder
+proposal records the gap. Other accepted participants keep their evidence.

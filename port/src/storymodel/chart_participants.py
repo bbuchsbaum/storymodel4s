@@ -6,27 +6,26 @@ from collections.abc import Iterable, Sequence
 from typing import Literal
 
 from ._base import Model, Name
-from .attribution import HolderProposal, HolderProposals
+from .attribution import HolderProposal
 from .chart_evidence import ChartObservation
 from .chart_placement import EmbeddedStep, PlacedConcept
 from .model import AnyContext, Document, Entity, Participation, Support, text_evidence
 from .proposition import ConceptKind, NodeTarget, ParticipantRole, PropositionRelation
+
+type MentionGap = Literal[
+    "non-entity-target",
+    "missing-mention",
+    "ambiguous-mention",
+    "nonlocal-mention",
+    "overlapping-mention",
+]
 
 
 class RoleReading(Model):
     """The chart edge and its outcome, including roles the situation graph cannot represent."""
 
     relation: PropositionRelation
-    outcome: Literal[
-        "bound",
-        "unnormalized-role",
-        "unsupported-role",
-        "non-entity-target",
-        "missing-mention",
-        "ambiguous-mention",
-        "nonlocal-mention",
-        "overlapping-mention",
-    ]
+    outcome: Literal["bound", "unnormalized-role", "unsupported-role"] | MentionGap
     mention: Name | None = None
 
 
@@ -82,26 +81,88 @@ _ROLES: dict[ParticipantRole, Literal["agent", "patient", "experiencer", "locati
 class ChartParticipants:
     """Resolve only chart-local, uniquely grounded mentions for this construction batch."""
 
-    def __init__(self, entities: Sequence[Entity]):
+    def __init__(self, entities: Sequence[Entity], documents: dict[str, Document]):
+        self.documents = documents
+        self.entities = {e.id: e for e in entities}
         self.exact: dict[Support, list[Entity]] = defaultdict(list)
         for entity in entities:
             if len(entity.evidence) == 1 and isinstance(entity.evidence[0], Support):
                 self.exact[entity.evidence[0]].append(entity)
         self.coverage = TextCoverage(s for e in entities for s in text_evidence(e.evidence))
-        self.added: dict[str, Entity] = {}
+        self.created: dict[Support, Entity] = {}
+        self.conflicts: set[Support] = set()
         self.indexes: dict[str, _RoleIndex] = {}
-        self.mentions: dict[tuple[str, str], str] = {}
+
+    def prepare(self, selections: Iterable[tuple[ChartObservation, str, PlacedConcept]]) -> None:
+        """Classify competing new mentions together so iteration order cannot choose a winner."""
+        for obs, predicate, placed in selections:
+            if obs.id not in self.indexes:
+                self.indexes[obs.id] = _RoleIndex(obs)
+            index = self.indexes[obs.id]
+            nodes = {
+                r.to.id
+                for r in index.outgoing[predicate]
+                if isinstance(r.to, NodeTarget)
+                and isinstance(r.role.normalized, ParticipantRole)
+                and r.role.normalized in _ROLES
+            }
+            for step in placed.steps:
+                if isinstance(step, EmbeddedStep) and step.holders is not None:
+                    nodes.update(step.holders.nodes)
+            for node in nodes:
+                self._mention(obs, node)
+        # Only fresh, individually unambiguous, contiguous anchors reach this sweep.
+        # Of preceding intervals, the furthest end detects all overlapping components.
+        previous: Support | None = None
+        for anchor in sorted(
+            self.created, key=lambda a: (a.document, a.spans[0].start, a.spans[0].end)
+        ):
+            span = anchor.spans[0]
+            if previous is not None and previous.document == anchor.document:
+                prior = previous.spans[0]
+                if span.start < prior.end:
+                    self.conflicts.update((previous, anchor))
+                    if span.end <= prior.end:
+                        continue
+            previous = anchor
+
+    def _mention(self, obs: ChartObservation, node: str) -> Entity | MentionGap:
+        if obs.chart.concepts[node].kind != ConceptKind.ENTITY:
+            return "non-entity-target"
+        index = self.indexes[obs.id]
+        markers = index.markers[node]
+        if not markers:
+            return "missing-mention"
+        if len(markers) != 1 or index.nodes[markers[0]] != {node}:
+            return "ambiguous-mention"
+        anchor = markers[0]
+        existing = self.exact.get(anchor, [])
+        if len(existing) > 1:
+            return "ambiguous-mention"
+        if existing:
+            return existing[0]
+        if anchor in self.conflicts:
+            return "overlapping-mention"
+        if anchor in self.created:
+            return self.created[anchor]
+        if self.coverage.overlaps(anchor):
+            return "overlapping-mention"
+        if len(anchor.spans) != 1:
+            return "nonlocal-mention"
+        label = anchor.spans[0].slice(self.documents[anchor.document].text)
+        if not label.strip():
+            return "nonlocal-mention"
+        entity = Entity.create(anchor.document, label, (anchor,))
+        self.created[anchor] = entity
+        return entity
 
     def bind(
         self,
         obs: ChartObservation,
         predicate: str,
         anchors: tuple[Support, ...],
-        document: Document,
     ) -> tuple[tuple[RoleReading, ...], tuple[Participation, ...], tuple[Support, ...]]:
-        index = self.indexes.get(obs.id)
-        if index is None:
-            index = self.indexes[obs.id] = _RoleIndex(obs)
+        index = self.indexes[obs.id]
         readings = []
         participants: dict[tuple[str, str], Participation] = {}
         evidence = dict.fromkeys(anchors)
@@ -113,39 +174,14 @@ class ChartParticipants:
             if not isinstance(norm, ParticipantRole) or norm not in _ROLES:
                 readings.append(RoleReading(relation=rel, outcome="unsupported-role"))
                 continue
-            if not isinstance(rel.to, NodeTarget) or (
-                obs.chart.concepts[rel.to.id].kind != ConceptKind.ENTITY
-            ):
+            if not isinstance(rel.to, NodeTarget):
                 readings.append(RoleReading(relation=rel, outcome="non-entity-target"))
                 continue
-            node = rel.to.id
-            markers = index.markers[node]
-            if not markers:
-                readings.append(RoleReading(relation=rel, outcome="missing-mention"))
+            entity = self._mention(obs, rel.to.id)
+            if isinstance(entity, str):
+                readings.append(RoleReading(relation=rel, outcome=entity))
                 continue
-            if len(markers) != 1 or index.nodes[markers[0]] != {node}:
-                readings.append(RoleReading(relation=rel, outcome="ambiguous-mention"))
-                continue
-            anchor = markers[0]
-            existing = self.exact.get(anchor, [])
-            if len(existing) > 1:
-                readings.append(RoleReading(relation=rel, outcome="ambiguous-mention"))
-                continue
-            if existing:
-                entity = existing[0]
-            else:
-                if self.coverage.overlaps(anchor):
-                    readings.append(RoleReading(relation=rel, outcome="overlapping-mention"))
-                    continue
-                if (
-                    len(anchor.spans) != 1
-                    or not (label := anchor.spans[0].slice(document.text)).strip()
-                ):
-                    readings.append(RoleReading(relation=rel, outcome="nonlocal-mention"))
-                    continue
-                entity = Entity.create(document.id, label, (anchor,))
-                self.added[entity.id] = entity
-            self.mentions[(obs.id, node)] = entity.id
+            self.entities[entity.id] = entity
             role = _ROLES[norm]
             key = (entity.id, role)
             # Distinct chart edges may express the same graph role. Preserve both receipts
@@ -156,7 +192,7 @@ class ChartParticipants:
                     (
                         *(text_evidence(prior.evidence) if prior else ()),
                         *anchors,
-                        anchor,
+                        *text_evidence(entity.evidence),
                         *index.edges[rel],
                     )
                 )
@@ -168,31 +204,30 @@ class ChartParticipants:
 
     def holder_proposals(
         self,
-        account_sha256: str,
         contexts: dict[str, AnyContext],
-        placements: Iterable[tuple[str, PlacedConcept, tuple[str, ...]]],
-    ) -> HolderProposals:
-        candidates: dict[str, set[str]] = defaultdict(set)
+        placements: Iterable[tuple[ChartObservation, PlacedConcept, tuple[str, ...]]],
+    ) -> tuple[HolderProposal, ...]:
+        candidates: dict[str, dict[str, Entity]] = defaultdict(dict)
         incomplete: set[str] = set()
         for obs, placed, frames in placements:
             for step, frame in zip(placed.steps, frames, strict=True):
                 if not isinstance(step, EmbeddedStep) or step.holders is None:
                     continue
                 mentions = candidates[frame]
-                # An uninterpreted numbered argument can still be a holder. Omitting it
+                # An uninterpreted argument can still be a holder. Omitting it
                 # would allow a single readable candidate to win by default.
                 unknown_argument = any(
-                    r.role.source.tag == "numbered" and r.role.normalized is None
-                    for r in self.indexes[obs].outgoing[step.embedding.container]
+                    not isinstance(r.role.normalized, ParticipantRole)
+                    for r in self.indexes[obs.id].outgoing[step.embedding.container]
                 )
                 if step.holders.unresolved_fillers or unknown_argument:
                     incomplete.add(frame)
                 for node in step.holders.nodes:
-                    entity = self.mentions.get((obs, node))
-                    if entity is None:
+                    entity = self._mention(obs, node)
+                    if isinstance(entity, str):
                         incomplete.add(frame)
                     else:
-                        mentions.add(entity)
+                        mentions[entity.id] = entity
         proposals = []
         for frame, mentions in sorted(candidates.items()):
             if frame in incomplete:
@@ -202,6 +237,7 @@ class ChartParticipants:
                     )
                 )
             else:
+                self.entities.update(mentions)
                 proposals.append(
                     HolderProposal(
                         context=frame,
@@ -210,8 +246,4 @@ class ChartParticipants:
                         evidence=text_evidence(contexts[frame].evidence),
                     )
                 )
-        return HolderProposals(
-            account_sha256=account_sha256,
-            origin="constructed-chart-participants/v1",
-            contexts=tuple(proposals),
-        )
+        return tuple(proposals)

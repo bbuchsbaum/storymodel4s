@@ -204,8 +204,8 @@ def construct_chart_situations(
     occupied_units = TextCoverage(
         s for situation in account._situations() for s in text_evidence(situation.evidence)
     )
-    participant_builder = ChartParticipants(account.entities) if plan.participants else None
-    accepted_placements: list[tuple[str, PlacedConcept, tuple[str, ...]]] = []
+    participant_builder = ChartParticipants(account.entities, docs) if plan.participants else None
+    accepted_placements: list[tuple[ChartObservation, PlacedConcept, tuple[str, ...]]] = []
 
     contexts: dict[str, AnyContext] = {}
     frame_sources: dict[str, tuple[str, str]] = {}
@@ -214,6 +214,7 @@ def construct_chart_situations(
     rows = []
     selections = sorted(plan.selections, key=lambda s: (s.observation, s.concept))
     quotations = cache(scan_quotations)
+    bound = []
     for selected in selections:
         obs = observations.get(selected.observation)
         if obs is None or obs.owner not in units:
@@ -222,6 +223,15 @@ def construct_chart_situations(
         unit_support = units[obs.owner].support
         assert isinstance(unit_support, Support)
         refusal = _refusal(selected, obs, placement, occupied=occupied_units.overlaps(unit_support))
+        bound.append((selected, obs, placement, refusal))
+
+    if participant_builder:
+        participant_builder.prepare(
+            (obs, selection.concept, placement.result)
+            for selection, obs, placement, refusal in bound
+            if refusal is None and isinstance(placement.result, PlacedConcept)
+        )
+    for selected, obs, placement, refusal in bound:
         if refusal is not None:
             rows.append(ConstructionRow(selection=selected, placement=placement, refusal=refusal))
             continue
@@ -230,7 +240,7 @@ def construct_chart_situations(
         parent = root
         path = []
         for step in result.steps:
-            frame = _frame(step, unit_support.document, side, parent)
+            frame = _frame(step, result.anchors[0].document, side, parent)
             if isinstance(step, EmbeddedStep) and step.quotation is None:
                 origin = (obs.id, step.embedding.container)
                 if frame_sources.setdefault(frame.id, origin) != origin:
@@ -246,9 +256,9 @@ def construct_chart_situations(
         evidence = result.anchors
         if participant_builder is not None:
             readings, participants, evidence = participant_builder.bind(
-                obs, selected.concept, result.anchors, docs[unit_support.document]
+                obs, selected.concept, result.anchors
             )
-            accepted_placements.append((obs.id, result, tuple(path)))
+            accepted_placements.append((obs, result, tuple(path)))
         situation_id: str
         if selected.kind == "state":
             polarity = obs.chart.polarity_of(selected.concept)
@@ -290,6 +300,11 @@ def construct_chart_situations(
     plan_sha = digest(
         plan.model_copy(update={"selections": tuple(selections)}).model_dump(mode="json")
     )
+    holders = (
+        participant_builder.holder_proposals(contexts, accepted_placements)
+        if participant_builder
+        else ()
+    )
     if events or states:
         graph = upgrade_account(account) if isinstance(account, Account) else account
         existing_contexts = {c.id for c in graph.contexts}
@@ -306,10 +321,9 @@ def construct_chart_situations(
                         *graph.contexts,
                         *(c for k, c in contexts.items() if k not in existing_contexts),
                     ),
-                    "entities": (
-                        *graph.entities,
-                        *(participant_builder.added.values() if participant_builder else ()),
-                    ),
+                    "entities": tuple(participant_builder.entities.values())
+                    if participant_builder
+                    else graph.entities,
                     "events": (*graph.events, *events.values()),
                     "states": (*graph.states, *states.values()),
                     "recipe": Recipe(
@@ -334,8 +348,10 @@ def construct_chart_situations(
         plan_sha256=plan_sha,
         rows=tuple(rows),
         account=account,
-        holder_proposals=participant_builder.holder_proposals(
-            digest(account.model_dump(mode="json")), contexts, accepted_placements
+        holder_proposals=HolderProposals(
+            account_sha256=digest(account.model_dump(mode="json")),
+            origin="constructed-chart-participants/v1",
+            contexts=holders,
         )
         if participant_builder
         else None,
