@@ -1,0 +1,1 @@
+{"actor":"codex-token-kernels","entity":"port-token-kernels","kind":"reserve_open","mode":"exclusive","op":"20261118T184905.556634Z-p84364-c0000-rf92c-h3719f6","paths":["port/tests/test_token_kernel_parity.py"],"reservation_id":"rv-01M7QZVERM49JZC8VDX1E3V93W","ts":"2026-11-18T18:49:05.556634Z","ttl_s":3600,"v":2}
