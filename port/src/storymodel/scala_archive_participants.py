@@ -14,6 +14,7 @@ from .scala_text_model import (
     _field,
     _id,
     _object,
+    direct_projection_gap,
 )
 
 _STANDARD = {r.value.capitalize(): r for r in ParticipantRole}
@@ -34,6 +35,8 @@ class ArchiveParticipant(Model):
             return "custom-role"
         if self.role in (ParticipantRole.TIME, ParticipantRole.MANNER):
             return "circumstance-role"
+        if self.meta.status == "hypothesized":
+            return "hypothesized-role"
         if self.meta.status == "human-adjudicated":
             return "unknown-adjudicator"
         if self.meta.status in (
@@ -42,10 +45,7 @@ class ArchiveParticipant(Model):
             "linguistically-entailed",
         ) and not any(e.upstream for e in self.meta.evidence):
             return "unbound-premises"
-        spans = [s for e in self.meta.evidence for s in e.spans or ()]
-        if not spans or any(s.start == s.end for s in spans):
-            return "missing-positive-text-evidence"
-        return None
+        return direct_projection_gap(self.meta)
 
 
 class ArchiveParticipantReport(Model):

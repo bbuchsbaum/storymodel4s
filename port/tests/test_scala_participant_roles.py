@@ -134,6 +134,7 @@ def test_each_standard_entity_role_is_exact_in_the_live_account(role):
             "custom-role",
         ),
         ("Theme", "WorldKnowledgeInferred", "unbound-premises"),
+        ("Patient", "Hypothesized", "hypothesized-role"),
         ("Theme", "HumanAdjudicated", "unknown-adjudicator"),
     ],
 )
@@ -173,6 +174,27 @@ def test_independent_role_witnesses_do_not_duplicate_a_computational_participant
     duplicate["meta"]["id"] = roles[0]["meta"]["id"]
     with pytest.raises(ValueError, match="duplicate"):
         import_scala_source(canonical(w).encode())
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        ("SurfaceExplicit", "has-upstream-premises"),
+        ("WorldKnowledgeInferred", "status-not-surface-explicit"),
+    ],
+)
+def test_role_with_a_cited_premise_preserves_the_dependency_outside_live_scoring(status, reason):
+    wire = json.loads(FIXTURE.read_bytes())
+    role = wire["graph"]["relations"]["participants"][0]
+    premise = wire["graph"]["situations"][role["situation"]]["node"]["meta"]["id"]
+    role["meta"]["status"] = status
+    role["meta"]["evidence"][0]["upstream"] = [premise]
+    src = import_scala_source(canonical(wire).encode())
+    (retained,) = src.retained_participants
+    assert retained.retention_reason == reason
+    assert retained.meta.evidence[0].upstream == (premise,)
+    event = next(e for e in src.account.events if e.id == src.bindings.situation_ids[EVENT])
+    assert event.participants == ()
 
 
 def test_legacy_source_reader_keeps_its_role_boundary_and_receipt_hash():

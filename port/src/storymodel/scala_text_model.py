@@ -7,7 +7,7 @@ import math
 import re
 import struct
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
@@ -140,6 +140,25 @@ class ScalaClaimMeta:
     credence: ClaimCredence
     evidence: tuple[ScalaEvidence, ...]
     provenance: ScalaProvenance
+
+
+BasisGap = Literal[
+    "status-not-surface-explicit",
+    "missing-positive-text-evidence",
+    "has-upstream-premises",
+]
+
+
+def direct_projection_gap(meta: ScalaClaimMeta) -> BasisGap | None:
+    """Give the reason an unqualified live edge cannot represent this claim."""
+    if meta.status != "surface-explicit":
+        return "status-not-surface-explicit"
+    spans = tuple(s for evidence in meta.evidence for s in evidence.spans or ())
+    if not spans or any(span.start == span.end for span in spans):
+        return "missing-positive-text-evidence"
+    if any(evidence.upstream for evidence in meta.evidence):
+        return "has-upstream-premises"
+    return None
 
 
 @dataclass(frozen=True)

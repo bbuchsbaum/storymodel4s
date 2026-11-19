@@ -527,6 +527,10 @@ Each row carries the producer's situation, entity, normalized role, and claim
 metadata. A custom role keeps both its namespace and label. When building a
 source account, independent claims about the same entity in the same role at
 one occurrence contribute their combined text support. Each original witness
-remains attributable. See `source.retained_participants` for readings such as
-inferred roles without cited premises, or a time or manner expressed as an
-entity edge that cannot be converted to a literal circumstance.
+remains attributable. The live role assignment carries direct text evidence.
+`source.retained_participants` keeps conjectures, derived roles, readings that
+depend on upstream claims, and time or manner expressed as an entity edge.
+In the War of the Ghosts archive, 92 of the 96 role claims are explicit. Three
+inferred roles lack cited premises, and one patient role is a conjecture. All
+four remain inspectable with their original citations. Only the 92 explicit
+assignments qualify for live role scoring on this fixture.

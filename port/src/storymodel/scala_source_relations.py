@@ -12,6 +12,7 @@ from .model import Document, Relation, Support, contained_in
 from .rich_account import Circumstance
 from .scala_source_nodes import SourceNodeBindings, SourceNodes, text_support_for
 from .scala_text_model import (
+    BasisGap,
     ScalaClaimMeta,
     ScalaTextInterval,
     _array,
@@ -22,14 +23,10 @@ from .scala_text_model import (
     _object,
     _spans,
     _string,
+    direct_projection_gap,
 )
 
 CausalRelation = Literal["Causes", "Enables", "Prevents", "Terminates"]
-BasisGap = Literal[
-    "status-not-surface-explicit",
-    "missing-positive-text-evidence",
-    "has-upstream-premises",
-]
 RetentionReason = BasisGap | Literal["relation-not-causes", "cross-context"]
 CircumstanceRetentionReason = (
     BasisGap | Literal["label-not-witnessed", "label-outside-claim-evidence"]
@@ -98,17 +95,6 @@ def _text_evidence(meta: ScalaClaimMeta, doc: Document) -> tuple[Support, ...]:
     return () if not spans else (text_support_for(spans, doc.id),)
 
 
-def _basis_gap(meta: ScalaClaimMeta) -> BasisGap | None:
-    if meta.status != "surface-explicit":
-        return "status-not-surface-explicit"
-    spans = tuple(s for evidence in meta.evidence for s in evidence.spans or ())
-    if not spans or any(span.start == span.end for span in spans):
-        return "missing-positive-text-evidence"
-    if any(evidence.upstream for evidence in meta.evidence):
-        return "has-upstream-premises"
-    return None
-
-
 def _label_witnessed(label: str, support: Support, text_utf16: bytes) -> bool:
     """Require every merged selector to be exactly the label, without crossing a text gap."""
     label_utf16 = label.encode("utf-16-le")
@@ -154,7 +140,7 @@ def build_circumstances(
         if meta.id in metadata:
             raise ValueError(f"duplicate archived claim ID {meta.id!r}")
 
-        reason: CircumstanceRetentionReason | None = _basis_gap(meta)
+        reason: CircumstanceRetentionReason | None = direct_projection_gap(meta)
         normalized_support: Support | None = None
         if reason is None and any(span.start == span.end for span in support):
             reason = "missing-positive-text-evidence"
@@ -221,7 +207,9 @@ def build_entity_memberships(
             raise ValueError(f"{key} requires two distinct existing entities")
         relation = _field(row, "relation", key)
         meta = _claim(_field(row, "meta", key), key + ".meta", decoded.units, decoded.endpoints)
-        reason = _basis_gap(meta) if relation == "MemberOf" else "relation-not-membership"
+        reason = (
+            direct_projection_gap(meta) if relation == "MemberOf" else "relation-not-membership"
+        )
         if reason is not None:
             retained.append(
                 RetainedEntityClaim.model_validate(
@@ -298,7 +286,7 @@ def build_source_relations(
         reason: RetentionReason
         if causal_relation != "Causes":
             reason = "relation-not-causes"
-        elif (gap := _basis_gap(meta)) is not None:
+        elif (gap := direct_projection_gap(meta)) is not None:
             reason = gap
         elif situation_contexts[situations[cause]] != situation_contexts[situations[effect]]:
             reason = "cross-context"
