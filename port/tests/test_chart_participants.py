@@ -8,11 +8,17 @@ from storymodel.chart_construction import (
     SituationSelection,
     construct_chart_situations,
 )
-from storymodel.chart_evidence import AccountCharts, ChartAlignment, ChartObservation
+from storymodel.chart_evidence import (
+    AccountCharts,
+    ChartAlignment,
+    ChartObservation,
+    project_situation_charts,
+)
 from storymodel.model import Entity, Span, Support
 from storymodel.proposition import (
     Concept,
     ConceptKind,
+    CustomParticipantRole,
     NodeTarget,
     ParticipantRole,
     PropositionRelation,
@@ -87,6 +93,76 @@ def test_v1_wire_packet_is_unchanged_for_the_original_inventory():
         digest(packet.model_dump(mode="json"))
         == "5b4536b4007e4c9be2bdc231993506af19cdcc4739bb871b7586c85b20eaffab"
     )
+
+
+def test_v2_entity_role_profile_binds_new_standard_roles_and_roundtrips_v9():
+    graph, obs = base()
+    theme = PropositionRelation(
+        from_id="g",
+        role=RoleAssignment(source=SourceRole.named("theme"), normalized=ParticipantRole.THEME),
+        to=NodeTarget(id="b"),
+    )
+    packet = build(
+        graph,
+        change(
+            obs,
+            chart=obs.chart.model_copy(update={"relations": (*obs.chart.relations, theme)}),
+        ),
+        ("g", "event"),
+        policy="aligned-mentions/v2",
+    )
+    assert packet.schema_version == "storymodel.chart-construction/v3"
+    assert packet.account.schema_version == "storymodel.account/v9"
+    event = packet.account.events[0]
+    assert {(p.entity, p.role) for p in event.participants} == {
+        (packet.account.entities[0].id, "agent"),
+        (packet.account.entities[0].id, "theme"),
+    }
+    projected = project_situation_charts(packet.account)
+    assert projected.observations[0].producer == "storymodel.accepted-situation-chart/v3"
+    assert {r.role.normalized for r in projected.observations[0].chart.relations} == {
+        ParticipantRole.AGENT,
+        ParticipantRole.THEME,
+    }
+    projected_observation = projected.observations[0]
+    assert projected.lookup(packet.account, projected_observation.id) == projected_observation
+
+
+def test_v2_profile_keeps_legacy_only_construction_at_the_minimum_account_version():
+    graph, obs = base()
+    packet = build(graph, obs, ("g", "event"), policy="aligned-mentions/v2")
+    assert packet.schema_version == "storymodel.chart-construction/v3"
+    assert packet.account.schema_version == "storymodel.account/v5"
+    assert packet.account.events[0].participants[0].role == "agent"
+
+
+def test_v2_role_profile_keeps_time_manner_and_custom_roles_explicitly_unbound():
+    graph, obs = base()
+    time = PropositionRelation(
+        from_id="g",
+        role=RoleAssignment(source=SourceRole.named("time"), normalized=ParticipantRole.TIME),
+        to=NodeTarget(id="b"),
+    )
+    custom = PropositionRelation(
+        from_id="g",
+        role=RoleAssignment(
+            source=SourceRole.extension("fixture", "relation"),
+            normalized=CustomParticipantRole(namespace="fixture", label="relation"),
+        ),
+        to=NodeTarget(id="b"),
+    )
+    packet = build(
+        graph,
+        change(
+            obs,
+            chart=obs.chart.model_copy(update={"relations": (*obs.chart.relations, time, custom)}),
+        ),
+        ("g", "event"),
+        policy="aligned-mentions/v2",
+    )
+    readings = {reading.relation: reading.outcome for reading in packet.rows[0].role_readings}
+    assert readings[time] == readings[custom] == "unsupported-role"
+    assert {participant.role for participant in packet.account.events[0].participants} == {"agent"}
 
 
 @pytest.mark.parametrize(

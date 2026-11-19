@@ -2,7 +2,16 @@
 
 from typing import Any
 
-from .model import Event, Hypothesis, Model, Name, State, Support, contained_in
+from .model import (
+    Event,
+    Hypothesis,
+    Model,
+    Name,
+    State,
+    Support,
+    account_version_at_least,
+    contained_in,
+)
 from .playback import PlaybackSupport, union_playback
 from .rich_account import RichAccount, SupportedAccount, validate_supported_account
 
@@ -17,7 +26,9 @@ class NativeCitation(Model):
 def require_native_source_account(value: SupportedAccount) -> RichAccount:
     """Qualify the entire account for native-source/text-recall consumers."""
     account = validate_supported_account(value)
-    if not isinstance(account, RichAccount) or account.schema_version != "storymodel.account/v8":
+    if not isinstance(account, RichAccount) or not account_version_at_least(
+        account.schema_version, 8
+    ):
         raise ValueError("native assessment requires explicit account v8 upgrade")
     if not account.media_sources or any(s.side != "source" for s in account.media_sources):
         raise ValueError("unsupported modality: native assessment requires source-only media")

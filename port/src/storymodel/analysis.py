@@ -11,6 +11,7 @@ from .model import (
     Span,
     Support,
     Unit,
+    account_version_at_least,
     contained_in,
     digest,
     text_support,
@@ -107,7 +108,7 @@ def project(
     account = (
         require_native_source_account(value)
         if isinstance(value, RichAccount)
-        and value.schema_version == "storymodel.account/v8"
+        and account_version_at_least(value.schema_version, 8)
         and value.media_sources
         else require_text_account(value)
     )

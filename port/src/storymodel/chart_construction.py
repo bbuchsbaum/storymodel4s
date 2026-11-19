@@ -18,6 +18,7 @@ from .chart_placement import (
     _bound_placement,
 )
 from .model import (
+    LEGACY_ENTITY_ROLES,
     Account,
     AnyContext,
     Context,
@@ -53,7 +54,7 @@ class ChartConstructionPlan(Model):
 
     selections: tuple[SituationSelection, ...] = Field(min_length=1)
 
-    participants: Literal["aligned-mentions/v1"] | None = Field(
+    participants: Literal["aligned-mentions/v1", "aligned-mentions/v2"] | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
 
@@ -82,7 +83,9 @@ class ChartConstruction(Model):
     """A graph revision and the per-selection evidence needed to reproduce it."""
 
     schema_version: Literal[
-        "storymodel.chart-construction/v1", "storymodel.chart-construction/v2"
+        "storymodel.chart-construction/v1",
+        "storymodel.chart-construction/v2",
+        "storymodel.chart-construction/v3",
     ] = "storymodel.chart-construction/v1"
     inventory_sha256: Digest
     plan_sha256: Digest
@@ -92,7 +95,10 @@ class ChartConstruction(Model):
 
     @model_validator(mode="after")
     def participant_profile(self) -> Self:
-        extended = self.schema_version == "storymodel.chart-construction/v2"
+        extended = self.schema_version in (
+            "storymodel.chart-construction/v2",
+            "storymodel.chart-construction/v3",
+        )
         if (self.holder_proposals is not None) != extended or any(
             (row.role_readings is not None) != (extended and row.situation is not None)
             for row in self.rows
@@ -204,7 +210,15 @@ def construct_chart_situations(
     occupied_units = TextCoverage(
         s for situation in account._situations() for s in text_evidence(situation.evidence)
     )
-    participant_builder = ChartParticipants(account.entities, docs) if plan.participants else None
+    participant_builder = (
+        ChartParticipants(
+            account.entities,
+            docs,
+            entity_roles=plan.participants == "aligned-mentions/v2",
+        )
+        if plan.participants
+        else None
+    )
     accepted_placements: list[tuple[ChartObservation, PlacedConcept, tuple[str, ...]]] = []
 
     contexts: dict[str, AnyContext] = {}
@@ -313,6 +327,19 @@ def construct_chart_situations(
             isinstance(c, ExtendedContext) for c in contexts.values()
         ):
             version = "storymodel.account/v5"
+        if plan.participants == "aligned-mentions/v2" and (
+            any(
+                participant.role not in LEGACY_ENTITY_ROLES
+                for situation in events.values()
+                for participant in situation.participants
+            )
+            or any(
+                participant.role not in LEGACY_ENTITY_ROLES
+                for situation in states.values()
+                for participant in situation.participants
+            )
+        ):
+            version = "storymodel.account/v9"
         account = validate_rich_account(
             graph.model_copy(
                 update={
@@ -327,9 +354,13 @@ def construct_chart_situations(
                     "events": (*graph.events, *events.values()),
                     "states": (*graph.states, *states.values()),
                     "recipe": Recipe(
-                        name="construct-chart-situations/v2"
-                        if participant_builder
-                        else "construct-chart-situations/v1",
+                        name=(
+                            "construct-chart-situations/v3"
+                            if plan.participants == "aligned-mentions/v2"
+                            else "construct-chart-situations/v2"
+                            if participant_builder
+                            else "construct-chart-situations/v1"
+                        ),
                         input_sha256=(
                             *(d.sha256 for d in graph.documents),
                             charts.account_sha256,
@@ -341,9 +372,13 @@ def construct_chart_situations(
             )
         )
     return ChartConstruction(
-        schema_version="storymodel.chart-construction/v2"
-        if participant_builder
-        else "storymodel.chart-construction/v1",
+        schema_version=(
+            "storymodel.chart-construction/v3"
+            if plan.participants == "aligned-mentions/v2"
+            else "storymodel.chart-construction/v2"
+            if participant_builder
+            else "storymodel.chart-construction/v1"
+        ),
         inventory_sha256=inventory_sha,
         plan_sha256=plan_sha,
         rows=tuple(rows),

@@ -3,13 +3,21 @@
 from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from typing import Literal
+from typing import Literal, cast
 
 from ._base import Model, Name
 from .attribution import HolderProposal
 from .chart_evidence import ChartObservation
 from .chart_placement import EmbeddedStep, PlacedConcept
-from .model import AnyContext, Document, Entity, Participation, Support, text_evidence
+from .model import (
+    AnyContext,
+    Document,
+    Entity,
+    EntityRole,
+    Participation,
+    Support,
+    text_evidence,
+)
 from .proposition import ConceptKind, NodeTarget, ParticipantRole, PropositionRelation
 
 type MentionGap = Literal[
@@ -70,18 +78,33 @@ class _RoleIndex:
                 self.edges[a.target].append(a.support)
 
 
-_ROLES: dict[ParticipantRole, Literal["agent", "patient", "experiencer", "location"]] = {
+_LEGACY_ROLES: dict[ParticipantRole, EntityRole] = {
     ParticipantRole.AGENT: "agent",
     ParticipantRole.PATIENT: "patient",
     ParticipantRole.EXPERIENCER: "experiencer",
     ParticipantRole.LOCATION: "location",
 }
 
+# The proposition vocabulary deliberately leaves native discourse roles such as
+# speaker and recipient unnormalized. They remain explicit chart source roles,
+# not entity-valued proposition roles that this construction profile can bind.
+_ENTITY_ROLES: dict[ParticipantRole, EntityRole] = {
+    role: cast(EntityRole, role.value)
+    for role in ParticipantRole
+    if role not in (ParticipantRole.TIME, ParticipantRole.MANNER)
+}
+
 
 class ChartParticipants:
     """Resolve only chart-local, uniquely grounded mentions for this construction batch."""
 
-    def __init__(self, entities: Sequence[Entity], documents: dict[str, Document]):
+    def __init__(
+        self,
+        entities: Sequence[Entity],
+        documents: dict[str, Document],
+        *,
+        entity_roles: bool = False,
+    ):
         self.documents = documents
         self.entities = {e.id: e for e in entities}
         self.exact: dict[Support, list[Entity]] = defaultdict(list)
@@ -92,6 +115,7 @@ class ChartParticipants:
         self.created: dict[Support, Entity] = {}
         self.conflicts: set[Support] = set()
         self.indexes: dict[str, _RoleIndex] = {}
+        self.roles = _ENTITY_ROLES if entity_roles else _LEGACY_ROLES
 
     def prepare(self, selections: Iterable[tuple[ChartObservation, str, PlacedConcept]]) -> None:
         """Classify competing new mentions together so iteration order cannot choose a winner."""
@@ -104,7 +128,7 @@ class ChartParticipants:
                 for r in index.outgoing[predicate]
                 if isinstance(r.to, NodeTarget)
                 and isinstance(r.role.normalized, ParticipantRole)
-                and r.role.normalized in _ROLES
+                and r.role.normalized in self.roles
             }
             for step in placed.steps:
                 if isinstance(step, EmbeddedStep) and step.holders is not None:
@@ -171,7 +195,7 @@ class ChartParticipants:
             if norm is None:
                 readings.append(RoleReading(relation=rel, outcome="unnormalized-role"))
                 continue
-            if not isinstance(norm, ParticipantRole) or norm not in _ROLES:
+            if not isinstance(norm, ParticipantRole) or norm not in self.roles:
                 readings.append(RoleReading(relation=rel, outcome="unsupported-role"))
                 continue
             if not isinstance(rel.to, NodeTarget):
@@ -182,7 +206,7 @@ class ChartParticipants:
                 readings.append(RoleReading(relation=rel, outcome=entity))
                 continue
             self.entities[entity.id] = entity
-            role = _ROLES[norm]
+            role = self.roles[norm]
             key = (entity.id, role)
             # Distinct chart edges may express the same graph role. Preserve both receipts
             # and union the exact supports without filling the text between them.

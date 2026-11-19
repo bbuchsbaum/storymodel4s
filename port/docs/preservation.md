@@ -1526,3 +1526,17 @@ This comparison tests reconstruction of the producer's candidates and geometry.
 Predictive accuracy against independently annotated boundaries remains open.
 [Workflow](hierarchy.md#inspect-a-scala-archives-candidate-boundaries) ·
 [JVM reproduction](../evidence/scala-source-import/README.md)
+
+### Entity roles across construction, projection and inference
+
+Python account v9 adds theme, stimulus, instrument, beneficiary, source,
+destination, cause and result as evidenced entity roles. The new chart
+construction profile and Scala source import v6 preserve them through entity
+lookup, graph projection and recall comparison. The v8 account schema and
+older import recipes retain their previous contract. The installed participant
+inspector matched the Scala identifiers, endpoint roles, order and epistemic
+status of all 96 participant claims in the War of the Ghosts fixture. Full
+source reconstruction on that fixture reaches qualified events, which require
+an event representation carrying their polarity and modality.
+[Source and scoring example](local-evidence.md#follow-an-entity-through-two-different-roles) ·
+[Chart construction](chart-alignment.md)

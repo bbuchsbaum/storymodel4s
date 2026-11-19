@@ -1079,7 +1079,15 @@
               "speaker",
               "recipient",
               "experiencer",
-              "location"
+              "location",
+              "theme",
+              "stimulus",
+              "instrument",
+              "beneficiary",
+              "source",
+              "destination",
+              "cause",
+              "result"
             ],
             "title": "Role",
             "type": "string"
@@ -1295,7 +1303,7 @@
       },
       "RichAccount": {
         "additionalProperties": false,
-        "description": "One graph: v5 adds contexts, v6 native evidence, v7 chronology and v8 assessment.",
+        "description": "One graph: v5 contexts, v6 native evidence, v7 chronology, v8 assessment and v9 roles.",
         "properties": {
           "schema_version": {
             "default": "storymodel.account/v4",
@@ -1304,7 +1312,8 @@
               "storymodel.account/v5",
               "storymodel.account/v6",
               "storymodel.account/v7",
-              "storymodel.account/v8"
+              "storymodel.account/v8",
+              "storymodel.account/v9"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -2735,7 +2744,15 @@
               "speaker",
               "recipient",
               "experiencer",
-              "location"
+              "location",
+              "theme",
+              "stimulus",
+              "instrument",
+              "beneficiary",
+              "source",
+              "destination",
+              "cause",
+              "result"
             ],
             "title": "Role",
             "type": "string"
@@ -2951,7 +2968,7 @@
       },
       "RichAccount": {
         "additionalProperties": false,
-        "description": "One graph: v5 adds contexts, v6 native evidence, v7 chronology and v8 assessment.",
+        "description": "One graph: v5 contexts, v6 native evidence, v7 chronology, v8 assessment and v9 roles.",
         "properties": {
           "schema_version": {
             "default": "storymodel.account/v4",
@@ -2960,7 +2977,8 @@
               "storymodel.account/v5",
               "storymodel.account/v6",
               "storymodel.account/v7",
-              "storymodel.account/v8"
+              "storymodel.account/v8",
+              "storymodel.account/v9"
             ],
             "title": "Schema Version",
             "type": "string"

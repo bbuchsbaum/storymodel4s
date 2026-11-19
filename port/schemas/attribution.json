@@ -1282,7 +1282,15 @@
               "speaker",
               "recipient",
               "experiencer",
-              "location"
+              "location",
+              "theme",
+              "stimulus",
+              "instrument",
+              "beneficiary",
+              "source",
+              "destination",
+              "cause",
+              "result"
             ],
             "title": "Role",
             "type": "string"

@@ -187,3 +187,49 @@ The JVM table sorts by surface ordinal and hierarchy level. Python preserves
 archive order. Compare rows by original unit ID and level for this fixture.
 The JVM's `interiorSegments` corresponds to Python's `continuing_segments`.
 All nine rows agree, including the rejected level-one candidate at sentence 25.
+
+### Participant role identity
+
+`participant-roles-0.7.0.json` derives from `groups-0.7.0.json`. In the two
+participant rows, set the entity to `person` and status to `SurfaceExplicit`.
+Use `Theme` for the event and `Destination` for `outcome`. Run the existing
+`CheckArchive.java` on the result to derive the trajectory, validate the graph,
+and write canonical bytes. Its SHA-256 is
+`6e5a587fa4697a1da4718d648a0858b6627a6a592f8e98f49ec8655703325cf3`.
+
+The real-fixture witness reads the Scala API directly. With the same pinned
+JVM classpath as above, run:
+
+```sh
+java --class-path "$classpath" "$evidence/ParticipantRolesJvm.java"
+```
+
+It hashes the tab-separated original claim ID, situation ID, entity ID, Scala
+role name and epistemic status in declaration order, with a newline after each
+claim. The installed Python archive report reproduced its 96 rows and SHA-256
+`381b6c5cc83fed81c69624b3154a7bdbd2b3b128021d1721cf8f966d4311953e`.
+This compares attributed archive claims independently of full graph reconstruction.
+
+To repeat the Python half against the original archive written by
+`BoundaryBeliefsJvm.java`, run this in the installed port environment:
+
+```sh
+python - "$out/model.json" <<'PY'
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+from storymodel.scala_archive_participants import inspect_scala_participants
+
+rows = inspect_scala_participants(Path(sys.argv[1]).read_bytes()).participants
+lines = (
+    "\t".join((row.meta.id, row.situation, row.entity, row.role.value.capitalize(),
+               row.meta.status.title().replace("-", ""))) + "\n"
+    for row in rows
+)
+assert len(rows) == 96
+assert sha256("".join(lines).encode()).hexdigest() == (
+    "381b6c5cc83fed81c69624b3154a7bdbd2b3b128021d1721cf8f966d4311953e"
+)
+PY
+```

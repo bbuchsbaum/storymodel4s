@@ -399,16 +399,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     friends.add_argument("study")
     friends.add_argument("--output")
-    for name in ("inspect-scala-boundaries", "verify-scala-boundaries"):
-        archived_cuts = commands.add_parser(
-            name, help="compare archived candidates to primary segment extents"
-        )
-        archived_cuts.add_argument("archive")
-        if name == "inspect-scala-boundaries":
-            archived_cuts.add_argument("--allow-export", action="store_true")
-        else:
-            archived_cuts.add_argument("report")
-        archived_cuts.add_argument("--output")
+    for report_family, description in (
+        ("boundaries", "compare archived candidates to primary segment extents"),
+        ("participants", "read attributed participant roles on archived situation occurrences"),
+    ):
+        for action in ("inspect", "verify"):
+            inspector = commands.add_parser(f"{action}-scala-{report_family}", help=description)
+            inspector.add_argument("archive")
+            if action == "inspect":
+                inspector.add_argument("--allow-export", action="store_true")
+            else:
+                inspector.add_argument("report")
+            inspector.add_argument("--output")
     for name in ("import-scala-source", "verify-scala-source"):
         archive_source = commands.add_parser(
             name, help="reconstruct a source account from a Scala text model"
@@ -2418,26 +2420,32 @@ def main(argv: list[str] | None = None) -> int:
                 )
             else:
                 emit(feature_result, args.output)
-        elif args.command in ("inspect-scala-boundaries", "verify-scala-boundaries"):
-            from .scala_archive_boundaries import (
-                ArchiveBoundaryReport,
-                inspect_scala_boundaries,
-                verify_scala_boundaries,
-            )
+        elif args.command in (
+            "inspect-scala-boundaries",
+            "verify-scala-boundaries",
+            "inspect-scala-participants",
+            "verify-scala-participants",
+        ):
+            from .scala_archive_boundaries import inspect_scala_boundaries
+            from .scala_archive_participants import inspect_scala_participants
 
-            exporting = args.command == "inspect-scala-boundaries"
+            exporting = args.command.startswith("inspect-")
             if exporting and not args.allow_export:
-                raise PermissionError("export of Scala boundary evidence requires --allow-export")
+                raise PermissionError("export of Scala archive evidence requires --allow-export")
             archive = Path(args.archive).read_bytes()
+            archived_report = (
+                inspect_scala_boundaries(archive)
+                if args.command.endswith("-boundaries")
+                else inspect_scala_participants(archive)
+            )
+            report_data = archived_report.model_dump(mode="json")
             if exporting:
-                emit(inspect_scala_boundaries(archive).model_dump(mode="json"), args.output)
+                emit(report_data, args.output)
             else:
                 saved = strict_json(Path(args.report).read_bytes())
-                report = ArchiveBoundaryReport.model_validate_json(canonical(saved))
-                verify_scala_boundaries(archive, report)
-                if canonical(saved) != canonical(report.model_dump(mode="json")):
-                    raise ValueError("saved Scala boundary report differs from replay")
-                emit({"valid": True, "archive_sha256": report.archive_sha256}, args.output)
+                if canonical(saved) != canonical(report_data):
+                    raise ValueError("saved Scala archive report differs from replay")
+                emit({"valid": True, "archive_sha256": archived_report.archive_sha256}, args.output)
         elif args.command in ("import-scala-source", "verify-scala-source"):
             from .scala_source_import import (
                 ScalaSourceImport,

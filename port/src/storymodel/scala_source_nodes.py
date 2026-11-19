@@ -17,6 +17,8 @@ from .model import (
     State,
     Support,
 )
+from .proposition import ParticipantRole
+from .scala_archive_participants import ArchiveParticipant, archive_participants
 from .scala_summary_import import _intervals
 from .scala_text_model import (
     ScalaClaimMeta,
@@ -99,6 +101,7 @@ class SourceNodeBindings(Model):
 
 
 class SourceNodes(Model):
+    retained_participants: tuple[ArchiveParticipant, ...] = ()
     contexts: tuple[Context | ExtendedContext, ...]
     entities: tuple[Entity, ...]
     events: tuple[Event, ...]
@@ -159,6 +162,8 @@ def build_source_nodes(
     doc: Document,
     units: dict[str, ScalaTextInterval],
     endpoints: frozenset[int],
+    *,
+    extended_roles: bool = False,
 ) -> SourceNodes:
     """Convert graph nodes from the same checked envelope as the canonical document."""
     claims: dict[str, ScalaClaimMeta] = {}
@@ -257,26 +262,40 @@ def build_source_nodes(
         raise ValueError("foreign context holder entity")
 
     situations = records("situations")
-    relations = records("relations")
     roles: dict[str, list[Participation]] = defaultdict(list)
-    for i, item in enumerate(
-        _array(_field(relations, "participants", "relations"), "participants")
-    ):
-        edge = _object(item, "participant")
-        situation = _id(_field(edge, "situation", "participant"), "participant.situation")
-        entity = _id(_field(edge, "entity", "participant"), "participant.entity")
-        role = _field(edge, "role", "participant")
-        if situation not in situations or entity not in entities:
-            raise ValueError("foreign participant edge endpoint")
-        if role not in ("Agent", "Patient", "Experiencer", "Location"):
+    role_spans: dict[tuple[str, str, str], list[ScalaTextInterval]] = defaultdict(list)
+    retained_roles = []
+    for i, row in enumerate(archive_participants(graph, units, endpoints)):
+        role = row.role
+        if extended_roles and row.retention_reason is not None:
+            retained_roles.append(row)
+            continue
+        if not isinstance(role, ParticipantRole) or (
+            not extended_roles and role.value not in ("agent", "patient", "experiencer", "location")
+        ):
             raise ValueError("participant role has no live Python projection")
-        owner = f"participant:{i}"
-        claim = meta(edge, owner)
-        own(claim, owner)
-        evidence = text_support_for((s for e in claim.evidence for s in e.spans or ()), doc.id)
-        roles[situation].append(
+        own(row.meta, f"participant:{i}")
+        spans = [s for e in row.meta.evidence for s in e.spans or ()]
+        if extended_roles:
+            role_spans[row.situation, row.entity, role.value].extend(spans)
+        else:
+            roles[row.situation].append(
+                Participation.model_validate(
+                    {
+                        "entity": entities[row.entity].id,
+                        "role": role.value,
+                        "evidence": (text_support_for(spans, doc.id),),
+                    }
+                )
+            )
+    for (sid, eid, role_name), citations in role_spans.items():
+        roles[sid].append(
             Participation.model_validate(
-                {"entity": entities[entity].id, "role": role.lower(), "evidence": (evidence,)}
+                {
+                    "entity": entities[eid].id,
+                    "role": role_name,
+                    "evidence": (text_support_for(citations, doc.id),),
+                }
             )
         )
 
@@ -336,6 +355,7 @@ def build_source_nodes(
             gloss=_field(predicate, "gloss", "predicate"),
         )
     return SourceNodes(
+        retained_participants=tuple(retained_roles),
         contexts=tuple(contexts[k] for k in sorted(contexts)),
         entities=tuple(entities.values()),
         events=tuple(events),

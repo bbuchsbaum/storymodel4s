@@ -32,6 +32,7 @@ from .model import (
     Reference,
     Unit,
     _validate_instance,
+    account_version_at_least,
     text_support,
 )
 from .native_assessment import (
@@ -158,7 +159,7 @@ def prepare_mapping(
     """Prepare one independent unit; existing bindings are excluded and never overwritten."""
     if (
         isinstance(account, RichAccount)
-        and account.schema_version == "storymodel.account/v8"
+        and account_version_at_least(account.schema_version, 8)
         and account.media_sources
     ):
         return validate_mapping_request(

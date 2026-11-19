@@ -22,12 +22,30 @@ from .model import (
     _AccountFields,
     _utf16_offsets,
     _validate_instance,
+    account_version_at_least,
     contained_in,
     indexed,
     validate_account,
 )
 from .playback import MediaSource, PlaybackSupport, validate_playback
 from .serialization import canonical, digest, strict_json
+
+RICH_ACCOUNT_VERSIONS = (
+    "storymodel.account/v4",
+    "storymodel.account/v5",
+    "storymodel.account/v6",
+    "storymodel.account/v7",
+    "storymodel.account/v8",
+    "storymodel.account/v9",
+)
+"""Supported rich wire versions in semantic release order."""
+
+
+def _rich_version_at_least(schema_version: str, minimum: int) -> bool:
+    """Check a rich capability against its numeric introduction without tuple duplication."""
+    return schema_version in RICH_ACCOUNT_VERSIONS and account_version_at_least(
+        schema_version, minimum
+    )
 
 
 class Circumstance(Identified):
@@ -41,7 +59,7 @@ class Circumstance(Identified):
 
 
 class RichAccount(_AccountFields):
-    """One graph: v5 adds contexts, v6 native evidence, v7 chronology and v8 assessment."""
+    """One graph: v5 contexts, v6 native evidence, v7 chronology, v8 assessment and v9 roles."""
 
     schema_version: Literal[
         "storymodel.account/v4",
@@ -49,6 +67,7 @@ class RichAccount(_AccountFields):
         "storymodel.account/v6",
         "storymodel.account/v7",
         "storymodel.account/v8",
+        "storymodel.account/v9",
     ] = "storymodel.account/v4"
     states: tuple[State, ...] = ()
     circumstances: tuple[Circumstance, ...] = ()
@@ -57,13 +76,11 @@ class RichAccount(_AccountFields):
 
     @model_validator(mode="after")
     def historical_fields(self) -> Self:
-        if self.schema_version not in (
-            "storymodel.account/v6",
-            "storymodel.account/v7",
-            "storymodel.account/v8",
-        ) and ("media_sources" in self.model_fields_set or self.media_sources):
+        if not _rich_version_at_least(self.schema_version, 6) and (
+            "media_sources" in self.model_fields_set or self.media_sources
+        ):
             raise ValueError("media_sources field requires account v6")
-        if self.schema_version not in ("storymodel.account/v7", "storymodel.account/v8") and (
+        if not _rich_version_at_least(self.schema_version, 7) and (
             "temporal_relations" in self.model_fields_set or self.temporal_relations
         ):
             raise ValueError("temporal_relations field requires account v7")
@@ -72,13 +89,9 @@ class RichAccount(_AccountFields):
     @model_serializer(mode="wrap")
     def wire_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data: dict[str, Any] = handler(self)
-        if self.schema_version not in (
-            "storymodel.account/v6",
-            "storymodel.account/v7",
-            "storymodel.account/v8",
-        ):
+        if not _rich_version_at_least(self.schema_version, 6):
             data.pop("media_sources", None)
-        if self.schema_version not in ("storymodel.account/v7", "storymodel.account/v8"):
+        if not _rich_version_at_least(self.schema_version, 7):
             data.pop("temporal_relations", None)
         return data
 
@@ -100,11 +113,7 @@ class RichAccount(_AccountFields):
                 raise ValueError("circumstance requires an existing situation")
             for support in circumstance.evidence:
                 if isinstance(support, PlaybackSupport):
-                    if self.schema_version not in (
-                        "storymodel.account/v6",
-                        "storymodel.account/v7",
-                        "storymodel.account/v8",
-                    ):
+                    if not _rich_version_at_least(self.schema_version, 6):
                         raise ValueError("playback evidence requires account v6")
                     source = media.get(support.source)
                     if source is None or source.side != situation.side:
@@ -122,7 +131,7 @@ class RichAccount(_AccountFields):
 
     @model_validator(mode="after")
     def temporal_relations_belong(self) -> Self:
-        if self.schema_version in ("storymodel.account/v7", "storymodel.account/v8"):
+        if _rich_version_at_least(self.schema_version, 7):
             validate_temporal_claims(self, self.temporal_relations)
         return self
 
@@ -173,13 +182,7 @@ def validate_supported_account(value: SupportedAccount | str | bytes) -> Support
     if not isinstance(parsed, dict):
         raise ValueError("account must be a JSON object")
     raw = canonical(parsed)
-    if parsed.get("schema_version") in (
-        "storymodel.account/v4",
-        "storymodel.account/v5",
-        "storymodel.account/v6",
-        "storymodel.account/v7",
-        "storymodel.account/v8",
-    ):
+    if parsed.get("schema_version") in RICH_ACCOUNT_VERSIONS:
         return validate_rich_account(raw)
     return validate_account(raw)
 
@@ -204,7 +207,7 @@ def require_text_account(value: SupportedAccount | str | bytes) -> SupportedAcco
     return account
 
 
-def account_schema(version: Literal["v4", "v5", "v6", "v7", "v8"]) -> dict[str, Any]:
+def account_schema(version: Literal["v4", "v5", "v6", "v7", "v8", "v9"]) -> dict[str, Any]:
     """Export a declared rich wire version, with historical schemas kept in the adapter."""
     from ._legacy import legacy_rich_schema, legacy_rich_v6_schema, legacy_rich_v7_schema
 
@@ -214,15 +217,22 @@ def account_schema(version: Literal["v4", "v5", "v6", "v7", "v8"]) -> dict[str, 
         return legacy_rich_v6_schema()
     if version == "v7":
         return legacy_rich_v7_schema()
-    if version != "v8":
+    if f"storymodel.account/{version}" not in RICH_ACCOUNT_VERSIONS:
         raise ValueError("unsupported rich account schema version")
     schema = RichAccount.model_json_schema()
     schema["properties"]["schema_version"] = {
-        "const": "storymodel.account/v8",
-        "default": "storymodel.account/v8",
+        "const": f"storymodel.account/{version}",
+        "default": f"storymodel.account/{version}",
         "title": "Schema Version",
         "type": "string",
     }
+    if version == "v8":
+        schema["description"] = (
+            "One graph: v5 adds contexts, v6 native evidence, v7 chronology and v8 assessment."
+        )
+        schema["$defs"]["Participation"]["properties"]["role"]["enum"] = list(
+            ("agent", "patient", "speaker", "recipient", "experiencer", "location")
+        )
     return schema
 
 
@@ -252,32 +262,15 @@ def pair_rich_accounts(source: RichAccount, recall: RichAccount) -> RichAccount:
             raise ValueError(f"rich pairing requires a {side}-only account")
     a, b = left.model_dump(mode="json"), right.model_dump(mode="json")
     versions = (left.schema_version, right.schema_version)
-    output: dict[str, Any] = {
-        "schema_version": "storymodel.account/v8"
-        if "storymodel.account/v8" in versions
-        else "storymodel.account/v7"
-        if "storymodel.account/v7" in versions
-        else "storymodel.account/v6"
-        if "storymodel.account/v6" in versions
-        else "storymodel.account/v5"
-        if "storymodel.account/v5" in versions
-        else "storymodel.account/v4"
-    }
+    output: dict[str, Any] = {"schema_version": max(versions, key=RICH_ACCOUNT_VERSIONS.index)}
     # Every other graph field is a collection. New fields must be preserved or explicitly
     # handled here; an unknown scalar fails instead of silently disappearing during pairing.
     for name in RichAccount.model_fields:
         if name in ("schema_version", "recipe", "export_permission"):
             continue
-        if name == "media_sources" and output["schema_version"] not in (
-            "storymodel.account/v6",
-            "storymodel.account/v7",
-            "storymodel.account/v8",
-        ):
+        if name == "media_sources" and not _rich_version_at_least(output["schema_version"], 6):
             continue
-        if name == "temporal_relations" and output["schema_version"] not in (
-            "storymodel.account/v7",
-            "storymodel.account/v8",
-        ):
+        if name == "temporal_relations" and not _rich_version_at_least(output["schema_version"], 7):
             continue
         av, bv = a.get(name, []), b.get(name, [])
         if not isinstance(av, list) or not isinstance(bv, list):
@@ -327,7 +320,7 @@ def upgrade_context_account(value: RichAccount) -> RichAccount:
 def upgrade_temporal_account(value: RichAccount) -> RichAccount:
     """Explicitly move any rich snapshot to v7 without changing its graph collections."""
     account = validate_rich_account(value)
-    if account.schema_version in ("storymodel.account/v7", "storymodel.account/v8"):
+    if _rich_version_at_least(account.schema_version, 7):
         return account
     original = account.model_dump(mode="json")
     return validate_rich_account(
@@ -350,7 +343,7 @@ def upgrade_temporal_account(value: RichAccount) -> RichAccount:
 def upgrade_assessment_account(value: RichAccount) -> RichAccount:
     """Explicitly move a v6/v7 snapshot to v8 while binding its exact original inputs."""
     account = validate_rich_account(value)
-    if account.schema_version == "storymodel.account/v8":
+    if _rich_version_at_least(account.schema_version, 8):
         return account
     if account.schema_version not in ("storymodel.account/v6", "storymodel.account/v7"):
         raise ValueError("assessment upgrade requires a v6 or v7 account")

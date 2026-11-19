@@ -36,6 +36,7 @@ class ScalaSummaryImportRequest(Model):
         "storymodel.scala-summary-import-request/v1",
         "storymodel.scala-summary-import-request/v2",
         "storymodel.scala-summary-import-request/v3",
+        "storymodel.scala-summary-import-request/v4",
     ] = "storymodel.scala-summary-import-request/v1"
     account_sha256: Digest
     archive_sha256: Digest
@@ -59,7 +60,7 @@ class ScalaSummaryImportRequest(Model):
         """Declare the target document; supplied bindings must pass the same geometry checks."""
         checked = require_text_account(source)
         return cls(
-            schema_version="storymodel.scala-summary-import-request/v3"
+            schema_version="storymodel.scala-summary-import-request/v4"
             if bind_recovered_premises
             else "storymodel.scala-summary-import-request/v1",
             account_sha256=digest(checked.model_dump(mode="json")),
@@ -279,7 +280,9 @@ def import_scala_summaries(
                 checked.export_permission,
                 "storymodel.scala-source-import/v4"
                 if request.schema_version == "storymodel.scala-summary-import-request/v2"
-                else "storymodel.scala-source-import/v5",
+                else "storymodel.scala-source-import/v5"
+                if request.schema_version == "storymodel.scala-summary-import-request/v3"
+                else "storymodel.scala-source-import/v6",
             )
             if recovered.account != checked or request.document != recovered.summaries.document:
                 raise ValueError(

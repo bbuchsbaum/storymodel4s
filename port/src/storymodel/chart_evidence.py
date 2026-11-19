@@ -6,7 +6,17 @@ from urllib.parse import quote
 from pydantic import Field, field_validator, model_validator
 
 from ._base import Digest, Identified, Model, Name
-from .model import AnyContext, Entity, Event, Evidence, State, Support, contained_in, text_evidence
+from .model import (
+    LEGACY_ENTITY_ROLES,
+    AnyContext,
+    Entity,
+    Event,
+    Evidence,
+    State,
+    Support,
+    contained_in,
+    text_evidence,
+)
 from .proposition import (
     CompatibilityReport,
     Concept,
@@ -138,7 +148,9 @@ class AccountCharts(Model):
                         span.slice(documents[support.document].text)
                     checked_supports.add(support)
         generated = [
-            r for r in self.observations if r.producer in (_PROJECTION, _LEGACY_PROJECTION)
+            r
+            for r in self.observations
+            if r.producer in (_ENTITY_ROLE_PROJECTION, _PROJECTION, _LEGACY_PROJECTION)
         ]
         if generated:
             situations = {s.id: s for s in account._situations()}
@@ -227,6 +239,15 @@ class AmbiguousChartGates(ValueError):
 
 _LEGACY_PROJECTION = "storymodel.accepted-situation-chart/v1"
 _PROJECTION = "storymodel.accepted-situation-chart/v2"
+_ENTITY_ROLE_PROJECTION = "storymodel.accepted-situation-chart/v3"
+_LEGACY_PROJECTED_ROLES = frozenset(
+    role.value for role in ParticipantRole if role.value in LEGACY_ENTITY_ROLES
+)
+_ENTITY_PROJECTED_ROLES = frozenset(
+    role.value
+    for role in ParticipantRole
+    if role not in (ParticipantRole.TIME, ParticipantRole.MANNER)
+)
 _CONTEXT_KINDS = {
     "reported": EmbeddingKind.SPEECH,
     "believed": EmbeddingKind.BELIEF,
@@ -259,7 +280,7 @@ def _project(
     def ground(
         target: tuple[str, ...] | PropositionRelation, evidence: tuple[Support, ...]
     ) -> None:
-        if recipe == _PROJECTION:
+        if recipe != _LEGACY_PROJECTION:
             for support in evidence:
                 if contained_in(support, situation.evidence):
                     alignments.append(ChartAlignment(target=target, support=support))
@@ -276,9 +297,16 @@ def _project(
                 from_id=head,
                 role=RoleAssignment(
                     source=SourceRole.named(p.role),
-                    normalized=ParticipantRole(p.role)
-                    if p.role in {"agent", "patient", "location", "experiencer"}
-                    else None,
+                    normalized=(
+                        ParticipantRole(p.role)
+                        if p.role
+                        in (
+                            _ENTITY_PROJECTED_ROLES
+                            if recipe == _ENTITY_ROLE_PROJECTION
+                            else _LEGACY_PROJECTED_ROLES
+                        )
+                        else None
+                    ),
                 ),
                 to=NodeTarget(id=p.entity),
             )
@@ -323,9 +351,15 @@ def project_situation_charts(account: SupportedAccount) -> AccountCharts:
     account_sha256 = digest(checked.model_dump(mode="json"))
     contexts = {c.id: c for c in checked.contexts}
     entities = {e.id: e for e in checked.entities}
+    recipe = (
+        _ENTITY_ROLE_PROJECTION
+        if checked.schema_version == "storymodel.account/v9"
+        else _PROJECTION
+    )
     return AccountCharts(
         account_sha256=account_sha256,
         observations=tuple(
-            _project(s, contexts, entities, account_sha256) for s in checked._situations()
+            _project(s, contexts, entities, account_sha256, recipe=recipe)
+            for s in checked._situations()
         ),
     )

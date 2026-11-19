@@ -28,6 +28,7 @@ from .model import (
     Support,
     Unit,
     _validate_instance,
+    account_version_at_least,
     contained_in,
     text_support,
 )
@@ -264,7 +265,7 @@ def prepare_fidelity(
     """Select only absent/pending grades; references and other assessment statuses stay fixed."""
     if (
         isinstance(account, RichAccount)
-        and account.schema_version == "storymodel.account/v8"
+        and account_version_at_least(account.schema_version, 8)
         and account.media_sources
     ):
         if context_evidence is not None:

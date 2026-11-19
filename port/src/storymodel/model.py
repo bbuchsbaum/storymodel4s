@@ -230,11 +230,47 @@ class Entity(Identified):
         return cls(source_document=origin_document, label=label, evidence=evidence)
 
 
+LEGACY_ENTITY_ROLES: frozenset[str] = frozenset(
+    {"agent", "patient", "speaker", "recipient", "experiencer", "location"}
+)
+"""The six role labels admitted by every account wire version through v8."""
+
+
+EntityRole = Literal[
+    "agent",
+    "patient",
+    "speaker",
+    "recipient",
+    "experiencer",
+    "location",
+    "theme",
+    "stimulus",
+    "instrument",
+    "beneficiary",
+    "source",
+    "destination",
+    "cause",
+    "result",
+]
+"""Named participant vocabulary; time and manner remain circumstance semantics."""
+
+
+def account_version_at_least(schema_version: str, minimum: int) -> bool:
+    """Compare numeric account-wire versions without relying on lexical tag order."""
+    prefix, separator, raw_version = schema_version.rpartition("/v")
+    return (
+        prefix == "storymodel.account"
+        and bool(separator)
+        and raw_version.isdecimal()
+        and int(raw_version) >= minimum
+    )
+
+
 class Participation(Model):
     """An evidenced role assignment, distinct from entity identity."""
 
     entity: Name
-    role: Literal["agent", "patient", "speaker", "recipient", "experiencer", "location"]
+    role: EntityRole
     evidence: Evidence
 
 
@@ -527,11 +563,7 @@ class _AccountFields(Model):
 
         def support(value: AnySupport, side: Side | None = None) -> None:
             if isinstance(value, PlaybackSupport):
-                if self.schema_version not in (
-                    "storymodel.account/v6",
-                    "storymodel.account/v7",
-                    "storymodel.account/v8",
-                ):
+                if not account_version_at_least(self.schema_version, 6):
                     raise ValueError("playback evidence requires account v6")
                 source = media.get(value.source)
                 if source is None or (side is not None and source.side != side):
@@ -568,11 +600,8 @@ class _AccountFields(Model):
             inventoried.add(inventory_unit.id)
 
         for context in contexts.values():
-            if isinstance(context, ExtendedContext) and self.schema_version not in (
-                "storymodel.account/v5",
-                "storymodel.account/v6",
-                "storymodel.account/v7",
-                "storymodel.account/v8",
+            if isinstance(context, ExtendedContext) and not account_version_at_least(
+                self.schema_version, 5
             ):
                 raise ValueError("extended context kinds require account v5")
             for evidence in context.evidence:
@@ -592,7 +621,7 @@ class _AccountFields(Model):
         for side in ("source", "recall"):
             narrated = sum(c.kind == "narrated" and c.side == side for c in contexts.values())
             present = any(source.side == side for source in sources.values())
-            if self.schema_version.endswith(("/v3", "/v4", "/v5", "/v6", "/v7", "/v8")):
+            if account_version_at_least(self.schema_version, 3):
                 if present and narrated != 1:
                     raise ValueError("each present account side needs exactly one narrated world")
                 if not present and any(context.side == side for context in contexts.values()):
@@ -615,6 +644,10 @@ class _AccountFields(Model):
                 raise ValueError("event requires a context on its own account side")
             if len({(p.entity, p.role) for p in event.participants}) != len(event.participants):
                 raise ValueError("duplicate participant")
+            if not account_version_at_least(self.schema_version, 9) and any(
+                p.role not in LEGACY_ENTITY_ROLES for p in event.participants
+            ):
+                raise ValueError("expanded entity roles require account v9")
             if any(p.entity not in entities for p in event.participants):
                 raise ValueError("foreign event participant")
             for participation in event.participants:
@@ -684,7 +717,7 @@ class _AccountFields(Model):
                     support(evidence)
                     hypothesis = hypotheses[assessment.hypothesis]
                     if isinstance(evidence, PlaybackSupport):
-                        if self.schema_version != "storymodel.account/v8":
+                        if not account_version_at_least(self.schema_version, 8):
                             raise ValueError("playback assessment evidence requires account v8")
                         if not contained_in(
                             evidence, (units[target].support for target in hypothesis.targets)

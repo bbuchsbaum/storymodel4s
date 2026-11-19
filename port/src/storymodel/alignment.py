@@ -16,6 +16,7 @@ from .model import (
     Account,
     Binding,
     Digest,
+    EntityRole,
     Event,
     Hypothesis,
     Model,
@@ -86,15 +87,21 @@ def validate_policy(value: AlignmentPolicy | str | bytes) -> AlignmentPolicy:
     return AlignmentPolicy.model_validate_json(canonical(strict_json(value)))
 
 
-class RoleMatch(Model):
-    """A shared role/label is lexical evidence, not a cross-account identity assertion."""
+class RichRoleMatch(Model):
+    """A rich receipt can retain the v9 participant vocabulary without widening v1."""
 
-    role: Literal["agent", "patient", "speaker", "recipient", "experiencer", "location"]
+    role: EntityRole
     label: str
     recall_entity: str
     source_entity: str
     recall_evidence: tuple[Support, ...]
     source_evidence: tuple[Support, ...]
+
+
+class RoleMatch(RichRoleMatch):
+    """A shared role/label is lexical evidence, not a cross-account identity assertion."""
+
+    role: Literal["agent", "patient", "speaker", "recipient", "experiencer", "location"]
 
 
 class Candidate(Model):
@@ -163,7 +170,7 @@ class RichCandidate(Model):
     source_predicate: str
     recall_evidence: tuple[Support, ...]
     source_evidence: tuple[Support, ...]
-    role_matches: tuple[RoleMatch, ...]
+    role_matches: tuple[RichRoleMatch, ...]
     conflicting_roles: tuple[str, ...]
     context: Literal["root-compatible", "attributed-unverified", "kind-mismatch"]
     source_rows: tuple[str, ...]
@@ -319,13 +326,13 @@ def _align(
             if left and predicate_key(recall) == predicate_key(source)
             else "none"
         )
-        matched: list[RoleMatch] = []
+        matched: list[RichRoleMatch] = []
         for rp in recall.participants:
             for sp in source.participants:
                 label = normalize(entities[rp.entity].label)
                 if label and rp.role == sp.role and label == normalize(entities[sp.entity].label):
                     matched.append(
-                        RoleMatch(
+                        RichRoleMatch(
                             role=rp.role,
                             label=label,
                             recall_entity=rp.entity,

@@ -483,3 +483,50 @@ storymodel verify-proposition-reference source.json recall.json spec.json result
 In the example the two propositions have distinct evidence spans within one utterance. Each
 retrieves a different source situation at zero lexical distance. The computation assigns
 no transition or duration between the two claims.
+
+### Follow an entity through two different roles
+
+In the synthetic Scala fixture below, one entity is the theme of an event and
+the destination of a later situation. Source import v6 reconstructs these as
+two distinct assignments. The account uses v9 when an assignment needs the
+expanded role vocabulary. Prior source receipts replay under their original
+reader, including the four-role limit through v5.
+
+```python
+from pathlib import Path
+from storymodel.scala_source_import import import_scala_source
+from storymodel.rich_account import situation_table
+
+archive = Path("evidence/scala-source-import/participant-roles-0.7.0.json").read_bytes()
+source = import_scala_source(archive)
+person = source.bindings.entity_ids["person"]
+roles = {s.situation: p.role for s in situation_table(source.account)
+         for p in s.participants if p.entity == person}
+assert roles[source.bindings.situation_ids["segment-summary-archive:event"]] == "theme"
+assert roles[source.bindings.situation_ids["outcome"]] == "destination"
+```
+
+The local entity cost gives full credit for the same role and label, and half
+credit for the same label in a different role. With these two candidates fixed,
+changing only the recall assignment from theme to destination changes the two
+entity costs from `(0, 0.5)` to `(0.5, 0)`. Other terms in the inference result
+have their own evidence.
+
+To examine the producer's original role assignments, use the independent
+archive report. This also works for a text archive whose other layers exceed
+the full importer's coverage.
+
+```sh
+archive=evidence/scala-source-import/participant-roles-0.7.0.json
+out=$(mktemp -d)
+storymodel inspect-scala-participants "$archive" --allow-export --output "$out/roles.json"
+storymodel verify-scala-participants "$archive" "$out/roles.json"
+```
+
+Each row carries the producer's situation, entity, normalized role, and claim
+metadata. A custom role keeps both its namespace and label. When building a
+source account, independent claims about the same entity in the same role at
+one occurrence contribute their combined text support. Each original witness
+remains attributable. See `source.retained_participants` for readings such as
+inferred roles without cited premises, or a time or manner expressed as an
+entity edge that cannot be converted to a literal circumstance.

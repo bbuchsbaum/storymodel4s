@@ -124,6 +124,16 @@ targets that are uniquely aligned entity mentions in the same chart observation.
 construction packet then records each chart role's outcome, including unnormalized roles
 and edges whose targets are other predicates.
 
+Use `"participants":"aligned-mentions/v2"` to also bind the standardized `theme`,
+`stimulus`, `instrument`, `beneficiary`, `source`, `destination`, `cause`, and `result`
+roles. It produces a `storymodel.chart-construction/v3` receipt. Its account remains at
+the prior compatible version when every emitted participant role is legacy; it becomes
+`storymodel.account/v9` only when it emits an expanded role. `time` and `manner` remain
+circumstances, not entity participants. Custom roles, and native discourse roles such as
+`speaker` and `recipient`, remain named-but-unnormalized chart roles rather than being
+silently reclassified. A v9 account projects with
+`storymodel.accepted-situation-chart/v3`, so those standardized entity roles round-trip.
+
 The offline example reuses the pinned parser request and response used above, constructs
 the narrated `want` state and desire-scoped `go` event, and saves every input and result.
 
