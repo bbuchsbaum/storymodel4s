@@ -61,7 +61,10 @@ The story-native expanded casts are `{person, group}` for
 union 3, and `AlignmentSource.relationMatrix(EntityContinuity)` therefore reports exact Jaccard
 `2.0 / 3.0`. This is intentionally distinct from `align.bridge.StorySourceView`, whose bounded
 continuity implementation reads direct participants only; for this fixture its corresponding
-edge is absent (weight `0.0`). The Python integration resolves that documented boundary.
+edge is absent (weight `0.0`). Historical Python receipts through v5 reproduce the
+expanded cast. Source import v6 retains the first agent as hypothesized and emits
+no continuity edge on these bytes. The explicit-agent control in
+`tests/test_group_continuity.py` recovers the original Jaccard weight.
 
 The pinned JVM archive at `14f713ad469e24ca567b7a0d8e17c21f6392ed90` reproduces the canonical
 archive byte-for-byte through production decoding, trajectory derivation, validation, and

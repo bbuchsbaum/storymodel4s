@@ -272,8 +272,14 @@ def test_context_state_agent_and_hierarchy_keep_distinct_identities_and_extents(
     )
     (event,) = result.account.events
     (state,) = result.account.states
-    (agent,) = event.participants
-    assert (agent.role, agent.entity) == ("agent", result.bindings.entity_ids["person"])
+    assert event.participants == ()
+    (agent,) = result.retained_participants
+    assert (agent.role, agent.entity, agent.situation, agent.meta.status) == (
+        "agent",
+        "person",
+        EVENT,
+        "hypothesized",
+    )
     assert (state.polarity, state.modality, state.predicate) == (
         "negative",
         "possible",

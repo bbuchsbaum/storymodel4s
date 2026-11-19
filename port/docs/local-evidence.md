@@ -180,7 +180,7 @@ storymodel verify-story-title source.json title-request.json title-result.json
 ### Build a source account from a Scala archive
 
 When the archive contains the source graph, Python can construct the account directly.
-The following example reads a Scala-validated model with an agent, an event and a
+The following example reads a Scala-validated model with a conjectured agent, an event and a
 negative hypothetical state. Run it from `port/`.
 
 ```python
@@ -192,10 +192,12 @@ archive = Path("evidence/scala-source-import/source-0.7.0.json").read_bytes()
 source = import_scala_source(archive)
 event, = source.account.events
 state, = source.account.states
-assert event.participants[0].entity == source.bindings.entity_ids["person"]
+agent, = source.retained_participants
+assert event.participants == ()
+assert (agent.entity, agent.role, agent.meta.status) == ("person", "agent", "hypothesized")
 assert state.context != event.context
 assert (state.polarity, state.modality) == ("negative", "possible")
-assert source.archive_only == {"trajectory.steps": 1}
+assert source.archive_only == {"trajectory.steps": 1, "graph.relations.participants": 1}
 verify_scala_source(archive, source)
 ```
 
@@ -245,8 +247,8 @@ occurrence extents require positive text spans.
 
 ### Follow a person across a group occurrence
 
-In the Scala group fixture a person participates in one event and a two-person
-group participates in another. The version 3 importer carries directly evidenced,
+In the Scala group fixture a person is proposed as the agent of one event and a two-person
+group explicitly participates in another. The importer carries directly evidenced,
 surface-explicit `MemberOf` declarations into the projection policy. Each declaration's
 `origin` identifies the original claim in `bindings.claim_metadata`. Other entity
 relations and their reasons for exclusion are available in `retained_entity_relations`.
@@ -259,13 +261,16 @@ source = import_scala_source(Path("evidence/scala-source-import/groups-0.7.0.jso
 projection = source.summaries.projection
 ids = source.bindings.situation_ids
 weights = {(e.source, e.target): e.weight for e in projection.edges if e.layer == "entity"}
-assert weights[ids["segment-summary-archive:event"], ids["outcome"]] == 2 / 3
+assert (ids["segment-summary-archive:event"], ids["outcome"]) not in weights
+assert source.retained_participants[0].retention_reason == "hypothesized-role"
+assert len(projection.policy.entity_memberships) == 2
 ```
 
-The first expanded cast contains the person and group. The second contains both
-people and the group. Their intersection contains two of the three distinct
-entities. Inference uses the presence of this edge for `same-entity-thread`.
-The Jaccard weight remains available for inspection. To examine cast turnover in
+The group occurrence includes both people through the accepted memberships.
+The first event has no established agent, so the importer supplies no
+entity-continuity transition between these two occurrences. Replaying the
+historical receipt gives the original Jaccard weight of 2/3. The same weight
+is recovered in v6 when the person's role is explicitly supported. To examine cast turnover in
 discourse order, pass the same `projection.policy.entity_memberships` to
 `TrajectoryRequest.memberships` and supply the assessed cast completeness.
 

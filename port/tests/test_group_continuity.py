@@ -26,6 +26,14 @@ def continuity(projection):
     return {(e.source, e.target): e.weight for e in projection.edges if e.layer == "entity"}
 
 
+def group_wire_with_explicit_agent():
+    wire = json.loads(GROUPS.read_bytes())
+    agent = next(r for r in wire["graph"]["relations"]["participants"] if r["entity"] == "person")
+    assert agent["meta"]["status"] == "Hypothesized"
+    agent["meta"]["status"] = "SurfaceExplicit"
+    return wire
+
+
 def test_one_expansion_handles_nested_groups_in_both_workflows():
     source, request, (a, b, _) = case()
     policy = SourceProjectionPolicy(
@@ -67,9 +75,17 @@ def test_projection_checks_membership_even_when_no_entity_edges_can_be_emitted()
             SourceProjectionPolicy.model_validate_json(json.dumps(raw))
 
 
-def test_jvm_member_group_matrix_drives_inference_without_adding_a_participant_role():
-    raw = GROUPS.read_bytes()
+@pytest.mark.parametrize("historical", [True, False])
+def test_jvm_member_group_matrix_drives_inference_without_adding_a_participant_role(historical):
+    raw = (
+        GROUPS.read_bytes() if historical else canonical(group_wire_with_explicit_agent()).encode()
+    )
     result = import_scala_source(raw)
+    if historical:
+        (kept,) = result.retained_participants
+        assert kept.meta.id == "agent-claim" and kept.retention_reason == "hypothesized-role"
+        assert not continuity(result.summaries.projection)
+        result = _import_source(raw, "denied", "storymodel.scala-source-import/v5")
     account, policy = result.account, result.summaries.projection.policy
     ids, entities = result.bindings.situation_ids, result.bindings.entity_ids
     first, second, unrelated = ids[EVENT], ids["outcome"], ids["condition"]
@@ -128,7 +144,7 @@ def test_jvm_member_group_matrix_drives_inference_without_adding_a_participant_r
     ],
 )
 def test_other_relations_and_unsupported_memberships_do_not_extend_the_cast(kind):
-    wire = json.loads(GROUPS.read_bytes())
+    wire = group_wire_with_explicit_agent()
     edges = wire["graph"]["relations"]["entityRelations"]
     record = next(e for e in edges if e["from"] == "person")
     if kind == "hypothesis":
@@ -160,7 +176,7 @@ def test_retained_entity_and_live_claim_ids_cannot_collide():
 
 
 def test_distinct_people_can_share_a_group_without_inheriting_one_anothers_roles():
-    wire = json.loads(GROUPS.read_bytes())
+    wire = group_wire_with_explicit_agent()
     graph = wire["graph"]
     peer_role = deepcopy(graph["relations"]["participants"][0])
     peer_role.update(situation="condition", entity="peer", role="Agent")

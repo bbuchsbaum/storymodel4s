@@ -40,7 +40,9 @@ def test_jvm_upstream_only_summary_reaches_retrieval_with_original_grounding():
     assert (manner.kind, manner.label, time.kind, time.label) == ("manner", "ca", "time", "ed")
     assert not rows[ids["condition"]].circumstances
     assert len(source.account.entities) == 3
-    assert source.archive_only == {"trajectory.steps": 2}
+    assert source.archive_only == {"trajectory.steps": 2, "graph.relations.participants": 1}
+    (agent,) = source.retained_participants
+    assert (agent.meta.id, agent.meta.status) == ("agent-claim", "hypothesized")
     assert len(source.account.temporal_relations) == 1
     root = root_segment(source.summaries)
     policy = source.summaries.projection.policy
@@ -62,9 +64,10 @@ def test_jvm_upstream_only_summary_reaches_retrieval_with_original_grounding():
     inferred = infer_accounts(source.account, recall, spec(recall, policy))
     nominations = inferred.evidence.retrieval[0].nominations
     assert [n.target for n in nominations] == [root.target]
-    assert nominations[0].score == pytest.approx(1 / 5)
+    # One of four distinct source lemmas matches. The conjectured agent adds no name.
+    assert nominations[0].score == pytest.approx(1 / 4)
     (cell,) = inferred.evidence.cells
-    assert cell.terms["semantic"] == pytest.approx(4 / 5)
+    assert cell.terms["semantic"] == pytest.approx(3 / 4)
     assert any(
         m.state == cell.state.id and m.probability > 0 for m in inferred.inference.posterior[0].mass
     )
