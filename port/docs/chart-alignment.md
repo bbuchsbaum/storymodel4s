@@ -105,7 +105,8 @@ outermost-to-innermost context IDs, the accepted situation ID, or a specific ref
 `--account-only` writes exactly the revised account when a consumer needs only the
 graph. Verification always recomputes and compares the full packet. Only source-row
 and recall-unit observations can construct situations. Event readings require positive
-predicate polarity; property readings are state-only and retain their declared polarity.
+predicate polarity unless the plan carries the `event_qualifiers` profile described below;
+property readings are state-only and retain their declared polarity.
 Unknown or negative embedding predicates, pre-existing overlapping situation evidence,
 and unsupported concept kinds remain recorded refusals rather than claims.
 
@@ -148,7 +149,8 @@ Three refusals keep a declaration from being lost or misapplied:
   the profile.
 - `qualified-event-kind-mismatch`: the plan reads the declared focus as a state.
 - `qualified-governing-event`: the selection is other content in a chart whose focus is
-  not declared positive and asserted.
+  declared denied, or declared with a modality other than asserted or unknown. A declared
+  unknown modality builds what no declaration builds.
 
 The offline example reuses the pinned parser request and response used above, constructs
 the narrated `want` state and desire-scoped `go` event, and saves every input and result.

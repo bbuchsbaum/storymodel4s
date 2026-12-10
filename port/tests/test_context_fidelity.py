@@ -25,10 +25,12 @@ from storymodel.model import (
     Document,
     Entity,
     Event,
+    EventQualifiers,
     Participation,
     Span,
     Support,
 )
+from storymodel.rich_account import upgrade_account, validate_rich_account
 from storymodel.serialization import canonical, digest
 
 PILOT = Path(__file__).resolve().parents[1]
@@ -40,6 +42,7 @@ def contextual_mapping(
     missing_detail_event=False,
     pronoun: tuple[str, str] | None = None,
     transitive_source_member=False,
+    source_qualifiers=None,
 ):
     """Build a mapped control with target-local and deliberately withheld neighbours."""
     request, rows, _ = fixture(suffix=" I NEIGHBOR-SECRET")
@@ -176,6 +179,22 @@ def contextual_mapping(
         inventories=base.inventories,
         export_permission="allowed",
     )
+    if source_qualifiers is not None:
+        # Only a v10 account admits a declaration, and the declaration changes the event's ID.
+        declared = Event(
+            **{**source_event.model_dump(exclude={"id"}), "qualifiers": source_qualifiers}
+        )
+        rich = upgrade_account(account)
+        account = validate_rich_account(
+            rich.model_copy(
+                update={
+                    "schema_version": "storymodel.account/v10",
+                    "events": tuple(
+                        declared if event.id == source_event.id else event for event in rich.events
+                    ),
+                }
+            )
+        )
     mapping_request = prepare_mapping(account, recall_unit.id)
     mapped = resolve_mapping(mapping_request, raw(mapping_request, decision((target,))))
     reference = mapped.account.bindings[0].reference
@@ -316,6 +335,22 @@ def test_contextual_prompt_is_bounded_to_linked_detail_and_hypothesis_targets():
     assert "NEIGHBOR-ONLY" not in encoded and "NEIGHBOR-SECRET" not in encoded
     assert "normalized-hidden" in payload["questions"][0]["claim"]
     assert "previous grades" in payload["instruction"]
+
+
+def test_contextual_prompt_shows_what_each_event_declares_from_v10():
+    declared = EventQualifiers(polarity="negative", modality="intended", aspect="habitual")
+    request, _ = contextual_request(source_qualifiers=declared)
+    view = json.loads(fidelity_prompt(request))["context_evidence"]["a0"]
+    rows = {row["predicate"]: row for row in view["situations"]}
+    shown = {name: rows["target-only"].get(name) for name in ("polarity", "modality", "aspect")}
+    assert shown == {"polarity": "negative", "modality": "intended", "aspect": "habitual"}
+    # Null is an event that declares nothing; it is neither "unknown" nor an assertion.
+    silent = rows["linked-recall"]
+    assert (silent["polarity"], silent["modality"]) == (None, None) and "aspect" not in silent
+    # Before v10 no event can declare anything, so earlier prompts keep their exact fields.
+    request, _ = contextual_request()
+    for row in json.loads(fidelity_prompt(request))["context_evidence"]["a0"]["situations"]:
+        assert not {"polarity", "modality", "aspect"} & set(row)
 
 
 def test_missing_detail_event_has_no_recorded_recall_placement_or_invented_root():

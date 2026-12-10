@@ -199,8 +199,10 @@ def _refusal(
         if not qualified_events:
             return "event-qualifiers-require-profile"
     elif declared is not None and (
-        declared.polarity != "positive" or declared.modality != "asserted"
+        declared.polarity != "positive" or declared.modality not in ("asserted", "unknown")
     ):
+        # Only a stated denial or unasserted modality withdraws the governed content. A
+        # declared unknown modality reads as no declaration does, so it builds as before.
         return "qualified-governing-event"
     if (
         not qualified_events

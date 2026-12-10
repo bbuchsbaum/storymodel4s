@@ -236,6 +236,10 @@ def account_schema(version: Literal["v4", "v5", "v6", "v7", "v8", "v9", "v10"]) 
         schema["$defs"]["Participation"]["properties"]["role"]["enum"] = list(
             ("agent", "patient", "speaker", "recipient", "experiencer", "location")
         )
+    if version == "v9":
+        schema["description"] = (
+            "One graph: v5 contexts, v6 native evidence, v7 chronology, v8 assessment and v9 roles."
+        )
     if version != "v10":
         schema["$defs"]["Event"]["properties"].pop("qualifiers", None)
         schema["$defs"].pop("EventQualifiers", None)

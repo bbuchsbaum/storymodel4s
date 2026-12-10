@@ -387,8 +387,10 @@ The shallow mode gate preserves Scala's role-reversal, polarity, attributed-cont
 unrealized-modality rules. Polarity/context/modality comparisons require matching specified
 predicates; a complete agent/patient inversion also engages across differing predicates.
 Unknown attributes do not conflict. Necessary maps to asserted and probable to possible in
-the reduced modality vocabulary, as in the Scala source bridge. Source `Event` has no explicit
-polarity/modality fields in this account version; those remain unknown. `State` retains them.
+the reduced modality vocabulary, as in the Scala source bridge. Through account v9 an `Event`
+has no polarity or modality field, and both remain unknown. From v10 an event may
+[declare them](#read-what-an-event-declares); one that declares nothing still reads as
+unknown. `State` retains them in every version.
 
 A segment becomes distorted only if **every engaged actual leaf** contradicts the recall.
 Engagement means predicate agreement or a detected contradiction. One compatible engaged leaf
@@ -492,10 +494,11 @@ no transition or duration between the two claims.
 ### Follow an entity through two different roles
 
 In the synthetic Scala fixture below, one entity is the theme of an event and
-the destination of a later situation. Source import v6 reconstructs these as
-two distinct assignments. The account uses v9 when an assignment needs the
-expanded role vocabulary. Prior source receipts replay under their original
-reader, including the four-role limit through v5.
+the destination of a later situation. Source import v6 and later reconstruct
+these as two distinct assignments. A v6 account uses v9 when an assignment
+needs the expanded role vocabulary; the current importer, v7, also keeps what
+each event declares and so produces v10. Prior source receipts replay under
+their original reader, including the four-role limit through v5.
 
 ```python
 from pathlib import Path
@@ -566,28 +569,50 @@ nothing keeps the identity and wire form it had before v10, and earlier source
 receipts replay under their original reader. That reader refuses a qualified
 event; it never drops the declaration.
 
-Each consumer reads the declaration once, and none of them turns it into fidelity:
+Each consumer reads the declaration as follows:
 
 | Consumer | What it does with an event's declaration |
 |---|---|
-| Situation table | Shows all three. An undeclared event shows none. |
+| Situation table | Shows polarity and modality, and aspect when one is declared. |
 | Rich alignment | Reports each as same, different or unknown. Eligibility is unchanged. |
-| Local evidence | Adds `polarity` and `modality` facets from declared conflicts. |
-| Assessor questions | Show the same three columns. Null means undeclared. |
+| Local evidence | Adds `polarity`, `modality` and `context` facets from declared conflicts. |
+| Structural term | Compares the declared polarity as part of the projected chart. |
+| Assessor questions | Show polarity and modality, and aspect when declared. Null is undeclared. |
 | Experience projection | From v10, needs a positive, asserted declaration. |
 | Chart projection | Recipe v4 repeats the declaration and keeps the v9 roles. |
 
-The `polarity` facet needs both sides to declare opposite polarity. The
-`modality` facet needs one side to assert what the other declares intended,
-desired or counterfactual.
+The three facets need matching predicates and a stated value:
 
-An undeclared attribute is unknown. It is never read as agreement, as a
+- `polarity`: both sides declare opposite polarity.
+- `modality`: one side asserts what the other declares intended, desired or
+  counterfactual.
+- `context`: the recall event is declared asserted, or necessary, and the
+  source situation lies outside the narrated world.
+
+No facet, comparison or gate reads an undeclared attribute as agreement, as a
 contradiction or as an assertion. Aspect is carried and compared; no scoring
 rule uses it, which matches the Scala cost model.
+
+The structural term is different, because it compares charts. A projected chart
+carries the event's declared polarity on its head predicate, and the kernel
+labels each predicate with its polarity. Two events that declare the same
+polarity, or that both declare none, are equal on that label. A declared
+polarity against an undeclared one differs, at one price whichever polarity was
+declared. A state of unknown polarity differs from a positive state in the same
+way. So declare both sides before comparing structural costs across them: use
+source import v7, and the `chart/v1` profile for constructed events. An
+imported source read against recall events built without the profile carries
+that difference on every event pair.
+
+A chart recorded on an accepted event must repeat exactly what the event
+declares. A chart that omits or changes the declaration is refused, because
+chart comparison would otherwise replace the event's polarity with the chart's.
 
 To build a qualified event from a recorded chart, record the declaration on the
 chart observation and add `event_qualifiers="chart/v1"` to the construction
 plan. The declaration applies to the chart's focus. Content governed by a focus
-that is denied or not asserted is refused as `qualified-governing-event`. With
-the profile and no recorded declaration, an event takes its polarity from the
-chart and leaves modality unknown.
+that is declared denied, or declared with a modality other than asserted or
+unknown, is refused as `qualified-governing-event`. With the profile and no
+recorded declaration, an event takes its polarity from the chart and leaves
+modality unknown. A declared unknown modality builds exactly what no
+declaration builds.

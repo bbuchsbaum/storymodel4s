@@ -356,7 +356,7 @@ def test_state_gates_cover_role_polarity_context_and_unrealized_modality_before_
             ),
         ).cells[0]
 
-    # Separate controls retain state-only polarity/modality; events cannot express them.
+    # Separate controls retain state polarity/modality; events before v10 cannot express them.
     negative = rich("source", "SA", (), (("P", 0, 2, "negative", "asserted", ()),))
     assert "polarity" in cell(negative, negative.states[0]).state.facets
     unrealized = rich("source", "SA", (), (("P", 0, 2, "positive", "intended", ()),))

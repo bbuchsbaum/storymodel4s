@@ -178,12 +178,12 @@ class AccountCharts(Model):
         for record in self.observations:
             # A unit-owned chart declares qualifiers before any event exists. One recorded on
             # an accepted situation must repeat that event's own declaration.
+            # Omitting the declaration is refused too: chart comparison would otherwise
+            # replace the event's declared polarity with the chart's silence.
             accepted = situations.get(record.owner)
-            if record.event_qualifiers is not None and accepted is not None:
-                if (
-                    not isinstance(accepted, Event)
-                    or accepted.qualifiers != record.event_qualifiers
-                ):
+            if accepted is not None:
+                declared = accepted.qualifiers if isinstance(accepted, Event) else None
+                if record.event_qualifiers != declared:
                     raise ValueError("event-qualified chart differs from the accepted event")
         return {r.owner: r for r in self.observations}
 
@@ -354,6 +354,12 @@ def _project(
         )
         assert current.parent is not None
         content, current = current.id, contexts[current.parent]
+    if (
+        isinstance(situation, Event)
+        and situation.qualifiers is not None
+        and recipe != _EVENT_QUALIFIER_PROJECTION
+    ):
+        raise ValueError("a qualified event requires chart projection v4")
     chart = PropositionChart(
         focus=head,
         concepts=concepts,

@@ -48,7 +48,7 @@ Each rich candidate records declared source/recall polarity and modality plus a 
 | `same-declared` | Both states supply the same non-unknown value. |
 | `different-declared` | Both states supply different non-unknown values. |
 | `unknown` | At least one state explicitly has unknown information, including unknown/unknown. |
-| `not-applicable` | Event endpoints do not have these state attributes; values are null. |
+| `not-applicable` | An event endpoint in an account before v10, which cannot declare them; values are null. |
 
 These diagnostics do not select, rank or veto reference hypotheses. They do not create an
 assessment, probability or calibrated confidence. Matching and differing qualifiers can coexist

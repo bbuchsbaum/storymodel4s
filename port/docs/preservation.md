@@ -1548,11 +1548,13 @@ optional aspect. Scala source import v7 reads them from the archive. A
 declaration is part of the event's identity; an event without one keeps its
 earlier identity and wire form. The `chart/v1` construction profile builds a
 qualified event from a declaration recorded on the chart's focus and refuses
-content governed by a denied or unasserted focus. Alignment, local evidence,
-the situation table, assessor questions, experience projection and chart
-projection v4 each read the declaration; an undeclared attribute stays unknown.
-Accounts through v9, import recipes through v6 and chart recipes through v3
-keep their contracts.
+content governed by a focus declared denied or declared unasserted. Alignment,
+local evidence, the situation table, assessor questions, experience projection
+and chart projection v4 each read the declaration. No facet, comparison or
+gate reads an undeclared attribute as a known value. The structural term
+compares projected charts, so a declared polarity differs there from an
+undeclared one. Accounts through v9, import recipes through v6 and chart
+recipes through v3 keep their contracts.
 
 The Scala codec validated the synthetic fixture and reproduced its bytes. On
 the War of the Ghosts fixture the Python node reader matched the identifier,

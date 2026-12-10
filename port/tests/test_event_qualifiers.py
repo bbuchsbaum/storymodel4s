@@ -10,6 +10,7 @@ from storymodel.rich_account import (
     situation_table,
     validate_rich_account,
 )
+from storymodel.serialization import digest
 
 
 def qualified_event() -> Event:
@@ -83,3 +84,10 @@ def test_historical_schemas_exclude_event_qualifiers_while_v10_declares_them():
         "anyOf": [{"$ref": "#/$defs/EventQualifiers"}, {"type": "null"}],
         "default": None,
     }
+
+
+def test_v9_schema_is_frozen_after_v10_declares_event_qualifiers():
+    # Computed from the commit before account v10 existed; the description is part of it.
+    assert digest(account_schema("v9")) == (
+        "74464080934c625139ad156415a419b10fef16ac4357ac7c0ebc20f246d7de71"
+    )

@@ -5,17 +5,45 @@ from __future__ import annotations
 import pytest
 from test_alignment import control
 from test_interview_projection import enriched, setup
+from test_local_evidence import support
 from test_rich_alignment import targets
 
+from storymodel.accounts import make_account
 from storymodel.alignment import align_account
-from storymodel.chart_evidence import AccountCharts, ChartObservation, project_situation_charts
+from storymodel.chart_evidence import (
+    AccountCharts,
+    ChartEvidence,
+    ChartObservation,
+    project_situation_charts,
+)
 from storymodel.context_fidelity import _declared
 from storymodel.interview_projection import project_interview_details
-from storymodel.local_evidence import _contradictions, _situation_content
-from storymodel.model import Entity, Event, EventQualifiers, Participation, State
+from storymodel.local_evidence import (
+    LocalEvidenceSpec,
+    RecallSelection,
+    _contradictions,
+    _situation_content,
+    derive_local_evidence,
+)
+from storymodel.model import (
+    Context,
+    Document,
+    Entity,
+    Event,
+    EventQualifiers,
+    Participation,
+    State,
+    Unit,
+)
 from storymodel.proposition import ParticipantRole, Polarity
-from storymodel.rich_account import upgrade_account, validate_rich_account
+from storymodel.rich_account import (
+    RichAccount,
+    situation_table,
+    upgrade_account,
+    validate_rich_account,
+)
 from storymodel.serialization import digest
+from storymodel.structural import StructuralProgram
 
 POSITIVE = EventQualifiers(polarity="positive", modality="asserted")
 NEGATIVE_INTENDED = EventQualifiers(polarity="negative", modality="intended")
@@ -61,6 +89,32 @@ def _events(source: EventQualifiers | None, recall: EventQualifiers | None, *, r
 
 def _side(account, side):
     return next(event for event in account.events if event.side == side)
+
+
+def _one_side(paired, side):
+    """Keep one side of a paired account, as chart projection and local evidence require."""
+    return validate_rich_account(
+        paired.model_copy(
+            update={
+                name: tuple(
+                    row for row in getattr(paired, name) if getattr(row, "side", side) == side
+                )
+                for name in ("documents", "contexts", "events")
+            }
+            | {
+                "units": tuple(
+                    u for u in paired.units if u.kind == ("row" if side == "source" else "recall")
+                ),
+                "entities": tuple(
+                    e
+                    for e in paired.entities
+                    if e.id in {p.entity for p in _side(paired, side).participants}
+                ),
+                "details": paired.details if side == "recall" else (),
+                "inventories": paired.inventories if side == "recall" else (),
+            }
+        )
+    )
 
 
 def test_event_qualifiers_are_diagnostic_and_absence_is_unknown_not_agreement():
@@ -120,36 +174,16 @@ def test_local_distortion_observes_event_declarations_including_negative_intende
     recall, source = contents(None, NEGATIVE_INTENDED)
     assert (source.polarity, source.modality) == ("unknown", "unknown")
     assert (recall.polarity, recall.modality) == ("negative", "intended")
+    # The Scala cost model reads necessity as assertion and probability as possibility.
+    for declared, read in (("necessary", "asserted"), ("probable", "possible")):
+        recall, _ = contents(None, EventQualifiers(polarity="positive", modality=declared))
+        assert recall.modality == read
 
 
 def test_chart_projection_retains_event_qualifiers_exact_head_polarity_and_expanded_roles():
     qualifier = EventQualifiers(polarity="negative", modality="intended", aspect="habitual")
     for side, declared in (("source", (qualifier, None)), ("recall", (None, qualifier))):
-        paired = _events(*declared, role="theme")
-        account = validate_rich_account(
-            paired.model_copy(
-                update={
-                    name: tuple(
-                        row for row in getattr(paired, name) if getattr(row, "side", side) == side
-                    )
-                    for name in ("documents", "contexts", "events")
-                }
-                | {
-                    "units": tuple(
-                        u
-                        for u in paired.units
-                        if u.kind == ("row" if side == "source" else "recall")
-                    ),
-                    "entities": tuple(
-                        e
-                        for e in paired.entities
-                        if e.id in {p.entity for p in _side(paired, side).participants}
-                    ),
-                    "details": paired.details if side == "recall" else (),
-                    "inventories": paired.inventories if side == "recall" else (),
-                }
-            )
-        )
+        account = _one_side(_events(*declared, role="theme"), side)
         charts = project_situation_charts(account)
         (observation,) = charts.observations
         assert observation.producer == "storymodel.accepted-situation-chart/v4"
@@ -186,6 +220,21 @@ def test_chart_projection_retains_event_qualifiers_exact_head_polarity_and_expan
         )
         with pytest.raises(ValueError, match="differs from the accepted event"):
             recorded(POSITIVE, asserted)._bind(account, side)
+        # Silence is refused too. Chart comparison reads polarity from the chart, so a chart
+        # that omits the declaration would replace the event's denial with nothing.
+        silent = observation.chart.model_copy(update={"polarity": {}})
+        for chart in (observation.chart, silent, asserted):
+            with pytest.raises(ValueError, match="differs from the accepted event"):
+                recorded(None, chart)._bind(account, side)
+        # Recipes before v4 cannot describe a declaration, so their label is refused.
+        relabelled = ChartObservation(
+            **{
+                **observation.model_dump(exclude={"id"}),
+                "producer": "storymodel.accepted-situation-chart/v3",
+            }
+        )
+        with pytest.raises(ValueError, match="requires chart projection v4"):
+            charts.model_copy(update={"observations": (relabelled,)})._bind(account, side)
 
 
 def test_recorded_event_qualifiers_cannot_be_attached_to_an_accepted_state():
@@ -301,3 +350,100 @@ def test_v10_experience_projection_requires_explicit_positive_assertion(version,
     account = enriched(graph, schema_version=version, events=(hearing,), entities=(holder,))
     projected = project_interview_details(*args, account, experience_predicates=True)
     assert sorted(detail.kind for detail in projected.account.details) == kinds
+
+
+def test_structural_term_reads_the_projected_head_polarity():
+    """A projected chart carries the declared polarity, and the kernel labels predicates with it.
+
+    Declared against undeclared therefore differs at one price whichever polarity was
+    declared, exactly as a state of unknown polarity differs from a positive state.
+    """
+    unknown = EventQualifiers(polarity="unknown", modality="unknown")
+    negative = EventQualifiers(polarity="negative", modality="asserted")
+
+    def priced(source, recall):
+        paired = _events(source, recall)
+        s, r = _one_side(paired, "source"), _one_side(paired, "recall")
+        spec = LocalEvidenceSpec(
+            schema_version="storymodel.local-evidence-spec/v4",
+            units=(RecallSelection(unit=r.units[0].id),),
+            charts=ChartEvidence(
+                source=project_situation_charts(s), recall=project_situation_charts(r)
+            ),
+            structural=StructuralProgram(),
+        )
+        cell = next(
+            c for c in derive_local_evidence(s, r, spec).cells if c.target == s.events[0].id
+        )
+        return cell.state.facets, cell.terms.get("structural")
+
+    for same in ((None, None), (POSITIVE, POSITIVE), (negative, negative), (unknown, None)):
+        assert priced(*same) == ((), 0.0)
+    facets, one_sided = priced(POSITIVE, None)
+    assert facets == () and one_sided > 0
+    assert priced(None, POSITIVE) == priced(negative, None) == ((), one_sided)
+    # A declared conflict is a facet, and an excluded pair has no structural estimate.
+    assert priced(negative, POSITIVE) == (("polarity",), None)
+
+
+@pytest.mark.parametrize(
+    ("declared", "state"),
+    [
+        (None, ("source", ())),
+        (EventQualifiers(polarity="positive", modality="unknown"), ("source", ())),
+        (POSITIVE, ("distorted", ("context",))),
+        (EventQualifiers(polarity="positive", modality="necessary"), ("distorted", ("context",))),
+    ],
+)
+def test_only_an_asserted_recall_event_conflicts_with_reported_source_content(declared, state):
+    source_text = Document.create("reported", "source", "PP")
+    root = Context(side="source", kind="narrated")
+    cited = support(source_text, 0, 2)
+    reported = Context(side="source", kind="reported", parent=root.id, evidence=(cited,))
+    target = Event(side="source", context=reported.id, predicate="PP", evidence=(cited,))
+    source = validate_rich_account(
+        RichAccount(
+            schema_version="storymodel.account/v9",
+            documents=(source_text,),
+            units=(),
+            contexts=(root, reported),
+            events=(target,),
+            recipe=make_account((source_text,), contexts=(root, reported)).recipe,
+            export_permission="allowed",
+        )
+    )
+    recall_text = Document.create("recall-PP", "recall", "PP")
+    world = Context(side="recall", kind="narrated")
+    said = support(recall_text, 0, 2)
+    unit = Unit(kind="recall", support=said)
+    event = Event(
+        side="recall", context=world.id, predicate="PP", evidence=(said,), qualifiers=declared
+    )
+    recall = validate_rich_account(
+        RichAccount(
+            schema_version="storymodel.account/v10",
+            documents=(recall_text,),
+            units=(unit,),
+            contexts=(world,),
+            events=(event,),
+            recipe=make_account((recall_text,), contexts=(world,)).recipe,
+            export_permission="allowed",
+        )
+    )
+    spec = LocalEvidenceSpec(
+        units=(RecallSelection(unit=unit.id, situation=event.id, targets=(target.id,)),)
+    )
+    (cell,) = derive_local_evidence(source, recall, spec).cells
+    assert (cell.state.kind, cell.state.facets) == state
+
+
+def test_an_event_without_an_aspect_keeps_the_field_off_the_wire():
+    account = _events(POSITIVE, None)
+    rows = {row.situation: row.model_dump(mode="json") for row in situation_table(account)}
+    declared, undeclared = (rows[_side(account, side).id] for side in ("source", "recall"))
+    assert (declared["polarity"], declared["modality"]) == ("positive", "asserted")
+    assert (undeclared["polarity"], undeclared["modality"]) == (None, None)
+    assert "aspect" not in declared and "aspect" not in undeclared
+    # A null aspect on the wire would change the identity of every event without one.
+    wire = _side(account, "source").model_dump(mode="json")["qualifiers"]
+    assert wire == {"polarity": "positive", "modality": "asserted"}

@@ -262,7 +262,9 @@ command still produces and verifies v1 artifacts.
 
 The rule reads an English predicate lemma on a graph situation and requires exactly one
 evidenced `experiencer` role. It applies in the narrated context. A state must also have
-positive polarity and asserted modality. The receipt records the situation and the holder's
+positive polarity and asserted modality. So must an event in a v10 account, where an event
+that declares nothing is not known to be asserted and does not qualify. Events in earlier
+accounts cannot declare either and qualify as before. The receipt records the situation and the holder's
 entity ID, which leads back to the original role evidence. A participant can describe someone
 else's experience. The resulting score measures content in that participant's response.
 
