@@ -71,6 +71,22 @@ type PatchId = PatchId.T
 object StageId extends OpaqueId("StageId")
 type StageId = StageId.T
 
+/** Identifier of one countable detail atom.
+  *
+  * Why: it lives in `core` (ADR 0030) so that `recall` and `align` can name a detail without
+  * depending on `interview`, which sits above them.
+  */
+object DetailId extends OpaqueId("DetailId")
+type DetailId = DetailId.T
+
+/** Identifier of an episode (target, other specific, extended, or repeated) as induced from the
+  * transcript. Never an assertion that the episode occurred: see `EpisodeModel` in `interview`.
+  *
+  * Why: it lives in `core` (ADR 0030) because a memory address in `recall` names its episode.
+  */
+object EpisodeId extends OpaqueId("EpisodeId")
+type EpisodeId = EpisodeId.T
+
 /** Phantom markers distinguishing the kinds of narrative objects a mention or canonical identifier
   * may denote.
   *
