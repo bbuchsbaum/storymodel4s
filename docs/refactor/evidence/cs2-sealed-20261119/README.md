@@ -56,34 +56,36 @@ From section 4 of the registration. The noise band for the scene term in this ru
 |---|---|---|---|
 | Null producer | largest absolute difference 0.0 bits over 944 rows | difference of 0 | yes |
 | Content shuffle | scene term 4.475 bits (95% CI 4.287 to 4.663) | at least 1.779 bits | yes |
-| Wrong-context swap | scene term 1.218 bits (95% CI 1.037 to 1.445); change 0.158 bits | change of at least -0.043 bits | yes |
+| Wrong-context swap | scene term 1.218 bits (95% CI 1.037 to 1.445); control minus producer 0.158 bits | control minus producer of at least -0.043 bits | yes |
 | Memorization probe, film | accuracy 0.30 against chance 0.10, 80 of 80 answered | at most chance plus 2 SE | **no** |
 | Memorization probe, scene | accuracy 0.00 against chance 0.047 | at most chance plus 2 SE | yes |
 
-The film part of the memorization probe did not pass: given identifiers only, the model named
-the film at three times the chance rate. The registration predicted chance. The registered
-decision rule does not include the controls, so the verdict above is unchanged, and the
-primary endpoint is the scene term given the film. This record does not interpret the probe
-further.
+The memorization probe is one registered control with two parts, and both must pass. Its film
+part did not, so **control 4 did not pass**. Given only a participant, session and row number,
+the model's film code matched the coded film on 24 of 80 rows (0.30), against 0.10 for a
+uniform guess and a pass limit of 0.167. The registration predicted chance. The registered
+decision rule does not include the controls, so the verdict above is unchanged. This record
+does not interpret the probe further.
 
 ## Secondary results
 
 From section 3 of the registration. None decides success. Each difference is the producer's
 value minus the reference, so for the terms in bits a negative difference favours the
-producer. With five participants the smallest possible two-sided sign-flip p is 0.0625.
+producer. With five participants the smallest possible two-sided sign-flip p is 0.0625. The
+prediction column quotes the registration and gives no verdict.
 
-| Measure | Producer mean (95% CI) | Difference (95% CI) | p, two-sided |
-|---|---|---|---|
-| Work term against `pass1_only` (bits) | 0.097 (0.052 to 0.147) | -0.074 (-0.099 to -0.043) | 0.0625 |
-| Film-or-not term against the LOPO non-film rate (bits) | 0.133 (0.063 to 0.218) | -0.075 (-0.112 to -0.046) | 0.0625 |
-| Scene term against the gold-context ceiling (bits) | 1.060 (0.886 to 1.252) | -2.072 (-2.281 to -1.915) | 0.0625 |
-| Work term against the gold-context ceiling (bits) | 0.097 (0.052 to 0.147) | -0.343 (-0.381 to -0.307) | 0.0625 |
-| Scene term against the fitted gold-context forecast (bits) | 1.060 (0.886 to 1.252) | -1.490 (-1.613 to -1.377) | 0.0625 |
-| Work term against the fitted gold-context forecast (bits) | 0.097 (0.052 to 0.147) | -0.300 (-0.325 to -0.266) | 0.0625 |
-| Switch F1, exact, against `pass1_only` | 0.605 (0.333 to 0.832) | -0.020 (-0.142 to 0.095) | 0.75 |
-| Switch F1, within one row, against `pass1_only` | 0.913 (0.780 to 1.000) | 0.002 (-0.060 to 0.067) | 1.0 |
-| Top scene in the gold set, against 0.80 | 0.807 (0.758 to 0.852) | 0.007 (-0.042 to 0.052) | 0.8125 |
-| Localizability AUROC, against 0.80 | 0.839 (0.705 to 0.934) | 0.039 (-0.095 to 0.134) | 0.5625 |
+| Measure | Registered prediction | Producer mean (95% CI) | Difference (95% CI) | p, two-sided |
+|---|---|---|---|---|
+| Work term against `pass1_only` (bits) | producer better | 0.097 (0.052 to 0.147) | -0.074 (-0.099 to -0.043) | 0.0625 |
+| Film-or-not term against the LOPO non-film rate (bits) | producer better | 0.133 (0.063 to 0.218) | -0.075 (-0.112 to -0.046) | 0.0625 |
+| Scene term against the gold-context ceiling (bits) | producer better | 1.060 (0.886 to 1.252) | -2.072 (-2.281 to -1.915) | 0.0625 |
+| Work term against the gold-context ceiling (bits) | not necessarily better | 0.097 (0.052 to 0.147) | -0.343 (-0.381 to -0.307) | 0.0625 |
+| Scene term against the fitted gold-context forecast (bits) | producer better | 1.060 (0.886 to 1.252) | -1.490 (-1.613 to -1.377) | 0.0625 |
+| Work term against the fitted gold-context forecast (bits) | not necessarily better | 0.097 (0.052 to 0.147) | -0.300 (-0.325 to -0.266) | 0.0625 |
+| Switch F1, exact, against `pass1_only` | no better than `pass1_only` | 0.605 (0.333 to 0.832) | -0.020 (-0.142 to 0.095) | 0.75 |
+| Switch F1, within one row, against `pass1_only` | no better than `pass1_only` | 0.913 (0.780 to 1.000) | 0.002 (-0.060 to 0.067) | 1.0 |
+| Top scene in the gold set, against 0.80 | about 0.80 | 0.807 (0.758 to 0.852) | 0.007 (-0.042 to 0.052) | 0.8125 |
+| Localizability AUROC, against 0.80 | above 0.8 | 0.839 (0.705 to 0.934) | 0.039 (-0.095 to 0.134) | 0.5625 |
 
 ## Handling counts
 
@@ -94,12 +96,18 @@ They come from each condition's `ledger.json`.
 |---|---|---|---|---|---|---|
 | sample-1 | 47 | 0 | 0 | 0 | 0 | none |
 | sample-2 | 47 | 0 | 0 | 4 | 0 | none |
-| content-shuffle | 41 | 0 | 0 | 1042 | 0 | none |
-| wrong-context | 41 | 0 | 0 | 11 | 4 | span-invalid: 1 |
+| content-shuffle | 41 | not run | not run | 1042 | 0 | none |
+| wrong-context | 41 | not run | not run | 11 | 4 | span-invalid: 1 |
 
 Each sample covered 6 sessions in 41 pass-2 batches, and each control ran 41 pass-2 batches.
-All model calls in the four conditions were fresh; none came from a cache. The memorization
+The two controls ran pass 2 only, as registered. Their ledgers record pass 1 as reused, so
+they made no pass-1 calls. No pass-2 batch was retried in any condition. The four missing
+wrong-context items come from two batches that returned 38 of 40 and 37 of 39 items. All
+model calls in the four conditions were fresh; none came from a cache. The memorization
 probe made 2 further calls.
+
+No deviation is recorded. The launcher permitted a single attempt, its exit code is 0, and the
+manifest state is `completed`.
 
 ## Limits of this record
 
