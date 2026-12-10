@@ -350,6 +350,16 @@ object StudyExport:
   def session(dir: Path, entry: Entry, transcript: Boolean = false): Either[String, Session] =
     json(dir.resolve(entry.file)).flatMap(parseSession(_, entry, transcript))
 
+/** How a study command gives up. Why a value: a command is handed its refusal, which takes the
+  * reason and does not return, so the same command body runs under a launcher, which must end the
+  * process, and under a caller that must go on and see the reason.
+  */
+private[agentmapping] object StudyCommand:
+  /** The launchers' refusal: print the reason and end the process with status 2. */
+  def exit(reason: String): Nothing =
+    System.err.println(s"refused: $reason")
+    sys.exit(2)
+
 /** CLI: `agentStudyReplay EXPORT_DIR RECORDINGS_DIR PROVIDER OUTPUT_DIR`.
   *
   * Replays every participant-session of an exported study from text-exchange recordings, with no
@@ -364,9 +374,15 @@ object StudyExport:
     provider: String,
     outputDir: String
 ): scala.Unit =
-  def refuse(msg: String): Nothing =
-    System.err.println(s"refused: $msg")
-    sys.exit(2)
+  agentStudyReplayOr(StudyCommand.exit)(exportDir, recordingsDir, provider, outputDir)
+
+/** `agentStudyReplay` with its refusal supplied; see `StudyCommand`. */
+private[agentmapping] def agentStudyReplayOr(refuse: String => Nothing)(
+    exportDir: String,
+    recordingsDir: String,
+    provider: String,
+    outputDir: String
+): scala.Unit =
   val out = Path.of(outputDir)
   if Files.exists(out) then refuse("output directory exists")
   val dir = Path.of(exportDir)
@@ -449,9 +465,24 @@ object StudyExport:
     provider: String,
     outputFile: String
 ): scala.Unit =
-  def refuse(msg: String): Nothing =
-    System.err.println(s"refused: $msg")
-    sys.exit(2)
+  agentStudyRecordsOr(StudyCommand.exit)(
+    sourceCsv,
+    partsJson,
+    exportDir,
+    recordingsDir,
+    provider,
+    outputFile
+  )
+
+/** `agentStudyRecords` with its refusal supplied; see `StudyCommand`. */
+private[agentmapping] def agentStudyRecordsOr(refuse: String => Nothing)(
+    sourceCsv: String,
+    partsJson: String,
+    exportDir: String,
+    recordingsDir: String,
+    provider: String,
+    outputFile: String
+): scala.Unit =
   val out = Path.of(outputFile)
   if Files.exists(out) then refuse("output exists")
   def bytes(p: String): Array[Byte] =

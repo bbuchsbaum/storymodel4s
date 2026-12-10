@@ -9,7 +9,6 @@ import scala.jdk.CollectionConverters.*
 import storymodel4s.codec.TimedSourceArtifactCodec
 import storymodel4s.core.Checksum
 import storymodel4s.provider.agent.{
-  ExchangeFailure,
   LiveAuthorization,
   ModelReply,
   ModelStopReason,
@@ -435,6 +434,73 @@ class DetailStudySuite extends FunSuite:
       assert(writeDetail(scene, out, 4).isRight)
     }
 
+  test("a unit whose text holds any line terminator is refused, though a scene export may hold it"):
+    withDir { dir =>
+      val out = dir.resolve("detail")
+      def circle(between: String): SceneSession =
+        ada.copy(texts = ada.texts.updated(2, s"The circle rested${between}on the line."))
+      Vector('\u000B', '\u000C', '\u0085', ' ', ' ').zipWithIndex.foreach { (c, i) =>
+        val scene = sceneExport(dir, Vector(bo, circle(c.toString)), s"scene-$i")
+        // The scene export reads back and validates as it is: only this export is stricter.
+        val (index, sessions) = sessionsOf(scene)
+        sessions.foreach { s =>
+          assertEquals(StudyReplay.validate(s.units, s.chunks, index.line, asks(index)), Right(()))
+        }
+        assertEquals(
+          writeDetail(scene, out),
+          Left(Refusal.UnitSpansLines("ada_trial", 4)),
+          f"U+${c.toInt}%04X"
+        )
+        nothingWritten(dir, out)
+      }
+      // The two the scene reader refuses itself stay its refusals.
+      Vector("\n", "\r").zipWithIndex.foreach { (c, i) =>
+        writeDetail(sceneExport(dir, Vector(bo, circle(c)), s"reader-$i"), out) match
+          case Left(Refusal.SceneExportInvalid(why)) => assert(why.contains("spans lines"), why)
+          case other                                 => fail(s"expected a refusal, got $other")
+        nothingWritten(dir, out)
+      }
+      assertEquals(
+        DetailStudy.LineTerminators,
+        Set('\n', '\r', '\u000B', '\u000C', '\u0085', ' ', ' ')
+      )
+      // Positive control: a tab and a no-break space are not line terminators.
+      assert(writeDetail(sceneExport(dir, Vector(bo, circle("\t ")), "plain"), out).isRight)
+    }
+
+  test("a session with no units is kept, with no prompt"):
+    withDir { dir =>
+      val silent =
+        SceneSession("cy", "trial", Vector.empty, Vector.empty, Vector.empty, Vector.empty)
+      val scene = sceneExport(dir, Vector(ada, silent, bo))
+      val out = dir.resolve("detail")
+      val receipt = right(writeDetail(scene, out))
+      assertEquals(receipt.hcursor.get[Int]("sessions"), Right(3))
+      assertEquals(receipt.hcursor.get[Int]("units"), Right(7))
+      assertEquals(receipt.hcursor.get[Int]("chunks"), Right(4))
+      val (sceneIndex, sceneSessions) = sessionsOf(scene)
+      val (index, sessions) = sessionsOf(out)
+      // The sessions are the scene export's, in its order, and the silent one is among them.
+      assertEquals(index.sessions.map(_.name), sceneIndex.sessions.map(_.name))
+      assertEquals(index.sessions.map(_.name), Vector("ada_trial", "cy_trial", "bo_trial"))
+      assertEquals(sessions.map(_.units), Vector(ada.units, Vector.empty, bo.units))
+      assertEquals(sessions(1).chunks, Vector.empty)
+      assertEquals(index.sessions(1).hashes, Vector.empty)
+      assertEquals(
+        StudyReplay.validate(sessions(1).units, sessions(1).chunks, index.line, asks(index)),
+        Right(())
+      )
+      assertEquals(
+        StudyExport.unitsChecksum(sessions(1).units),
+        StudyExport.unitsChecksum(sceneSessions(1).units)
+      )
+      // A study in which nobody said anything is still an export: no prompt, no call to make.
+      val nobody = sceneExport(dir, Vector(silent), "nobody")
+      val none = right(writeDetail(nobody, dir.resolve("nobody-detail")))
+      assertEquals(none.hcursor.get[Int]("sessions"), Right(1))
+      assertEquals(none.hcursor.get[Int]("chunks"), Right(0))
+    }
+
   test("the command takes SCENE_EXPORT MODEL CHUNK OUT and names what it refuses"):
     withDir { dir =>
       val scene = sceneExport(dir)
@@ -497,81 +563,166 @@ class DetailStudySuite extends FunSuite:
       promptLines.count(_.startsWith("- ")),
       DetailWire.Kinds.size + DetailWire.Addresses.size + DetailWire.Discourse.size
     )
-    // The sentence that closes the key set names every key, and only those.
-    val closing = promptLines.filter(_.startsWith("The only keys are "))
+    // The sentence that closes the key set names the keys of each level, and only those.
+    val closing = promptLines.filter(_.startsWith("The only keys are: "))
     assertEquals(closing.size, 1)
+    val verdict = ". Any other key, anywhere, makes the reply invalid."
+    assert(closing.head.endsWith(verdict), closing.head)
+    val quoted = "\"([^\"]+)\"".r
+    val levels = closing.head
+      .stripPrefix("The only keys are: ")
+      .stripSuffix(verdict)
+      .split("; ")
+      .toVector
+      .map { clause =>
+        val (place, keys) = clause.splitAt(clause.indexOf(", "))
+        place -> quoted.findAllMatchIn(keys).map(_.group(1)).toVector
+      }
     assertEquals(
-      "\"([^\"]+)\"".r.findAllMatchIn(closing.head).map(_.group(1)).toVector,
-      DetailWire.Keys
+      levels,
+      Vector(
+        "at the top level" -> DetailWire.ReplyKeys,
+        "in a unit" -> DetailWire.UnitKeys,
+        "in an atom" -> (DetailWire.AtomKeys :+ DetailWire.RepetitionKey),
+        s"in \"${DetailWire.RepetitionKey}\"" -> DetailWire.OfKeys
+      )
     )
-    assert(closing.head.contains("Any other key, anywhere, makes the reply invalid."))
     // Every key the prompt writes in JSON is a key of the wire, and every key of the wire is shown.
     val written = "\"([^\"]+)\":".r.findAllMatchIn(DetailStudy.System).map(_.group(1)).toSet
     assertEquals(written, DetailWire.Keys.toSet)
+    assertEquals(
+      DetailWire.Keys,
+      Vector("units", "u", "atoms", "q", "kind", "address", "discourse", "of")
+    )
+    // The rules that tie tokens together are stated in the wire's own words.
+    assert(
+      promptLines.contains(
+        s"kind is ${DetailWire.TellingKind} exactly when address is ${DetailWire.Telling}. " +
+          "The discourse of such an atom says what the remark does; it is never " +
+          s"${DetailWire.Content} and never ${DetailWire.Repetition}."
+      )
+    )
+    assertEquals(
+      promptLines.count(
+        _.startsWith(
+          s"An atom whose discourse is ${DetailWire.Repetition} has a fifth field, " +
+            s"\"${DetailWire.RepetitionKey}\": "
+        )
+      ),
+      1
+    )
     // The vocabulary is well formed: no token twice, and the named members are members.
     Vector(DetailWire.Kinds, DetailWire.Addresses, DetailWire.Discourse, DetailWire.Keys).foreach {
       list => assertEquals(list.distinct, list)
     }
-    assert(DetailWire.Discourse.contains(DetailWire.Repetition))
+    assertEquals(DetailWire.Addresses.size, 12)
+    assert(DetailWire.Kinds.contains(DetailWire.TellingKind))
+    assert(DetailWire.Addresses.contains(DetailWire.Telling))
     assert(DetailWire.PersonalKnowledge.forall(DetailWire.Addresses.contains))
+    assert(DetailWire.EpisodeScopes.forall(DetailWire.Addresses.contains))
     assertEquals(
-      DetailWire.Keys,
-      DetailWire.ReplyKeys ++ DetailWire.UnitKeys ++ DetailWire.AtomKeys :+ DetailWire.RepetitionKey
+      DetailWire.TellingDiscourse,
+      Vector(
+        "metacognitive",
+        "editorial",
+        "evaluation",
+        "repair",
+        "task-commentary",
+        "association",
+        "inference"
+      )
     )
 
-  /** Whether a reply obeys the contract the prompt states, for the units it was asked about. This
-    * is the suite's reading of the prompt, used to check the prompt's own examples.
+  /** Whether a reply obeys the contract the prompt states. `shown` is every unit of the session in
+    * the order the prompt shows them, and `asked` the numbers it asks about. This is the suite's
+    * reading of the prompt, used to check the prompt's own example; it is not the admission reader.
+    * A left names the rule that was broken.
     */
-  private def obeys(reply: Json, asked: Vector[(Int, String)]): Either[String, Unit] =
-    def keys(j: Json): Either[String, Set[String]] =
-      j.asObject.map(_.keys.toSet).toRight(s"not an object: ${j.noSpaces}")
+  private def obeys(
+      reply: Json,
+      shown: Vector[(Int, String)],
+      asked: Vector[Int]
+  ): Either[String, Unit] =
+    def keys(j: Json, allowed: Set[String], what: String): Either[String, Unit] =
+      j.asObject.map(_.keys.toSet).toRight(s"keys: $what is not an object").flatMap { found =>
+        Either.cond(found == allowed, (), s"keys: $what has ${found.toVector.sorted}")
+      }
     def token(atom: Json, key: String, allowed: Vector[String]): Either[String, String] =
-      atom.hcursor.get[String](key).left.map(_ => s"no $key").flatMap { value =>
-        Either.cond(allowed.contains(value), value, s"$key $value is not a token")
+      atom.hcursor.get[String](key).left.map(_ => s"token: no $key").flatMap { value =>
+        Either.cond(allowed.contains(value), value, s"token: $key $value")
       }
+    // Where the words begin, when they occur exactly once.
+    def once(words: String, text: String): Either[String, Int] =
+      val at = text.indexOf(words)
+      Either.cond(
+        words.nonEmpty && at >= 0 && at == text.lastIndexOf(words),
+        at,
+        s"quote: '$words' does not occur exactly once in '$text'"
+      )
+    def each[A](items: Vector[A])(f: A => Either[String, Unit]): Either[String, Unit] =
+      items.foldLeft[Either[String, Unit]](Right(()))((acc, item) => acc.flatMap(_ => f(item)))
+    def earlier(of: Json, position: Int, at: Int): Either[String, Unit] =
+      for
+        _ <- keys(of, DetailWire.OfKeys.toSet, "of")
+        u <- of.hcursor.get[Int]("u").left.map(_ => "of: u is not a number")
+        words <- of.hcursor.get[String]("q").left.map(_ => "of: q is not a string")
+        where = shown.indexWhere(_._1 == u)
+        _ <- Either.cond(
+          where >= 0 && where <= position,
+          (),
+          s"of: unit $u is not the atom's own or one shown before it"
+        )
+        start <- once(words, shown(where)._2)
+        _ <- Either.cond(where < position || start < at, (), s"of: '$words' does not begin earlier")
+      yield ()
+    def atom(a: Json, position: Int): Either[String, (String, String)] =
+      for
+        _ <- Either.cond(a.isObject, (), "an atom is not an object")
+        q <- a.hcursor.get[String]("q").left.map(_ => "quote: no q")
+        at <- once(q, shown(position)._2)
+        kind <- token(a, "kind", DetailWire.Kinds)
+        address <- token(a, "address", DetailWire.Addresses)
+        discourse <- token(a, "discourse", DetailWire.Discourse)
+        telling = address == DetailWire.Telling
+        _ <- Either.cond(
+          (kind == DetailWire.TellingKind) == telling,
+          (),
+          s"telling: kind $kind with address $address"
+        )
+        _ <- Either.cond(
+          !telling || DetailWire.TellingDiscourse.contains(discourse),
+          (),
+          s"telling: discourse $discourse"
+        )
+        repeats = discourse == DetailWire.Repetition
+        _ <- keys(
+          a,
+          DetailWire.AtomKeys.toSet ++ Option.when(repeats)(DetailWire.RepetitionKey),
+          s"atom '$q'"
+        )
+        _ <-
+          if repeats then
+            earlier(a.hcursor.downField(DetailWire.RepetitionKey).focus.get, position, at)
+          else Right(())
+      yield (q, kind)
     for
-      top <- keys(reply)
-      _ <- Either.cond(top == DetailWire.ReplyKeys.toSet, (), s"reply keys $top")
+      _ <- keys(reply, DetailWire.ReplyKeys.toSet, "the reply")
       items <- reply.hcursor.get[Vector[Json]]("units").left.map(_ => "units is not an array")
+      _ <- each(items)(keys(_, DetailWire.UnitKeys.toSet, "a unit"))
       numbers <- items.foldLeft[Either[String, Vector[Int]]](Right(Vector.empty)) { (acc, item) =>
-        acc.flatMap(done => item.hcursor.get[Int]("u").left.map(_ => "no u").map(done :+ _))
+        acc.flatMap(done => item.hcursor.get[Int]("u").left.map(_ => "units: no u").map(done :+ _))
       }
-      _ <- Either.cond(numbers == asked.map(_._1), (), s"units $numbers, asked ${asked.map(_._1)}")
-      _ <- items.zip(asked).foldLeft[Either[String, Vector[String]]](Right(Vector.empty)) {
-        case (acc, (item, (_, text))) =>
-          for
-            earlier <- acc
-            unitKeys <- keys(item)
-            _ <- Either.cond(unitKeys == DetailWire.UnitKeys.toSet, (), s"unit keys $unitKeys")
-            atoms <- item.hcursor.get[Vector[Json]]("atoms").left.map(_ => "atoms is not an array")
-            quotes <- atoms.foldLeft[Either[String, Vector[String]]](Right(earlier)) {
-              (seen, atom) =>
-                for
-                  before <- seen
-                  atomKeys <- keys(atom)
-                  q <- atom.hcursor.get[String]("q").left.map(_ => "no q")
-                  _ <- Either.cond(
-                    q.nonEmpty && text.indexOf(q) >= 0 && text.indexOf(q) == text.lastIndexOf(q),
-                    (),
-                    s"'$q' is not a quote found once in '$text'"
-                  )
-                  _ <- token(atom, "kind", DetailWire.Kinds)
-                  _ <- token(atom, "address", DetailWire.Addresses)
-                  discourse <- token(atom, "discourse", DetailWire.Discourse)
-                  expected =
-                    if discourse == DetailWire.Repetition then
-                      DetailWire.AtomKeys.toSet + DetailWire.RepetitionKey
-                    else DetailWire.AtomKeys.toSet
-                  _ <- Either.cond(atomKeys == expected, (), s"atom keys $atomKeys for $discourse")
-                  _ <- Either.cond(
-                    discourse != DetailWire.Repetition ||
-                      atom.hcursor.get[String](DetailWire.RepetitionKey).exists(before.contains),
-                    (),
-                    s"'$q' repeats no earlier atom"
-                  )
-                yield before :+ q
-            }
-          yield quotes
+      _ <- Either.cond(numbers == asked, (), s"units: $numbers, asked $asked")
+      _ <- each(items.zip(numbers)) { (item, n) =>
+        val position = shown.indexWhere(_._1 == n)
+        for
+          _ <- Either.cond(position >= 0, (), s"units: $n is not shown")
+          atoms <- item.hcursor.get[Vector[Json]]("atoms").left.map(_ => "atoms is not an array")
+          found <- atoms.foldLeft[Either[String, Vector[(String, String)]]](Right(Vector.empty)) {
+            (acc, a) => acc.flatMap(done => atom(a, position).map(done :+ _))
+          }
+          _ <- Either.cond(found.distinct == found, (), s"twice: unit $n repeats a quote and kind")
+        yield ()
       }
     yield ()
 
@@ -580,45 +731,140 @@ class DetailStudySuite extends FunSuite:
     val shapeAt = promptLines.indexOf("Reply with one JSON object and no other text:")
     assert(shapeAt >= 0)
     val shape = right(parse(promptLines(shapeAt + 1)))
-    assertEquals(obeys(shape, Vector(12 -> "a unit that says ... once")), Right(()))
-    // The worked example: its units as the prompt shows them, and its reply.
-    val exampleAt = promptLines.indexWhere(_.startsWith("Example."))
-    val replyAt = promptLines.indexOf("the reply is")
+    assertEquals(obeys(shape, Vector(12 -> "a unit that says ... once"), Vector(12)), Right(()))
+    // The worked example: its units as the prompt shows them, and its reply. Its unit numbers are
+    // far from a real session's first units, and it says it is not part of the recall.
+    val exampleAt = promptLines.indexOf(
+      "Example. These three units are not part of the recall; they only show the form of a reply."
+    )
+    val replyAt = promptLines.indexOf("Asked about units 901 through 903, the reply is")
     assert(exampleAt >= 0 && replyAt > exampleAt)
+    assertEquals(promptLines.count(_.startsWith("Example.")), 1)
     val unitLine = """\[(\d+)\] (.*)""".r
     val units = promptLines.slice(exampleAt + 1, replyAt).map {
       case unitLine(n, text) => n.toInt -> text
       case other             => fail(s"not a unit line: $other")
     }
-    assertEquals(units.map(_._1), Vector(7, 8, 9))
-    assertEquals(promptLines(exampleAt), "Example. Asked about units 7 through 9 of")
+    val asked = units.map(_._1)
+    assertEquals(asked, Vector(901, 902, 903))
+    // The example's unit lines are laid out as the export lays out a session's.
+    assertEquals(
+      units.map((n, text) => s"[$n] $text"),
+      units.map((n, text) =>
+        DetailStudy.UnitLine.replace("{u}", n.toString).replace("{text}", text)
+      )
+    )
     val example = right(parse(promptLines.drop(replyAt + 1).mkString("\n")))
-    assertEquals(obeys(example, units), Right(()))
+    assertEquals(obeys(example, units, asked), Right(()))
     // The example shows each case the contract singles out: an empty unit, two atoms of different
-    // kinds that share words, and a repetition that quotes the earlier atom.
-    val atoms = example.hcursor.get[Vector[Json]]("units").toOption.get.map { item =>
-      item.hcursor.get[Vector[Json]]("atoms").toOption.get
-    }
+    // kinds that share words, a repetition that points to a unit shown before its own, and a
+    // remark about the telling.
+    def atomsOf(reply: Json): Vector[Vector[Json]] =
+      reply.hcursor.get[Vector[Json]]("units").toOption.get.map { item =>
+        item.hcursor.get[Vector[Json]]("atoms").toOption.get
+      }
+    def field(atom: Json, key: String): String = atom.hcursor.get[String](key).toOption.get
+    val atoms = atomsOf(example)
     assertEquals(atoms(1), Vector.empty)
-    val quoted = atoms(0).map(_.hcursor.get[String]("q").toOption.get)
-    assert(quoted.forall(_.contains("man")), quoted.toString)
-    assertEquals(atoms(0).map(_.hcursor.get[String]("kind").toOption.get).distinct.size, 2)
-    assertEquals(atoms(2).head.hcursor.get[String]("of"), Right(quoted.head))
-    // The reader itself rejects what the prompt forbids.
-    def changed(f: Json => Json): Either[String, Unit] = obeys(f(example), units)
-    def firstAtom(f: Json => Json)(reply: Json): Json =
-      reply.hcursor.downField("units").downArray.downField("atoms").downArray.withFocus(f).top.get
-    assert(changed(_.mapObject(_.add("note", str("x")))).isLeft)
-    assert(changed(firstAtom(_.mapObject(_.add("authority", str("gold"))))).isLeft)
-    assert(changed(firstAtom(_.mapObject(_.add("kind", str("internal"))))).isLeft)
-    assert(changed(firstAtom(_.mapObject(_.add("q", str("a tall woman"))))).isLeft)
-    assert(changed(firstAtom(_.mapObject(_.add("of", str("tall man"))))).isLeft)
+    assert(atoms(0).forall(field(_, "q").contains("man")), atoms(0).toString)
+    assertEquals(atoms(0).map(field(_, "kind")).distinct.size, 2)
+    val repetitions = atoms.flatten.filter(field(_, "discourse") == DetailWire.Repetition)
+    assertEquals(
+      repetitions.map(_.hcursor.downField("of").focus),
+      Vector(Some(Json.obj("u" -> Json.fromInt(901), "q" -> str(field(atoms(0).head, "q")))))
+    )
+    val telling = atoms.flatten.filter(field(_, "address") == DetailWire.Telling)
+    assertEquals(telling.map(field(_, "q")), Vector("I think"))
+    assertEquals(telling.map(field(_, "kind")), Vector(DetailWire.TellingKind))
+    // The checker itself refuses what the prompt forbids, each for its own rule. `at(i, j)` edits
+    // atom j of the example's unit i.
+    def at(unit: Int, index: Int)(f: Json => Json)(reply: Json): Json =
+      reply.hcursor
+        .downField("units")
+        .downN(unit)
+        .downField("atoms")
+        .downN(index)
+        .withFocus(f)
+        .top
+        .get
+    def set(key: String, value: Json)(atom: Json): Json = atom.mapObject(_.add(key, value))
+    def broken(rule: String)(f: Json => Json): Unit =
+      obeys(f(example), units, asked) match
+        case Left(reason) => assert(reason.startsWith(s"$rule: "), s"expected $rule, got: $reason")
+        case Right(_)     => fail(s"the checker accepted a reply that breaks the $rule rule")
+    def of(u: Int, q: String): Json = Json.obj("u" -> Json.fromInt(u), "q" -> str(q))
+    // Keys: none outside the allowed set, at any depth.
+    broken("keys")(_.mapObject(_.add("note", str("x"))))
+    broken("keys")(_.hcursor.downField("units").downN(0).withFocus(set("note", str("x"))).top.get)
+    broken("keys")(at(0, 0)(set("authority", str("gold"))))
+    broken("keys")(
+      at(2, 0)(set("of", of(901, "man opened the door").mapObject(_.add("k", str("x")))))
+    )
+    // Tokens.
+    broken("token")(at(0, 0)(set("kind", str("internal"))))
+    broken("token")(at(0, 0)(set("address", str("film"))))
+    broken("token")(at(0, 0)(set("discourse", str("filler"))))
+    // Quotes: found in the atom's own unit, exactly once.
+    broken("quote")(at(0, 0)(set("q", str("a tall woman"))))
+    broken("quote")(at(0, 0)(set("q", str("laughed"))))
+    broken("quote")(at(0, 0)(set("q", str("o"))))
+    broken("twice")(at(0, 1)(_ => atoms(0).head))
+    // A repetition has `of`, an object; nothing else has it.
+    broken("keys")(at(2, 0)(_.mapObject(_.remove("of"))))
+    broken("keys")(at(0, 0)(set("of", of(901, "tall man"))))
+    broken("keys")(at(2, 0)(set("of", str("man opened the door"))))
+    // `of` names the atom's own unit or one shown before it, its words occur once there, and they
+    // begin before the atom's own.
+    broken("of")(
+      at(0, 0)(a => set("of", of(903, "laughed"))(set("discourse", str("repetition"))(a)))
+    )
+    broken("of")(at(2, 0)(set("of", of(7, "man opened the door"))))
+    broken("quote")(at(2, 0)(set("of", of(902, "man opened the door"))))
+    broken("quote")(at(2, 0)(set("of", of(901, "o"))))
+    broken("of")(at(2, 0)(set("of", of(903, "laughed"))))
+    // Within one unit the earlier words must begin first: "laughed" may repeat "He opened", never
+    // the reverse.
+    assertEquals(
+      obeys(
+        at(2, 1)(a => set("of", of(903, "He opened"))(set("discourse", str("repetition"))(a)))(
+          example
+        ),
+        units,
+        asked
+      ),
+      Right(())
+    )
+    // Telling: the kind and the address go together, and the discourse says what the remark does.
+    broken("telling")(at(2, 2)(set("kind", str("event"))))
+    broken("telling")(at(2, 2)(set("address", str("target"))))
+    broken("telling")(at(0, 0)(set("kind", str("discourse"))))
+    broken("telling")(at(2, 2)(set("discourse", str("content"))))
+    broken("telling")(
+      at(2, 2)(a => set("of", of(901, "tall man"))(set("discourse", str("repetition"))(a)))
+    )
+    // Units: each one asked about, once, in order.
+    broken("units")(
+      _.mapObject(
+        _.add(
+          "units",
+          Json.fromValues(example.hcursor.get[Vector[Json]]("units").toOption.get.reverse)
+        )
+      )
+    )
+    broken("units")(
+      _.mapObject(
+        _.add(
+          "units",
+          Json.fromValues(example.hcursor.get[Vector[Json]]("units").toOption.get.take(2))
+        )
+      )
+    )
 
   test("the prompt wording is frozen under its recipe name"):
     assertEquals(DetailStudy.PromptRecipe, "recall-detail-inventory/v1")
     assertEquals(
       Checksum.ofText(DetailStudy.System).hex,
-      "3693d4c8fdfb149468843ff59988cddebed0f03ffd8c6363fed45cbd9388a55e",
+      "c2be9e57e0a0e6da14a46168e390fd7391bce401b815530a7453a9a7933a575e",
       "the instruction changed: recordings made under the old wording no longer match. Name a " +
         "new recipe, then pin the new text."
     )
@@ -656,66 +902,65 @@ class DetailStudySuite extends FunSuite:
       Right(ReplyProtocol.StrictChunkedTime)
     )
 
-  test("a detail reply is replayed under the strict chunk rules"):
+  test("a detail reply cannot be given to the scene replay, whose reading would alter a quote"):
+    // Why: the scene replay reads a reply as the scene harnesses did, and that reading rewrites a
+    // row label such as r2 to its number wherever it stands, inside a quoted word too.
+    assertEquals(
+      AgentReplay
+        .parseReply("""{"units":[{"u":1,"atoms":[{"q":"Then the robot r2 beeped"}]}]}""")
+        .map(_.noSpaces),
+      Some("""{"units":[{"u":1,"atoms":[{"q":"Then the robot 2 beeped"}]}]}""")
+    )
+    // So `session` takes only a scene protocol, and the detail protocol does not compile there.
+    val refused = typeCheckErrors("""
+      import storymodel4s.pipeline.agentmapping.StudyReplay
+      import StudyReplay.{Chunk, RecallUnit, ReplyProtocol}
+      import storymodel4s.provider.agent.{ExchangeFailure, ModelReply}
+      def replay(us: Vector[RecallUnit], cs: Vector[Chunk], serve: String => Either[ExchangeFailure, ModelReply]) =
+        StudyReplay.session(us, cs, ReplyProtocol.DetailInventory, 3, _ => "", _.text, _.prompt, serve)
+    """)
+    assert(refused.exists(_.message.contains("Scene")), refused.map(_.message).toString)
+    // Positive control: the same call compiles with a scene protocol.
+    assertEquals(
+      typeCheckErrors("""
+      import storymodel4s.pipeline.agentmapping.StudyReplay
+      import StudyReplay.{Chunk, RecallUnit, ReplyProtocol}
+      import storymodel4s.provider.agent.{ExchangeFailure, ModelReply}
+      def replay(us: Vector[RecallUnit], cs: Vector[Chunk], serve: String => Either[ExchangeFailure, ModelReply]) =
+        StudyReplay.session(us, cs, ReplyProtocol.StrictChunked, 3, _ => "", _.text, _.prompt, serve)
+    """).map(_.message),
+      Nil
+    )
+    // A protocol that has not been narrowed is refused too, whatever its value; one that has been
+    // is accepted.
+    assert(
+      typeCheckErrors("""
+      import storymodel4s.pipeline.agentmapping.StudyReplay
+      import StudyReplay.{Chunk, RecallUnit, ReplyProtocol}
+      import storymodel4s.provider.agent.{ExchangeFailure, ModelReply}
+      def replay(p: ReplyProtocol, us: Vector[RecallUnit], cs: Vector[Chunk], serve: String => Either[ExchangeFailure, ModelReply]) =
+        StudyReplay.session(us, cs, p, 3, _ => "", _.text, _.prompt, serve)
+    """).exists(_.message.contains("Scene"))
+    )
+    assertEquals(
+      typeCheckErrors("""
+      import storymodel4s.pipeline.agentmapping.StudyReplay
+      import StudyReplay.{Chunk, RecallUnit, ReplyProtocol}
+      import storymodel4s.provider.agent.{ExchangeFailure, ModelReply}
+      def replay(p: ReplyProtocol.Scene, us: Vector[RecallUnit], cs: Vector[Chunk], serve: String => Either[ExchangeFailure, ModelReply]) =
+        StudyReplay.session(us, cs, p, 3, _ => "", _.text, _.prompt, serve)
+    """).map(_.message),
+      Nil
+    )
+    // The export itself still validates as any study does; that needs no protocol.
     withDir { dir =>
       val out = dir.resolve("detail")
       right(writeDetail(sceneExport(dir), out))
       val (index, sessions) = sessionsOf(out)
-      val session = sessions.head
-      val Vector(first, second, third) = session.chunks: @unchecked
-      def suffix(n: Int) = if n == 0 then "" else index.retrySuffix.replace("{attempt}", n.toString)
-      // The first reply answers unit 0, gives unit 3 under a string key, and answers unit 9, which
-      // the first chunk did not ask about. The third chunk never gives JSON.
-      val table = Map(
-        first.prompt ->
-          """{"units":[{"u":0,"atoms":[]},{"u":"3","atoms":[]},{"u":9,"atoms":[]}]}""",
-        second.prompt -> """{"units":[{"u":4,"atoms":[]},{"u":9,"atoms":[]}]}"""
-      ) ++ (0 until 3).map(n => (third.prompt + suffix(n)) -> "no details")
-      def replay(protocol: ReplyProtocol) = StudyReplay.session(
-        session.units,
-        session.chunks,
-        protocol,
-        index.attempts,
-        suffix,
-        index.line,
-        asks(index),
-        prompt =>
-          table
-            .get(prompt)
-            .map(ModelReply("detail-model", _, ModelStopReason.EndTurn, ReplyEvidence.Authored))
-            .toRight(
-              ExchangeFailure.RecordingMissing(
-                TextExchange.key("provider", "detail-model", index.system, prompt)
-              )
-            )
-      )
-      val (replies, receipts) = right(replay(ReplyProtocol.DetailInventory))
-      def kind(r: UnitReply): String = r match
-        case UnitReply.Answered(_)     => "answered"
-        case UnitReply.Omitted         => "omitted"
-        case UnitReply.UnparsableChunk => "unparsable"
-      assertEquals(
-        replies.map((u, r) => u.u -> kind(r)),
-        Vector(
-          0 -> "answered",
-          3 -> "omitted",
-          4 -> "answered",
-          9 -> "answered",
-          12 -> "unparsable"
-        )
-      )
-      assertEquals(
-        receipts,
-        Vector(
-          StudyReplay.Receipt(0, 1, true, 2, 0),
-          StudyReplay.Receipt(1, 1, true, 0, 0),
-          StudyReplay.Receipt(2, 3, false, 0, 0)
-        )
-      )
-      // The same replies under the newest scene protocol's rules, and under the open rules.
-      assertEquals(replay(ReplyProtocol.DetailInventory), replay(ReplyProtocol.StrictChunked))
-      val open = right(replay(ReplyProtocol.CoercingOpen))._1
-      assertEquals(open.map((u, r) => u.u -> kind(r)).apply(1), 3 -> "answered")
+      assertEquals(index.protocol, ReplyProtocol.DetailInventory)
+      sessions.foreach { s =>
+        assertEquals(StudyReplay.validate(s.units, s.chunks, index.line, asks(index)), Right(()))
+      }
     }
 
   /** Recorded scene replies for the fixture, so that the scene commands run on it to the end. */
@@ -793,6 +1038,67 @@ class DetailStudySuite extends FunSuite:
         assert(!Files.exists(dir.resolve(s"detail-$mode")))
       }
       assert(!Files.exists(dir.resolve("run")))
+    }
+
+  /** A refusal a test can see. The launchers' own refusal ends the process. */
+  private final class Refused(val reason: String) extends scala.util.control.ControlThrowable
+  private def refusing(reason: String): Nothing = throw new Refused(reason)
+
+  /** The reason a command refused with, or `None` when it ran to its end. */
+  private def reasonOf(command: => Unit): Option[String] =
+    try
+      command
+      None
+    catch case refused: Refused => Some(refused.reason)
+
+  test("agentStudyReplay refuses a detail export by name, and replays the scene export"):
+    withDir { dir =>
+      val scene = sceneExport(dir)
+      val detail = dir.resolve("detail")
+      right(writeDetail(scene, detail))
+      val recordings = recordScene(dir)
+      def replay(exportDir: Path, out: String): Option[String] = reasonOf(
+        agentStudyReplayOr(refusing)(
+          exportDir.toString,
+          recordings.toString,
+          "provider",
+          dir.resolve(out).toString
+        )
+      )
+      // Positive control: the same command and recordings replay the scene export to the end.
+      assertEquals(replay(scene, "scene-replies"), None)
+      assertEquals(
+        files(dir.resolve("scene-replies")).keySet,
+        Set("ada_trial.json", "bo_trial.json")
+      )
+      assertEquals(replay(detail, "detail-replies"), Some(notSceneMapping.message))
+      assert(!Files.exists(dir.resolve("detail-replies")))
+    }
+
+  test("agentStudyRecords refuses a detail export by name, and records the scene export"):
+    withDir { dir =>
+      val scene = sceneExport(dir)
+      val detail = dir.resolve("detail")
+      right(writeDetail(scene, detail))
+      val recordings = recordScene(dir)
+      def records(exportDir: Path, out: String): Option[String] = reasonOf(
+        agentStudyRecordsOr(refusing)(
+          scene.resolve("source.csv").toString,
+          scene.resolve("parts.json").toString,
+          exportDir.toString,
+          recordings.toString,
+          "provider",
+          dir.resolve(out).toString
+        )
+      )
+      // Positive control: the same command, source and recordings build the scene export's records.
+      assertEquals(records(scene, "scene-records.json"), None)
+      assertEquals(
+        read(dir.resolve("scene-records.json")).hcursor.get[Int]("units"),
+        Right(7)
+      )
+      assertEquals(records(detail, "detail-records.json"), Some(notSceneMapping.message))
+      assert(!Files.exists(dir.resolve("detail-records.json")))
     }
 
   test("a mapping bundle cannot be built or read under the detail protocol's name"):

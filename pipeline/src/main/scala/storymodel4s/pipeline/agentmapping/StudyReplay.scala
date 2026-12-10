@@ -16,9 +16,11 @@ import storymodel4s.provider.agent.{ExchangeFailure, ModelReply}
   * not show every unit of the session, because otherwise "the model saw this unit" would rest on
   * whoever exported the prompts.
   *
-  * A detail inventory shares the attempt loop and the chunk rules, but its items hold no scene
-  * judgement. The functions that read a judgement take `ReplyProtocol.Scene`, so they cannot be
-  * given one.
+  * A detail inventory is exported and validated like any other study, but nothing here reads its
+  * replies. `session` reads a reply as the scene harnesses did, which rewrites a row label such as
+  * `r12` to its number wherever it stands, and that would alter a quoted word of a recall. So
+  * `session`, like every function that reads a judgement, takes `ReplyProtocol.Scene` and cannot be
+  * given a detail inventory.
   */
 object StudyReplay:
 
@@ -42,8 +44,9 @@ object StudyReplay:
     case StrictChunkedTime extends ReplyProtocol with ReplyProtocol.SceneJudgements
 
     /** The detail inventory: each item lists the detail atoms of one recall unit (`DetailWire`) and
-      * holds no scene judgement. Chunk rules are those of `StrictChunked`. No scene-mapping path
-      * reads it; each refuses it through `ReplyProtocol.scene`.
+      * holds no scene judgement. Its export validates like any other. Its replies hold quotes, so
+      * they are read whole by their own reader and never by `session`; each scene-mapping path
+      * refuses the protocol through `ReplyProtocol.scene`.
       */
     case DetailInventory
 
@@ -58,9 +61,10 @@ object StudyReplay:
     /** Marks the protocols whose items are scene judgements. Sealed, so the set is closed here. */
     sealed trait SceneJudgements
 
-    /** A protocol whose items are scene judgements. Why a type: every function that reads a
-      * judgement, builds a mapping record or writes a mapping bundle takes it, so a protocol with
-      * no judgements cannot reach one by oversight. Only `scene` narrows a protocol to it.
+    /** A protocol whose items are scene judgements. Why a type: every function that parses a reply,
+      * reads a judgement, builds a mapping record or writes a mapping bundle takes it, so a
+      * protocol with no judgements cannot reach one by oversight. Only `scene` narrows a protocol
+      * to it.
       */
     type Scene = ReplyProtocol & SceneJudgements
 
@@ -134,10 +138,9 @@ object StudyReplay:
   private[agentmapping] def strictInteger(j: Json): Option[BigInt] =
     j.asNumber.filter(n => IntegerLiteral.matches(n.toString)).flatMap(_.toBigInt)
 
-  private def unitKey(protocol: ReplyProtocol, item: Json): Option[Int] = protocol match
-    case ReplyProtocol.CoercingOpen => AgentReplay.unitKey(item)
-    case ReplyProtocol.StrictChunked | ReplyProtocol.StrictChunkedTime |
-        ReplyProtocol.DetailInventory =>
+  private def unitKey(protocol: ReplyProtocol.Scene, item: Json): Option[Int] = protocol match
+    case ReplyProtocol.CoercingOpen                                    => AgentReplay.unitKey(item)
+    case ReplyProtocol.StrictChunked | ReplyProtocol.StrictChunkedTime =>
       item.asObject
         .flatMap(_("u"))
         .flatMap(strictInteger)
@@ -315,12 +318,13 @@ object StudyReplay:
 
   /** Replay one participant-session. `serve` answers one prompt from recordings and never calls a
     * model; `unitLine` is how a prompt shows one unit, and `chunkLine` how it names the units it
-    * asks about.
+    * asks about. Only a scene protocol's replies are read here: the parser is the scene harnesses'
+    * and rewrites row labels, and a session keeps one item for each unit and drops the rest.
     */
   def session(
       units: Vector[RecallUnit],
       chunks: Vector[Chunk],
-      protocol: ReplyProtocol,
+      protocol: ReplyProtocol.Scene,
       attempts: Int,
       suffix: Int => String,
       unitLine: RecallUnit => String,
@@ -358,8 +362,7 @@ object StudyReplay:
                     .map(k =>
                       (map.updated(k, item), outside, repeated + (if map.contains(k) then 1 else 0))
                     )
-                case ReplyProtocol.StrictChunked | ReplyProtocol.StrictChunkedTime |
-                    ReplyProtocol.DetailInventory =>
+                case ReplyProtocol.StrictChunked | ReplyProtocol.StrictChunkedTime =>
                   key.filter(k => item.isObject && c.lo <= k && k <= c.hi) match
                     case None    => Right((map, outside + 1, repeated))
                     case Some(k) =>
