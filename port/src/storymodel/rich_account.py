@@ -25,6 +25,7 @@ from .model import (
     account_version_at_least,
     contained_in,
     indexed,
+    situation_qualifiers,
     validate_account,
 )
 from .playback import MediaSource, PlaybackSupport, validate_playback
@@ -37,6 +38,7 @@ RICH_ACCOUNT_VERSIONS = (
     "storymodel.account/v7",
     "storymodel.account/v8",
     "storymodel.account/v9",
+    "storymodel.account/v10",
 )
 """Supported rich wire versions in semantic release order."""
 
@@ -59,7 +61,7 @@ class Circumstance(Identified):
 
 
 class RichAccount(_AccountFields):
-    """One graph: v5 contexts, v6 native evidence, v7 chronology, v8 assessment and v9 roles."""
+    """One graph: v5 contexts, v6 media, v7 chronology, v8 assessment, v9 roles and v10 events."""
 
     schema_version: Literal[
         "storymodel.account/v4",
@@ -68,6 +70,7 @@ class RichAccount(_AccountFields):
         "storymodel.account/v7",
         "storymodel.account/v8",
         "storymodel.account/v9",
+        "storymodel.account/v10",
     ] = "storymodel.account/v4"
     states: tuple[State, ...] = ()
     circumstances: tuple[Circumstance, ...] = ()
@@ -207,7 +210,7 @@ def require_text_account(value: SupportedAccount | str | bytes) -> SupportedAcco
     return account
 
 
-def account_schema(version: Literal["v4", "v5", "v6", "v7", "v8", "v9"]) -> dict[str, Any]:
+def account_schema(version: Literal["v4", "v5", "v6", "v7", "v8", "v9", "v10"]) -> dict[str, Any]:
     """Export a declared rich wire version, with historical schemas kept in the adapter."""
     from ._legacy import legacy_rich_schema, legacy_rich_v6_schema, legacy_rich_v7_schema
 
@@ -233,6 +236,9 @@ def account_schema(version: Literal["v4", "v5", "v6", "v7", "v8", "v9"]) -> dict
         schema["$defs"]["Participation"]["properties"]["role"]["enum"] = list(
             ("agent", "patient", "speaker", "recipient", "experiencer", "location")
         )
+    if version != "v10":
+        schema["$defs"]["Event"]["properties"].pop("qualifiers", None)
+        schema["$defs"].pop("EventQualifiers", None)
     return schema
 
 
@@ -381,9 +387,17 @@ class SituationRow(Model):
     predicate: Name
     polarity: str | None
     modality: str | None
+    aspect: str | None = None
     participants: tuple[ParticipantRow, ...]
     evidence: Evidence
     circumstances: tuple[Circumstance, ...]
+
+    @model_serializer(mode="wrap")
+    def wire_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.aspect is None:
+            data.pop("aspect", None)
+        return data
 
 
 def situation_table(value: RichAccount) -> tuple[SituationRow, ...]:
@@ -393,6 +407,7 @@ def situation_table(value: RichAccount) -> tuple[SituationRow, ...]:
     by_situation: dict[str, list[Circumstance]] = {}
     for circumstance in account.circumstances:
         by_situation.setdefault(circumstance.situation, []).append(circumstance)
+    declared = {s.id: situation_qualifiers(s) for s in account._situations()}
     return tuple(
         SituationRow(
             situation=s.id,
@@ -400,8 +415,9 @@ def situation_table(value: RichAccount) -> tuple[SituationRow, ...]:
             side=s.side,
             context=s.context,
             predicate=s.predicate,
-            polarity=s.polarity if isinstance(s, State) else None,
-            modality=s.modality if isinstance(s, State) else None,
+            polarity=declared[s.id][0],
+            modality=declared[s.id][1],
+            aspect=declared[s.id][2],
             participants=tuple(
                 ParticipantRow(
                     entity=p.entity,

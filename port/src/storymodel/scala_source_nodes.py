@@ -164,6 +164,7 @@ def build_source_nodes(
     endpoints: frozenset[int],
     *,
     extended_roles: bool = False,
+    event_qualifiers: bool = False,
 ) -> SourceNodes:
     """Convert graph nodes from the same checked envelope as the canonical document."""
     claims: dict[str, ScalaClaimMeta] = {}
@@ -341,7 +342,17 @@ def build_source_nodes(
             states.append(state)
             situation_ids[key] = state.id
         elif tag == "Event":
-            if (polarity, modality, record.get("aspect")) != ("Positive", "Asserted", None):
+            aspect = record.get("aspect")
+            if event_qualifiers:
+                qualifiers = {"polarity": polarity, "modality": modality}
+                if aspect is not None:
+                    qualifiers["aspect"] = _string(aspect, owner + ".aspect")
+                # The Scala codec spells each enum case in title case. Event validates
+                # the vocabulary, including the distinction between Unknown and no aspect.
+                if any(value != value.capitalize() for value in qualifiers.values()):
+                    raise ValueError("unknown archived event qualifier")
+                shape["qualifiers"] = {key: value.lower() for key, value in qualifiers.items()}
+            elif (polarity, modality, aspect) != ("Positive", "Asserted", None):
                 raise ValueError("event qualifiers have no lossless live projection")
             event = Event.model_validate(shape)
             events.append(event)

@@ -236,3 +236,75 @@ assert sha256("".join(lines).encode()).hexdigest() == (
 )
 PY
 ```
+
+### Event polarity, modality and aspect
+
+`qualified-event-0.7.0.json` derives from `source-0.7.0.json`. On
+`segment-summary-archive:event`, set polarity to `Negative`, modality to
+`Intended` and aspect to `Habitual`. Nothing else differs. Run the existing
+`CheckArchive.java` on the result to validate the graph and write canonical
+bytes. Its SHA-256 is
+`54c91e93af7e8eeba1987dcba38455ea7774deb61392cc9a698552b3651d95a3`.
+
+```sh
+java --class-path "$classpath" "$evidence/CheckArchive.java" \
+  "$evidence/qualified-event-0.7.0.json" reproduced.json
+cmp reproduced.json "$evidence/qualified-event-0.7.0.json"
+```
+
+The real-fixture witness reads the Scala API directly. With the same pinned
+JVM classpath as above, run:
+
+```sh
+java --class-path "$classpath" "$evidence/EventQualifiersJvm.java"
+```
+
+It hashes the tab-separated event ID, context ID, polarity, modality and aspect
+of every event in ascending ID order, with a newline after each event and an
+empty field for an absent aspect. It prints `57 events` and SHA-256
+`d12a1aa228322611a99d99e156cc3e99bb8f86e90bac75b0cdf244f1f4005804`.
+
+The full importer still refuses the War of the Ghosts archive, at an inferred
+temporal claim recorded without upstream claims. The Python half therefore
+runs the importer's own node reader on the archive written by
+`BoundaryBeliefsJvm.java`:
+
+```sh
+python - "$out/model.json" <<'PY'
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+from storymodel.model import Document
+from storymodel.scala_source_import import _decode_text_archive
+from storymodel.scala_source_nodes import build_source_nodes
+
+decoded = _decode_text_archive(Path(sys.argv[1]).read_bytes())
+document = Document.create(decoded.model.story_id, "source", decoded.model.canonical_text)
+nodes = build_source_nodes(
+    decoded.wire["graph"], document, decoded.units, decoded.endpoints,
+    extended_roles=True, event_qualifiers=True,
+)
+events = {event.id: event for event in nodes.events}
+contexts = {python: original for original, python in nodes.bindings.context_ids.items()}
+lines = []
+for original, python in sorted(nodes.bindings.situation_ids.items()):
+    if python in events:
+        event = events[python]
+        declared = event.qualifiers
+        lines.append("\t".join((
+            original, contexts[event.context], declared.polarity.capitalize(),
+            declared.modality.capitalize(), (declared.aspect or "").capitalize(),
+        )) + "\n")
+assert len(lines) == 57
+assert sha256("".join(lines).encode()).hexdigest() == (
+    "d12a1aa228322611a99d99e156cc3e99bb8f86e90bac75b0cdf244f1f4005804"
+)
+PY
+```
+
+Of the 57 events, 49 are positive and asserted. The other eight are three
+possible, two reported, one desired, one intended and one negative intended.
+None declares an aspect, so aspect is checked on the synthetic fixture only.
+With `event_qualifiers=False` the same reader refuses the archive with
+`event qualifiers have no lossless live projection`.

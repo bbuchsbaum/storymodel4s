@@ -11,9 +11,11 @@ from .model import (
     AnyContext,
     Entity,
     Event,
+    EventQualifiers,
     Evidence,
     State,
     Support,
+    account_version_at_least,
     contained_in,
     text_evidence,
 )
@@ -63,10 +65,25 @@ class ChartObservation(Identified):
     producer: Name
     receipt_sha256: Digest
     chart: PropositionChart
+    # Event qualifiers retain the source declaration that a proposition chart alone cannot carry.
+    event_qualifiers: EventQualifiers | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     alignments: tuple[ChartAlignment, ...] = Field(default=(), exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def check_alignments(self) -> Self:
+        if self.event_qualifiers is not None:
+            if (
+                self.chart.focus is None
+                or self.chart.focus not in self.chart.concepts
+                or self.chart.concepts[self.chart.focus].kind != ConceptKind.PREDICATE
+                or self.chart.polarity_of(self.chart.focus)
+                != Polarity(self.event_qualifiers.polarity)
+            ):
+                raise ValueError(
+                    "event-qualified chart requires a predicate focus with matching polarity"
+                )
         relations = set(self.chart.relations)
         if len(set(self.alignments)) != len(self.alignments):
             raise ValueError("duplicate chart alignment")
@@ -147,13 +164,9 @@ class AccountCharts(Model):
                     for span in support.spans:
                         span.slice(documents[support.document].text)
                     checked_supports.add(support)
-        generated = [
-            r
-            for r in self.observations
-            if r.producer in (_ENTITY_ROLE_PROJECTION, _PROJECTION, _LEGACY_PROJECTION)
-        ]
+        situations = {s.id: s for s in account._situations()}
+        generated = [r for r in self.observations if r.producer in _GENERATED_PROJECTIONS]
         if generated:
-            situations = {s.id: s for s in account._situations()}
             contexts = {c.id: c for c in account.contexts}
             entities = {e.id: e for e in account.entities}
             for record in generated:
@@ -162,6 +175,16 @@ class AccountCharts(Model):
                     situation, contexts, entities, self.account_sha256, recipe=record.producer
                 ):
                     raise ValueError("generated chart differs from the accepted situation")
+        for record in self.observations:
+            # A unit-owned chart declares qualifiers before any event exists. One recorded on
+            # an accepted situation must repeat that event's own declaration.
+            accepted = situations.get(record.owner)
+            if record.event_qualifiers is not None and accepted is not None:
+                if (
+                    not isinstance(accepted, Event)
+                    or accepted.qualifiers != record.event_qualifiers
+                ):
+                    raise ValueError("event-qualified chart differs from the accepted event")
         return {r.owner: r for r in self.observations}
 
 
@@ -240,6 +263,13 @@ class AmbiguousChartGates(ValueError):
 _LEGACY_PROJECTION = "storymodel.accepted-situation-chart/v1"
 _PROJECTION = "storymodel.accepted-situation-chart/v2"
 _ENTITY_ROLE_PROJECTION = "storymodel.accepted-situation-chart/v3"
+_EVENT_QUALIFIER_PROJECTION = "storymodel.accepted-situation-chart/v4"
+_GENERATED_PROJECTIONS = (
+    _LEGACY_PROJECTION,
+    _PROJECTION,
+    _ENTITY_ROLE_PROJECTION,
+    _EVENT_QUALIFIER_PROJECTION,
+)
 _LEGACY_PROJECTED_ROLES = frozenset(
     role.value for role in ParticipantRole if role.value in LEGACY_ENTITY_ROLES
 )
@@ -302,7 +332,7 @@ def _project(
                         if p.role
                         in (
                             _ENTITY_PROJECTED_ROLES
-                            if recipe == _ENTITY_ROLE_PROJECTION
+                            if recipe in (_ENTITY_ROLE_PROJECTION, _EVENT_QUALIFIER_PROJECTION)
                             else _LEGACY_PROJECTED_ROLES
                         )
                         else None
@@ -329,7 +359,17 @@ def _project(
         concepts=concepts,
         relations=tuple(dict.fromkeys(relations)),
         embedded=tuple(embedded),
-        polarity={head: Polarity(situation.polarity)} if isinstance(situation, State) else {},
+        polarity={
+            head: Polarity(
+                situation.polarity
+                if isinstance(situation, State)
+                else situation.qualifiers.polarity
+                if situation.qualifiers is not None
+                else "unknown"
+            )
+        }
+        if isinstance(situation, State) or situation.qualifiers is not None
+        else {},
     )
     return ChartObservation(
         owner=situation.id,
@@ -339,6 +379,7 @@ def _project(
             {"recipe": recipe, "account": account_sha256, "situation": situation.id}
         ),
         chart=chart,
+        event_qualifiers=situation.qualifiers if isinstance(situation, Event) else None,
         alignments=tuple(dict.fromkeys(alignments)),
     )
 
@@ -352,7 +393,9 @@ def project_situation_charts(account: SupportedAccount) -> AccountCharts:
     contexts = {c.id: c for c in checked.contexts}
     entities = {e.id: e for e in checked.entities}
     recipe = (
-        _ENTITY_ROLE_PROJECTION
+        _EVENT_QUALIFIER_PROJECTION
+        if account_version_at_least(checked.schema_version, 10)
+        else _ENTITY_ROLE_PROJECTION
         if checked.schema_version == "storymodel.account/v9"
         else _PROJECTION
     )

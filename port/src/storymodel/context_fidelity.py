@@ -7,13 +7,16 @@ from pydantic import field_validator, model_validator
 from .held_identity import resolve_attributed_identity
 from .model import (
     Detail,
+    Event,
     Hypothesis,
     Model,
     Name,
     State,
     Support,
     _has_holder,
+    account_version_at_least,
     contained_in,
+    situation_qualifiers,
     text_evidence,
 )
 from .rich_account import SupportedAccount
@@ -46,6 +49,21 @@ class ContextAccounting(Model):
         if not set(self.required_holders) <= set(self.considered_contexts):
             raise ValueError("required holders must belong to considered contexts")
         return self
+
+
+def _declared(situation: Event | State, schema_version: str) -> dict[str, str | None]:
+    """Show an assessor what a situation declares, in the columns of the situation table.
+
+    A state always shows polarity and modality. An event shows them only in an account that
+    can hold event qualifiers; there, null means the event declares nothing.
+    """
+    polarity, modality, aspect = situation_qualifiers(situation)
+    if isinstance(situation, Event) and not account_version_at_least(schema_version, 10):
+        return {}
+    shown: dict[str, str | None] = {"polarity": polarity, "modality": modality}
+    if aspect is not None:
+        shown["aspect"] = aspect
+    return shown
 
 
 def context_questions(
@@ -197,11 +215,7 @@ def context_questions(
                     "side": s.side,
                     "kind": "state" if isinstance(s, State) else "event",
                     "predicate": s.predicate,
-                    **(
-                        {"polarity": s.polarity, "modality": s.modality}
-                        if isinstance(s, State)
-                        else {}
-                    ),
+                    **_declared(s, account.schema_version),
                     "context": context_alias[s.context],
                     "evidence": excerpts(text_evidence(s.evidence)),
                     "participants": [

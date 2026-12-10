@@ -304,7 +304,7 @@ def test_context_state_agent_and_hierarchy_keep_distinct_identities_and_extents(
     "damage",
     [
         "foreign-context",
-        "qualified-event",
+        "unknown-event-polarity",
         "unparented",
         "double-membership",
         "foreign-segment",
@@ -319,8 +319,8 @@ def test_lost_context_membership_or_occurrence_refuses_the_whole_construction(da
     event = graph["situations"][EVENT]["node"]
     if damage == "foreign-context":
         event["context"] = "foreign"
-    elif damage == "qualified-event":
-        event["polarity"] = "Negative"
+    elif damage == "unknown-event-polarity":
+        event["polarity"] = "Never"
     elif damage == "unparented":
         edges.pop(0)
     elif damage == "double-membership":

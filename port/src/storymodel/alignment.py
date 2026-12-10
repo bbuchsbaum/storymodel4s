@@ -27,9 +27,11 @@ from .model import (
     Support,
     Unit,
     _validate_instance,
+    account_version_at_least,
     canonical,
     contained,
     digest,
+    situation_qualifiers,
     text_evidence,
     text_support,
 )
@@ -176,6 +178,8 @@ class RichCandidate(Model):
     source_rows: tuple[str, ...]
     polarity: DeclaredComparison
     modality: DeclaredComparison
+    # Aspect is event-only v10 evidence. Omitting it keeps older rich receipts byte-stable.
+    aspect: DeclaredComparison | None = Field(default=None, exclude_if=lambda value: value is None)
     recall_circumstances: tuple[Circumstance, ...]
     source_circumstances: tuple[Circumstance, ...]
     eligible: bool
@@ -223,7 +227,7 @@ def _declared(left: str | None, right: str | None, *, applicable: bool) -> Decla
         recall=left,
         source=right,
         comparison="unknown"
-        if left == "unknown" or right == "unknown"
+        if left is None or right is None or left == "unknown" or right == "unknown"
         else "same-declared"
         if left == right
         else "different-declared",
@@ -268,6 +272,7 @@ def _align(
         (e for e in account._situations() if e.side == "source"), key=lambda e: e.id
     )
     rich_account = isinstance(account, RichAccount)
+    qualified_events = account_version_at_least(account.schema_version, 10)
     noun = "situation" if rich_account else "event"
     circumstance_groups: dict[str, list[Circumstance]] = defaultdict(list)
     if isinstance(account, RichAccount):
@@ -318,6 +323,9 @@ def _align(
         return row_cache[event.id]
 
     def candidate(recall: Event | State, source: Event | State) -> RichCandidate:
+        # Only a v10 account can hold a qualified event, so earlier events stay not-applicable.
+        event_qualifiers_apply = qualified_events and isinstance(recall, Event)
+        declared = tuple(zip(situation_qualifiers(recall), situation_qualifiers(source)))
         left, right = normalize(recall.predicate), normalize(source.predicate)
         predicate_match: Literal["exact", "declared-alias", "none"] = (
             "exact"
@@ -388,15 +396,12 @@ def _align(
             context=context,
             source_rows=rows,
             polarity=_declared(
-                recall.polarity if isinstance(recall, State) else None,
-                source.polarity if isinstance(source, State) else None,
-                applicable=isinstance(recall, State),
+                *declared[0], applicable=isinstance(recall, State) or event_qualifiers_apply
             ),
             modality=_declared(
-                recall.modality if isinstance(recall, State) else None,
-                source.modality if isinstance(source, State) else None,
-                applicable=isinstance(recall, State),
+                *declared[1], applicable=isinstance(recall, State) or event_qualifiers_apply
             ),
+            aspect=_declared(*declared[2], applicable=True) if event_qualifiers_apply else None,
             recall_circumstances=circumstances.get(recall.id, ()),
             source_circumstances=circumstances.get(source.id, ()),
             eligible=not reasons,

@@ -1,0 +1,1 @@
+{"actor":"claude-port-event-20261210","entity":"port-event-qualifiers","kind":"reserve_open","mode":"exclusive","op":"20261210T173845.862595Z-p65918-c0000-rd7ff-h1b0e3d","paths":["port/src","port/tests","port/schemas","port/docs","port/evidence"],"reservation_id":"rv-01M9GGJFZ5K6E4NDBHZ3SQZG4G","ts":"2026-12-10T17:38:45.862595Z","ttl_s":21600,"v":2}

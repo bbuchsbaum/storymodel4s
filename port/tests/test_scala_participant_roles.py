@@ -78,7 +78,9 @@ def test_same_entity_at_different_occurrences_keeps_its_role_in_inference():
         (EVENT, "person", "theme"),
         ("outcome", "person", "destination"),
     ]
-    assert src.account.schema_version == "storymodel.account/v9" and src.retained_participants == ()
+    assert (
+        src.account.schema_version == "storymodel.account/v10" and src.retained_participants == ()
+    )
     theme, destination = (src.bindings.situation_ids[k] for k in (EVENT, "outcome"))
     for role, expected in (("theme", (0.0, 0.5)), ("destination", (0.5, 0.0))):
         rec = recall(role)

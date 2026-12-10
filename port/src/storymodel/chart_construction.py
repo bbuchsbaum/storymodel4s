@@ -23,11 +23,13 @@ from .model import (
     AnyContext,
     Context,
     Event,
+    EventQualifiers,
     ExtendedContext,
     Participation,
     Recipe,
     State,
     Support,
+    account_version_at_least,
     text_evidence,
 )
 from .proposition import ConceptKind, NodeTarget, Polarity
@@ -55,6 +57,9 @@ class ChartConstructionPlan(Model):
     selections: tuple[SituationSelection, ...] = Field(min_length=1)
 
     participants: Literal["aligned-mentions/v1", "aligned-mentions/v2"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    event_qualifiers: Literal["chart/v1"] | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
 
@@ -86,6 +91,7 @@ class ChartConstruction(Model):
         "storymodel.chart-construction/v1",
         "storymodel.chart-construction/v2",
         "storymodel.chart-construction/v3",
+        "storymodel.chart-construction/v4",
     ] = "storymodel.chart-construction/v1"
     inventory_sha256: Digest
     plan_sha256: Digest
@@ -99,8 +105,11 @@ class ChartConstruction(Model):
             "storymodel.chart-construction/v2",
             "storymodel.chart-construction/v3",
         )
-        if (self.holder_proposals is not None) != extended or any(
-            (row.role_readings is not None) != (extended and row.situation is not None)
+        participants = self.holder_proposals is not None
+        if (
+            self.schema_version != "storymodel.chart-construction/v4" and participants != extended
+        ) or any(
+            (row.role_readings is not None) != (participants and row.situation is not None)
             for row in self.rows
         ):
             raise ValueError(
@@ -140,6 +149,7 @@ def _refusal(
     placement: ChartPlacement,
     *,
     occupied: bool,
+    qualified_events: bool,
 ) -> str | None:
     if isinstance(placement.result, PlacementRefusal):
         return placement.result.reason
@@ -182,7 +192,21 @@ def _refusal(
             and (rel.from_id, rel.to.id) not in links
         ):
             return "unresolved-governing-context"
-    if selection.kind == "event" and chart.polarity_of(selection.concept) != Polarity.POSITIVE:
+    declared = obs.event_qualifiers
+    if declared is not None and selection.concept == chart.focus:
+        if selection.kind != "event":
+            return "qualified-event-kind-mismatch"
+        if not qualified_events:
+            return "event-qualifiers-require-profile"
+    elif declared is not None and (
+        declared.polarity != "positive" or declared.modality != "asserted"
+    ):
+        return "qualified-governing-event"
+    if (
+        not qualified_events
+        and selection.kind == "event"
+        and chart.polarity_of(selection.concept) != Polarity.POSITIVE
+    ):
         return "unrepresentable-event-polarity"
     if any(chart.polarity_of(edge.container) != Polarity.POSITIVE for edge in steps):
         return "unaffirmed-embedding"
@@ -236,7 +260,13 @@ def construct_chart_situations(
         placement = _bound_placement(account, charts, obs, selected.concept, docs, quotations)
         unit_support = units[obs.owner].support
         assert isinstance(unit_support, Support)
-        refusal = _refusal(selected, obs, placement, occupied=occupied_units.overlaps(unit_support))
+        refusal = _refusal(
+            selected,
+            obs,
+            placement,
+            occupied=occupied_units.overlaps(unit_support),
+            qualified_events=plan.event_qualifiers is not None,
+        )
         bound.append((selected, obs, placement, refusal))
 
     if participant_builder:
@@ -288,12 +318,20 @@ def construct_chart_situations(
             fresh = situation_id not in states
             states[situation_id] = state
         else:
+            qualifiers = None
+            if plan.event_qualifiers is not None:
+                qualifiers = obs.event_qualifiers if selected.concept == obs.chart.focus else None
+                if qualifiers is None:
+                    qualifiers = EventQualifiers(
+                        polarity=obs.chart.polarity_of(selected.concept).value, modality="unknown"
+                    )
             event = Event(
                 side=side,
                 context=parent,
                 predicate=predicate,
                 evidence=evidence,
                 participants=participants,
+                qualifiers=qualifiers,
             )
             situation_id = event.id
             fresh = situation_id not in events
@@ -327,19 +365,25 @@ def construct_chart_situations(
             isinstance(c, ExtendedContext) for c in contexts.values()
         ):
             version = "storymodel.account/v5"
-        if plan.participants == "aligned-mentions/v2" and (
-            any(
-                participant.role not in LEGACY_ENTITY_ROLES
-                for situation in events.values()
-                for participant in situation.participants
-            )
-            or any(
-                participant.role not in LEGACY_ENTITY_ROLES
-                for situation in states.values()
-                for participant in situation.participants
+        if (
+            not account_version_at_least(version, 9)
+            and plan.participants == "aligned-mentions/v2"
+            and (
+                any(
+                    participant.role not in LEGACY_ENTITY_ROLES
+                    for situation in events.values()
+                    for participant in situation.participants
+                )
+                or any(
+                    participant.role not in LEGACY_ENTITY_ROLES
+                    for situation in states.values()
+                    for participant in situation.participants
+                )
             )
         ):
             version = "storymodel.account/v9"
+        if plan.event_qualifiers is not None and events:
+            version = "storymodel.account/v10"
         account = validate_rich_account(
             graph.model_copy(
                 update={
@@ -355,7 +399,9 @@ def construct_chart_situations(
                     "states": (*graph.states, *states.values()),
                     "recipe": Recipe(
                         name=(
-                            "construct-chart-situations/v3"
+                            "construct-chart-situations/v4"
+                            if plan.event_qualifiers is not None
+                            else "construct-chart-situations/v3"
                             if plan.participants == "aligned-mentions/v2"
                             else "construct-chart-situations/v2"
                             if participant_builder
@@ -373,7 +419,9 @@ def construct_chart_situations(
         )
     return ChartConstruction(
         schema_version=(
-            "storymodel.chart-construction/v3"
+            "storymodel.chart-construction/v4"
+            if plan.event_qualifiers is not None
+            else "storymodel.chart-construction/v3"
             if plan.participants == "aligned-mentions/v2"
             else "storymodel.chart-construction/v2"
             if participant_builder

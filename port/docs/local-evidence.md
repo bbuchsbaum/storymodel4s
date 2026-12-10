@@ -539,3 +539,55 @@ In the War of the Ghosts archive, 92 of the 96 role claims are explicit. Three
 inferred roles lack cited premises, and one patient role is a conjecture. All
 four remain inspectable with their original citations. Only the 92 explicit
 assignments qualify for live role scoring on this fixture.
+
+### Read what an event declares
+
+A Scala event records its polarity, its modality and, optionally, its aspect.
+Source import v7 keeps all three on the Python event, and the account uses v10.
+The fixture below is the six-character synthetic source with one event declared
+negative, intended and habitual.
+
+```python
+from pathlib import Path
+from storymodel.rich_account import situation_table
+from storymodel.scala_source_import import import_scala_source
+
+archive = Path("evidence/scala-source-import/qualified-event-0.7.0.json").read_bytes()
+source = import_scala_source(archive)
+event = source.bindings.situation_ids["segment-summary-archive:event"]
+row = next(s for s in situation_table(source.account) if s.situation == event)
+assert source.account.schema_version == "storymodel.account/v10"
+assert (row.polarity, row.modality, row.aspect) == ("negative", "intended", "habitual")
+```
+
+The declaration is part of the event's identity. A denied event and an asserted
+one with the same words are different occurrences. An event that declares
+nothing keeps the identity and wire form it had before v10, and earlier source
+receipts replay under their original reader. That reader refuses a qualified
+event; it never drops the declaration.
+
+Each consumer reads the declaration once, and none of them turns it into fidelity:
+
+| Consumer | What it does with an event's declaration |
+|---|---|
+| Situation table | Shows all three. An undeclared event shows none. |
+| Rich alignment | Reports each as same, different or unknown. Eligibility is unchanged. |
+| Local evidence | Adds `polarity` and `modality` facets from declared conflicts. |
+| Assessor questions | Show the same three columns. Null means undeclared. |
+| Experience projection | From v10, needs a positive, asserted declaration. |
+| Chart projection | Recipe v4 repeats the declaration and keeps the v9 roles. |
+
+The `polarity` facet needs both sides to declare opposite polarity. The
+`modality` facet needs one side to assert what the other declares intended,
+desired or counterfactual.
+
+An undeclared attribute is unknown. It is never read as agreement, as a
+contradiction or as an assertion. Aspect is carried and compared; no scoring
+rule uses it, which matches the Scala cost model.
+
+To build a qualified event from a recorded chart, record the declaration on the
+chart observation and add `event_qualifiers="chart/v1"` to the construction
+plan. The declaration applies to the chart's focus. Content governed by a focus
+that is denied or not asserted is refused as `qualified-governing-event`. With
+the profile and no recorded declaration, an event takes its polarity from the
+chart and leaves modality unknown.

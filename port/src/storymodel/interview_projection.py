@@ -46,6 +46,7 @@ from .model import (
     Span,
     State,
     Support,
+    account_version_at_least,
     text_evidence,
     text_support,
 )
@@ -224,8 +225,18 @@ def _embedded_facts(obs: ChartObservation) -> Iterator[_Fact | ProjectedFact]:
         )
 
 
-def _experience(s: Event | State) -> _Fact | None:
+def _experience(s: Event | State, *, qualified_events: bool) -> _Fact | None:
     if isinstance(s, State) and (s.polarity != "positive" or s.modality != "asserted"):
+        return None
+    if (
+        isinstance(s, Event)
+        and qualified_events
+        and (
+            s.qualifiers is None
+            or s.qualifiers.polarity != "positive"
+            or s.qualifiers.modality != "asserted"
+        )
+    ):
         return None
     holders = [p.entity for p in s.participants if p.role == "experiencer"]
     if len(holders) != 1:
@@ -244,10 +255,15 @@ def _experience(s: Event | State) -> _Fact | None:
 def _facts(graph: RichAccount, experience_predicates: bool) -> Iterator[_Fact | ProjectedFact]:
     entities = {e.id: e.label for e in graph.entities}
     narrated = {c.id for c in graph.contexts if c.kind == "narrated"}
+    qualified_events = account_version_at_least(graph.schema_version, 10)
     for s in graph._situations():
         reading = SituationFact(kind="situation", situation=s.id)
         event = isinstance(s, Event)
-        experience = _experience(s) if experience_predicates and s.context in narrated else None
+        experience = (
+            _experience(s, qualified_events=qualified_events)
+            if experience_predicates and s.context in narrated
+            else None
+        )
         yield experience or _Fact(
             ("event" if event else "state", s.id),
             s.evidence,

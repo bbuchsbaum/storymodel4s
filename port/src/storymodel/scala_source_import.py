@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from hashlib import sha256
-from typing import Any, Literal, Self
+from typing import Any, Literal, Self, get_args
 
 from pydantic import Field, model_validator
 
@@ -29,6 +29,7 @@ from .scala_source_relations import (
 from .scala_summary_import import (
     ScalaSummaryImportRequest,
     ScalaSummaryImportResult,
+    SummaryRequestVersion,
     _apply_summary_bindings,
 )
 from .scala_text_model import (
@@ -64,7 +65,21 @@ ImportVersion = Literal[
     "storymodel.scala-source-import/v4",
     "storymodel.scala-source-import/v5",
     "storymodel.scala-source-import/v6",
+    "storymodel.scala-source-import/v7",
 ]
+
+
+# A bound summary request replays the producer that assigned its occurrence IDs.
+SUMMARY_REPLAY: dict[SummaryRequestVersion, ImportVersion] = {
+    "storymodel.scala-summary-import-request/v2": "storymodel.scala-source-import/v4",
+    "storymodel.scala-summary-import-request/v3": "storymodel.scala-source-import/v5",
+    "storymodel.scala-summary-import-request/v4": "storymodel.scala-source-import/v6",
+    "storymodel.scala-summary-import-request/v5": "storymodel.scala-source-import/v7",
+}
+
+
+def _version_number(version: ImportVersion) -> int:
+    return get_args(ImportVersion).index(version) + 1
 
 
 class ScalaSourceImport(Model):
@@ -100,33 +115,19 @@ class ScalaSourceImport(Model):
 
     @model_validator(mode="after")
     def check_receipt_version(self) -> Self:
-        if (self.retained_causal is None) != (
-            self.schema_version == "storymodel.scala-source-import/v1"
+        version = _version_number(self.schema_version)
+        for introduced, records in enumerate(
+            (
+                self.retained_causal,
+                self.retained_entity_relations,
+                self.circumstance_records,
+                self.threads,
+                self.retained_participants,
+            ),
+            start=2,
         ):
-            raise ValueError("retained causal records require receipt v2 or later")
-        if (self.retained_entity_relations is not None) != (
-            self.schema_version
-            not in ("storymodel.scala-source-import/v1", "storymodel.scala-source-import/v2")
-        ):
-            raise ValueError("retained entity relations require receipt v3 or later")
-        if (self.circumstance_records is not None) != (
-            self.schema_version
-            in (
-                "storymodel.scala-source-import/v4",
-                "storymodel.scala-source-import/v5",
-                "storymodel.scala-source-import/v6",
-            )
-        ):
-            raise ValueError("circumstance records require receipt v4 or later")
-        if (self.threads is not None) != (
-            self.schema_version
-            in ("storymodel.scala-source-import/v5", "storymodel.scala-source-import/v6")
-        ):
-            raise ValueError("thread records require receipt v5 or later")
-        if (self.retained_participants is not None) != (
-            self.schema_version == "storymodel.scala-source-import/v6"
-        ):
-            raise ValueError("retained participant records require receipt v6")
+            if (records is not None) != (version >= introduced):
+                raise ValueError(f"source receipt has inconsistent records for v{introduced}")
         return self
 
 
@@ -241,7 +242,7 @@ def import_scala_source(
     archive: bytes, *, export_permission: Literal["allowed", "denied"] = "denied"
 ) -> ScalaSourceImport:
     """Recover a reusable source with scoped relations, primary nesting and summaries."""
-    return _import_source(archive, export_permission, "storymodel.scala-source-import/v6")
+    return _import_source(archive, export_permission, "storymodel.scala-source-import/v7")
 
 
 def _import_source(
@@ -251,27 +252,30 @@ def _import_source(
     model = decoded.model
     archive_sha = sha256(archive).hexdigest()
     doc = Document.create(model.story_id, "source", model.canonical_text)
-    extended_roles = version == "storymodel.scala-source-import/v6"
+    number = _version_number(version)
     nodes = build_source_nodes(
-        decoded.wire["graph"], doc, decoded.units, decoded.endpoints, extended_roles=extended_roles
+        decoded.wire["graph"],
+        doc,
+        decoded.units,
+        decoded.endpoints,
+        extended_roles=number >= 6,
+        event_qualifiers=number >= 7,
     )
     bindings = nodes.bindings
     retained: tuple[RetainedCausalClaim, ...] | None = None
     relations: tuple[Relation, ...] = ()
     temporal: tuple[TemporalClaim, ...] = ()
-    if version != "storymodel.scala-source-import/v1":
+    if number >= 2:
         temporal, relations, bindings, retained = build_source_relations(decoded, nodes, doc)
     entity_memberships: tuple[EntityMembership, ...] = ()
     retained_entities: tuple[RetainedEntityClaim, ...] | None = None
-    if version not in ("storymodel.scala-source-import/v1", "storymodel.scala-source-import/v2"):
+    if number >= 3:
         entity_memberships, bindings, retained_entities = build_entity_memberships(
             decoded, bindings, doc
         )
     circumstances: tuple[Circumstance, ...] = ()
     circumstance_records: tuple[ArchiveCircumstance, ...] | None = None
-    recover_threads = extended_roles or version == "storymodel.scala-source-import/v5"
-    recover_basis = recover_threads or version == "storymodel.scala-source-import/v4"
-    if recover_basis:
+    if number >= 4:
         circumstances, bindings, circumstance_records = build_circumstances(decoded, bindings, doc)
     account_fields: dict[str, Any] = dict(
         schema_version="storymodel.account/v5",
@@ -303,6 +307,8 @@ def _import_source(
         for p in situation.participants
     ):
         account_fields["schema_version"] = "storymodel.account/v9"
+    if number >= 7 and nodes.events:
+        account_fields["schema_version"] = "storymodel.account/v10"
     account = RichAccount.model_validate(account_fields)
     account_sha = digest(account.model_dump(mode="json"))
     memberships, children = _memberships(decoded, nodes.bindings.situation_ids)
@@ -332,7 +338,7 @@ def _import_source(
     hierarchy = build_hierarchy(account, hierarchy_spec)
     threads = None
     thread_count = 0
-    if recover_threads:
+    if number >= 5:
         threads = build_archive_threads(decoded, bindings, hierarchy.groups, doc.id, archive_sha)
         other_claim_ids += tuple(row.meta.id for row in threads.records)
         if threads.records:
@@ -341,13 +347,10 @@ def _import_source(
             thread_count = len(thread_request.memberships)
     _check_claims(decoded, bindings, memberships, other_claim_ids)
     request = ScalaSummaryImportRequest(
-        schema_version="storymodel.scala-summary-import-request/v4"
-        if extended_roles
-        else "storymodel.scala-summary-import-request/v3"
-        if recover_threads
-        else "storymodel.scala-summary-import-request/v2"
-        if recover_basis
-        else "storymodel.scala-summary-import-request/v1",
+        schema_version=next(
+            (request for request, producer in SUMMARY_REPLAY.items() if producer == version),
+            "storymodel.scala-summary-import-request/v1",
+        ),
         account_sha256=account_sha,
         archive_sha256=archive_sha,
         document=doc.id,
@@ -366,7 +369,7 @@ def _import_source(
         request,
         hierarchy.groups,
         set(),
-        bindings._summary_premises() if recover_basis else {},
+        bindings._summary_premises() if number >= 4 else {},
     )
     archive_only = _archive_only(
         decoded.wire,
@@ -381,7 +384,7 @@ def _import_source(
     if nodes.retained_participants:
         archive_only["graph.relations.participants"] = len(nodes.retained_participants)
     return ScalaSourceImport(
-        retained_participants=nodes.retained_participants if extended_roles else None,
+        retained_participants=nodes.retained_participants if number >= 6 else None,
         schema_version=version,
         account=account,
         bindings=bindings,

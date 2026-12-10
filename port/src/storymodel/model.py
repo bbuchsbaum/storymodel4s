@@ -10,7 +10,13 @@ import hashlib
 from collections.abc import Iterable, Mapping
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import (
+    AliasChoices,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from ._base import Digest as Digest
 from ._base import Identified as Identified
@@ -28,6 +34,25 @@ from .playback import (
 from .serialization import canonical as canonical
 from .serialization import digest as digest
 from .serialization import strict_json
+
+Polarity = Literal["positive", "negative", "unknown"]
+"""Declared truth polarity shared by events and states."""
+
+Modality = Literal[
+    "asserted",
+    "possible",
+    "probable",
+    "necessary",
+    "intended",
+    "desired",
+    "counterfactual",
+    "reported",
+    "unknown",
+]
+"""Declared epistemic or modal status shared by events and states."""
+
+Aspect = Literal["perfective", "imperfective", "habitual", "inchoative", "unknown"]
+"""Optional event-internal viewpoint, distinct from situation polarity and modality."""
 
 
 def _utf16_offsets(text: str, origin: int = 0) -> list[int]:
@@ -274,6 +299,21 @@ class Participation(Model):
     evidence: Evidence
 
 
+class EventQualifiers(Model):
+    """Explicit event qualifications preserve Scala event semantics when supplied."""
+
+    polarity: Polarity
+    modality: Modality
+    aspect: Aspect | None = None
+
+    @model_serializer(mode="wrap")
+    def wire_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.aspect is None:
+            data.pop("aspect", None)
+        return data
+
+
 class Event(Identified):
     """An occurrence can group many details without making each detail an event."""
 
@@ -283,6 +323,14 @@ class Event(Identified):
     predicate: Name
     participants: tuple[Participation, ...] = ()
     evidence: Evidence
+    qualifiers: EventQualifiers | None = None
+
+    @model_serializer(mode="wrap")
+    def wire_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.qualifiers is None:
+            data.pop("qualifiers", None)
+        return data
 
 
 class State(Identified):
@@ -294,18 +342,19 @@ class State(Identified):
     predicate: Name
     participants: tuple[Participation, ...] = ()
     evidence: Evidence
-    polarity: Literal["positive", "negative", "unknown"] = "unknown"
-    modality: Literal[
-        "asserted",
-        "possible",
-        "probable",
-        "necessary",
-        "intended",
-        "desired",
-        "counterfactual",
-        "reported",
-        "unknown",
-    ] = "unknown"
+    polarity: Polarity = "unknown"
+    modality: Modality = "unknown"
+
+
+def situation_qualifiers(
+    situation: Event | State,
+) -> tuple[Polarity | None, Modality | None, Aspect | None]:
+    """Read declared polarity, modality and aspect; an unqualified event declares none."""
+    if isinstance(situation, State):
+        return situation.polarity, situation.modality, None
+    if situation.qualifiers is None:
+        return None, None, None
+    return situation.qualifiers.polarity, situation.qualifiers.modality, situation.qualifiers.aspect
 
 
 class Relation(Identified):
@@ -648,6 +697,12 @@ class _AccountFields(Model):
                 p.role not in LEGACY_ENTITY_ROLES for p in event.participants
             ):
                 raise ValueError("expanded entity roles require account v9")
+            if (
+                isinstance(event, Event)
+                and event.qualifiers is not None
+                and not account_version_at_least(self.schema_version, 10)
+            ):
+                raise ValueError("event qualifiers require account v10")
             if any(p.entity not in entities for p in event.participants):
                 raise ValueError("foreign event participant")
             for participation in event.participants:

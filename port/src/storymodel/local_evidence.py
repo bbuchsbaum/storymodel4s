@@ -36,6 +36,7 @@ from .model import (
     Support,
     _validate_instance,
     contained_in,
+    situation_qualifiers,
     text_evidence,
     text_support,
 )
@@ -528,16 +529,15 @@ def _situation_content(
             *(labels[p.entity] for p in situation.participants),
         )
     )
+    # An event that declares nothing stays unknown; it is never read as an assertion.
+    polarity, modality, _ = situation_qualifiers(situation)
+    modality = modality or "unknown"
     return _Content(
         predicate,
         participants,
         contexts[situation.context],
-        situation.polarity if isinstance(situation, State) else "unknown",
-        {"necessary": "asserted", "probable": "possible"}.get(
-            situation.modality, situation.modality
-        )
-        if isinstance(situation, State)
-        else "unknown",
+        polarity or "unknown",
+        {"necessary": "asserted", "probable": "possible"}.get(modality, modality),
         stem_set(text),
         role_labels=_RoleLabels(
             predicate=full_predicate.strip(),

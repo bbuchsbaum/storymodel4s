@@ -28,16 +28,19 @@ from .source_transitions import (
     project_source,
 )
 
+type SummaryRequestVersion = Literal[
+    "storymodel.scala-summary-import-request/v1",
+    "storymodel.scala-summary-import-request/v2",
+    "storymodel.scala-summary-import-request/v3",
+    "storymodel.scala-summary-import-request/v4",
+    "storymodel.scala-summary-import-request/v5",
+]
+
 
 class ScalaSummaryImportRequest(Model):
     """Pin both input snapshots and any explicit occurrence correspondences."""
 
-    schema_version: Literal[
-        "storymodel.scala-summary-import-request/v1",
-        "storymodel.scala-summary-import-request/v2",
-        "storymodel.scala-summary-import-request/v3",
-        "storymodel.scala-summary-import-request/v4",
-    ] = "storymodel.scala-summary-import-request/v1"
+    schema_version: SummaryRequestVersion = "storymodel.scala-summary-import-request/v1"
     account_sha256: Digest
     archive_sha256: Digest
     document: Name
@@ -59,10 +62,15 @@ class ScalaSummaryImportRequest(Model):
     ) -> ScalaSummaryImportRequest:
         """Declare the target document; supplied bindings must pass the same geometry checks."""
         checked = require_text_account(source)
+        version: SummaryRequestVersion = "storymodel.scala-summary-import-request/v1"
+        if bind_recovered_premises:
+            version = (
+                "storymodel.scala-summary-import-request/v5"
+                if any(e.qualifiers is not None for e in checked.events)
+                else "storymodel.scala-summary-import-request/v4"
+            )
         return cls(
-            schema_version="storymodel.scala-summary-import-request/v4"
-            if bind_recovered_premises
-            else "storymodel.scala-summary-import-request/v1",
+            schema_version=version,
             account_sha256=digest(checked.model_dump(mode="json")),
             archive_sha256=sha256(archive).hexdigest(),
             document=document,
@@ -273,16 +281,12 @@ def import_scala_summaries(
         if request.schema_version != "storymodel.scala-summary-import-request/v1":
             # Reconstruct the owners from the same bytes before allowing an archived
             # claim ID to resolve. Coincident text coordinates cannot establish ownership.
-            from .scala_source_import import _import_source
+            from .scala_source_import import SUMMARY_REPLAY, _import_source
 
             recovered = _import_source(
                 archive,
                 checked.export_permission,
-                "storymodel.scala-source-import/v4"
-                if request.schema_version == "storymodel.scala-summary-import-request/v2"
-                else "storymodel.scala-source-import/v5"
-                if request.schema_version == "storymodel.scala-summary-import-request/v3"
-                else "storymodel.scala-source-import/v6",
+                SUMMARY_REPLAY[request.schema_version],
             )
             if recovered.account != checked or request.document != recovered.summaries.document:
                 raise ValueError(

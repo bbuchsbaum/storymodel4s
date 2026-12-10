@@ -1536,7 +1536,29 @@ lookup, graph projection and recall comparison. The v8 account schema and
 older import recipes retain their previous contract. The installed participant
 inspector matched the Scala identifiers, endpoint roles, order and epistemic
 status of all 96 participant claims in the War of the Ghosts fixture. Full
-source reconstruction on that fixture reaches qualified events, which require
-an event representation carrying their polarity and modality.
+source reconstruction on that fixture reached qualified events, which the next
+entry carries.
 [Source and scoring example](local-evidence.md#follow-an-entity-through-two-different-roles) ·
 [Chart construction](chart-alignment.md)
+
+### Event polarity, modality and aspect
+
+Python account v10 lets an event carry declared polarity, modality and an
+optional aspect. Scala source import v7 reads them from the archive. A
+declaration is part of the event's identity; an event without one keeps its
+earlier identity and wire form. The `chart/v1` construction profile builds a
+qualified event from a declaration recorded on the chart's focus and refuses
+content governed by a denied or unasserted focus. Alignment, local evidence,
+the situation table, assessor questions, experience projection and chart
+projection v4 each read the declaration; an undeclared attribute stays unknown.
+Accounts through v9, import recipes through v6 and chart recipes through v3
+keep their contracts.
+
+The Scala codec validated the synthetic fixture and reproduced its bytes. On
+the War of the Ghosts fixture the Python node reader matched the identifier,
+context, polarity, modality and aspect of all 57 events. Eight of them carry a
+declaration other than positive and asserted, and the v6 reader refuses them.
+Full source reconstruction on that fixture now stops later, at an inferred
+temporal claim recorded without upstream claims. No scoring rule uses aspect.
+[Reading and consumers](local-evidence.md#read-what-an-event-declares) ·
+[JVM reproduction](../evidence/scala-source-import/README.md#event-polarity-modality-and-aspect)

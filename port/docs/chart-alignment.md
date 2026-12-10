@@ -134,6 +134,22 @@ circumstances, not entity participants. Custom roles, and native discourse roles
 silently reclassified. A v9 account projects with
 `storymodel.accepted-situation-chart/v3`, so those standardized entity roles round-trip.
 
+Add `"event_qualifiers":"chart/v1"` to carry what an event declares. A chart observation
+may record `event_qualifiers` for its focus predicate: polarity, modality and an optional
+aspect. The recorded polarity must equal the chart's polarity for that predicate. The
+profile builds the focus as an event with that declaration and produces a
+`storymodel.chart-construction/v4` receipt. Any other event takes its polarity from the
+chart and leaves modality unknown. An account that gains an event this way becomes
+`storymodel.account/v10` and projects with `storymodel.accepted-situation-chart/v4`.
+
+Three refusals keep a declaration from being lost or misapplied:
+
+- `event-qualifiers-require-profile`: the focus carries a declaration and the plan omits
+  the profile.
+- `qualified-event-kind-mismatch`: the plan reads the declared focus as a state.
+- `qualified-governing-event`: the selection is other content in a chart whose focus is
+  not declared positive and asserted.
+
 The offline example reuses the pinned parser request and response used above, constructs
 the narrated `want` state and desire-scoped `go` event, and saves every input and result.
 

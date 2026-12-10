@@ -12,9 +12,11 @@ from .model import (
     Entity,
     Event,
     ExtendedContext,
+    Modality,
     Model,
     Name,
     Participation,
+    Polarity,
     Span,
     State,
     Support,
@@ -80,18 +82,8 @@ class EventProposal(Model):
 class StateProposal(EventProposal):
     """A contextual state preserves explicit unknown polarity and modality."""
 
-    polarity: Literal["positive", "negative", "unknown"] = "unknown"
-    modality: Literal[
-        "asserted",
-        "possible",
-        "probable",
-        "necessary",
-        "intended",
-        "desired",
-        "counterfactual",
-        "reported",
-        "unknown",
-    ] = "unknown"
+    polarity: Polarity = "unknown"
+    modality: Modality = "unknown"
 
 
 class DetailProposal(Model):

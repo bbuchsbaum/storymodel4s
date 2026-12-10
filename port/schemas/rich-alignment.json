@@ -668,6 +668,17 @@
             "minItems": 1,
             "title": "Evidence",
             "type": "array"
+          },
+          "qualifiers": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EventQualifiers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -677,6 +688,61 @@
           "evidence"
         ],
         "title": "Event",
+        "type": "object"
+      },
+      "EventQualifiers": {
+        "additionalProperties": false,
+        "description": "Explicit event qualifications preserve Scala event semantics when supplied.",
+        "properties": {
+          "polarity": {
+            "enum": [
+              "positive",
+              "negative",
+              "unknown"
+            ],
+            "title": "Polarity",
+            "type": "string"
+          },
+          "modality": {
+            "enum": [
+              "asserted",
+              "possible",
+              "probable",
+              "necessary",
+              "intended",
+              "desired",
+              "counterfactual",
+              "reported",
+              "unknown"
+            ],
+            "title": "Modality",
+            "type": "string"
+          },
+          "aspect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "perfective",
+                  "imperfective",
+                  "habitual",
+                  "inchoative",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Aspect"
+          }
+        },
+        "required": [
+          "polarity",
+          "modality"
+        ],
+        "title": "EventQualifiers",
         "type": "object"
       },
       "ExtendedContext": {
@@ -1185,7 +1251,7 @@
       },
       "RichAccount": {
         "additionalProperties": false,
-        "description": "One graph: v5 contexts, v6 native evidence, v7 chronology, v8 assessment and v9 roles.",
+        "description": "One graph: v5 contexts, v6 media, v7 chronology, v8 assessment, v9 roles and v10 events.",
         "properties": {
           "schema_version": {
             "default": "storymodel.account/v4",
@@ -1195,7 +1261,8 @@
               "storymodel.account/v6",
               "storymodel.account/v7",
               "storymodel.account/v8",
-              "storymodel.account/v9"
+              "storymodel.account/v9",
+              "storymodel.account/v10"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -1416,6 +1483,17 @@
           "modality": {
             "$ref": "#/$defs/DeclaredComparison"
           },
+          "aspect": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DeclaredComparison"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "recall_circumstances": {
             "items": {
               "$ref": "#/$defs/Circumstance"
@@ -1498,6 +1576,68 @@
           "reference"
         ],
         "title": "RichDetailResolution",
+        "type": "object"
+      },
+      "RichRoleMatch": {
+        "additionalProperties": false,
+        "description": "A rich receipt can retain the v9 participant vocabulary without widening v1.",
+        "properties": {
+          "role": {
+            "enum": [
+              "agent",
+              "patient",
+              "speaker",
+              "recipient",
+              "experiencer",
+              "location",
+              "theme",
+              "stimulus",
+              "instrument",
+              "beneficiary",
+              "source",
+              "destination",
+              "cause",
+              "result"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "recall_entity": {
+            "title": "Recall Entity",
+            "type": "string"
+          },
+          "source_entity": {
+            "title": "Source Entity",
+            "type": "string"
+          },
+          "recall_evidence": {
+            "items": {
+              "$ref": "#/$defs/Support"
+            },
+            "title": "Recall Evidence",
+            "type": "array"
+          },
+          "source_evidence": {
+            "items": {
+              "$ref": "#/$defs/Support"
+            },
+            "title": "Source Evidence",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role",
+          "label",
+          "recall_entity",
+          "source_entity",
+          "recall_evidence",
+          "source_evidence"
+        ],
+        "title": "RichRoleMatch",
         "type": "object"
       },
       "SituationCandidates": {
@@ -1858,68 +1998,6 @@
           "support"
         ],
         "title": "Unit",
-        "type": "object"
-      },
-      "RichRoleMatch": {
-        "additionalProperties": false,
-        "description": "A rich receipt can retain the v9 participant vocabulary without widening v1.",
-        "properties": {
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "recall_entity": {
-            "title": "Recall Entity",
-            "type": "string"
-          },
-          "recall_evidence": {
-            "items": {
-              "$ref": "#/$defs/Support"
-            },
-            "title": "Recall Evidence",
-            "type": "array"
-          },
-          "role": {
-            "enum": [
-              "agent",
-              "patient",
-              "speaker",
-              "recipient",
-              "experiencer",
-              "location",
-              "theme",
-              "stimulus",
-              "instrument",
-              "beneficiary",
-              "source",
-              "destination",
-              "cause",
-              "result"
-            ],
-            "title": "Role",
-            "type": "string"
-          },
-          "source_entity": {
-            "title": "Source Entity",
-            "type": "string"
-          },
-          "source_evidence": {
-            "items": {
-              "$ref": "#/$defs/Support"
-            },
-            "title": "Source Evidence",
-            "type": "array"
-          }
-        },
-        "required": [
-          "role",
-          "label",
-          "recall_entity",
-          "source_entity",
-          "recall_evidence",
-          "source_evidence"
-        ],
-        "title": "RichRoleMatch",
         "type": "object"
       }
     },
