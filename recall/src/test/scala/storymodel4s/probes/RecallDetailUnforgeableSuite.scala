@@ -197,49 +197,70 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     )
   }
 
-  test("a detail atom has no caller construction, copy or product door") {
+  test("a detail atom cannot be built with new") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; new RecallDetailAtom(??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content)"""
       ),
       "cannot be accessed"
     )
+  }
+
+  test("a detail atom has no apply") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; RecallDetailAtom(??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content)"""
       ),
       "does not take parameters"
     )
+  }
+
+  test("a detail atom has no copy") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => a.copy(kind = DetailKind.Discourse)"""
       ),
       "copy is not a member"
     )
+  }
+
+  test("a detail atom has no fromProduct") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; RecallDetailAtom.fromProduct((??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content))"""
       ),
       "fromProduct is not a member"
     )
+  }
+
+  test("a detail atom has no product mirror") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; summon[scala.deriving.Mirror.ProductOf[RecallDetailAtom]]"""
       ),
       "No given instance"
     )
+  }
+
+  test("a detail atom cannot be taken apart by a pattern") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => a match { case RecallDetailAtom(id, _, _, _, _, _, _) => id }"""
       ),
       "extractor"
     )
+  }
+
+  test("a detail atom is not a Product") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => (a: Product)"""
       ),
       "Required: Product"
     )
+  }
+
+  test("a detail atom cannot be subclassed") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; new RecallDetailAtom(??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content) {}"""
@@ -248,55 +269,79 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     )
   }
 
-  test("a detail inventory has no caller construction, copy or product door") {
+  test("a detail inventory cannot be built with new") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; new DetailInventory(??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]])"""
       ),
       "cannot be accessed"
     )
+  }
+
+  test("a detail inventory has no apply") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; DetailInventory(??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]])"""
       ),
       "does not take parameters"
     )
+  }
+
+  test("a detail inventory has no copy") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; (d: DetailInventory) => d.copy(units = Vector.empty)"""
       ),
       "copy is not a member"
     )
+  }
+
+  test("a detail inventory has no fromProduct") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; DetailInventory.fromProduct((??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]]))"""
       ),
       "fromProduct is not a member"
     )
+  }
+
+  test("a detail inventory has no product mirror") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; summon[scala.deriving.Mirror.ProductOf[DetailInventory]]"""
       ),
       "No given instance"
     )
+  }
+
+  test("a detail inventory cannot be taken apart by a pattern") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; (d: DetailInventory) => d match { case DetailInventory(_, _, units, _) => units }"""
       ),
       "extractor"
     )
+  }
+
+  test("a detail inventory is not a Product") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; (d: DetailInventory) => (d: Product)"""
       ),
       "Required: Product"
     )
+  }
+
+  test("a detail inventory does not show the map it holds") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; (d: DetailInventory) => d.held"""
       ),
       "cannot be accessed"
     )
+  }
+
+  test("a detail inventory cannot be subclassed") {
     refused(
       typeCheckErrors(
         """import storymodel4s.recall.*; import storymodel4s.core.*; new DetailInventory(??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]]) {}"""
