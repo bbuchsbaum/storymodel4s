@@ -52,6 +52,25 @@ class TextExchangeSuite extends FunSuite:
       ReplyEvidence.Captured(Some("claude-opus-5-5"), ModelUsage(3, 40, Some(500)), 12346L)
     )
 
+  test("the record the generic subscription driver writes imports under its prompt's key"):
+    // tools/agentmapping/test_run_export.py holds run_export.py to writing exactly this file for
+    // this model, system prompt and prompt, so the driver and the import cannot drift apart.
+    val name = "run_export-record.json"
+    val stream = getClass.getResourceAsStream(s"/harness-cache/$name")
+    val raw =
+      try new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+      finally stream.close()
+    val system = "Say which scene each numbered unit tells of."
+    val prompt = "[1] A boat left the pier at noon.\nMap units 1-1."
+    val (key, reply) = HarnessCacheImport.record(name, raw).toOption.get
+    assertEquals(key, TextExchange.key(P, "synthetic-model", system, prompt))
+    assertEquals(reply.model, "synthetic-model")
+    assertEquals(
+      reply.evidence,
+      ReplyEvidence.Captured(Some("synthetic-model"), ModelUsage(12, 5, Some(40)), 2500L)
+    )
+    assert(reply.text.startsWith("{\"units\": [{\"narrative\": 10"))
+
   test("a record naming several reported models keeps none rather than choosing one"):
     val two = rec(
       "modelUsage" -> Json.arr(Json.fromString("claude-opus-5-5"), Json.fromString("claude-haiku"))

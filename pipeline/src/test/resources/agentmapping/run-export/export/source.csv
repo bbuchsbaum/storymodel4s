@@ -1,0 +1,3 @@
+ordinal,text,part,onset,end,group,group_label,locations,characters
+11,square moves,part,0,10,10,first,,
+22,circle rests,part,10,20,30,second,,
