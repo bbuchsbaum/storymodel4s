@@ -9,7 +9,7 @@ import storymodel4s.interview.scoring.{
 }
 import storymodel4s.features.{Coverage, Estimate, MissingReason, ScoreEstimate}
 import storymodel4s.interview.*
-import storymodel4s.recall.RecallUnitId
+import storymodel4s.recall.{EpisodeScope, InterviewDiscourseFunction, MemoryAddress, RecallUnitId}
 import storymodel4s.story.ModelStatus
 
 /** Categories of the traditional Autobiographical Interview score sheet. */

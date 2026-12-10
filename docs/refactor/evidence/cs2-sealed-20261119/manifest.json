@@ -1,0 +1,10 @@
+{
+ "frozen_commit": "4152ead6df8c919a7a1be5cebd4597e419fc0109",
+ "commit": "b6a11ebaabfc459db5983b483811494b17a3642d",
+ "harness_dirty": false,
+ "dirty_paths": [],
+ "state": "completed",
+ "scorer_sha": "59f3b1708fedd6a7cfa48aec784a5fea65f82e03502057698c8987ed2c72af08",
+ "segmenter_commit": "61c3664eed9a37caf7f83a5ea9728d69c2d68371",
+ "expected_model": "claude-opus-5-5"
+}

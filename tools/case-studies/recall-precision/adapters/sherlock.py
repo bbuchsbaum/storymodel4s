@@ -184,3 +184,156 @@ def analyst_dir() -> Path:
 
 def guard(name: str):
     common.guard(name)
+
+
+# ---------------------------------------------------------------- case study 2 (CS2_API)
+#
+# The (work, occurrence, part, seconds) address: one work, one occurrence spanning two parts
+# (the two scan runs a and b), seconds on each part's own axis. No global timeline: `film_t`
+# above is a display convenience that case study 2 never uses.
+
+WORD_CLOCK = "princeton-word-onset-seconds"
+WORK = "sherlock"
+
+
+_COMP = None
+
+
+def composition():
+    """The case-study-2 source model (cached)."""
+    global _COMP
+    if _COMP is not None:
+        return _COMP
+    from cs2.source import Composition, Occurrence, Part, Segment, SourceUnit, Work
+
+    rows = common.film_rows()
+    units, ends = [], {"a": 0.0, "b": 0.0}
+    for r in rows:
+        part = "b" if r.id >= PART_B_FIRST_ROW else "a"
+        ends[part] = max(ends[part], r.end)
+        units.append(SourceUnit(f"r{r.id}", "sherlock@ab", part, r.start, r.end, r.scene))
+    parts = tuple(Part(p, 0.0, ends[p]) for p in "ab")
+    occ = Occurrence("sherlock@ab", WORK, tuple(Segment(p, 0.0, ends[p]) for p in "ab"), 1)
+    work = Work(
+        WORK,
+        "Sherlock",
+        "Sherlock, 'A Study in Pink' (BBC, 2010)",
+        excerpt=None,
+        speech=True,
+        note="the stimulus is reported as the episode's first ~48 min; not verified locally",
+    )
+    _COMP = Composition(
+        "sherlock",
+        (work,),
+        parts,
+        (occ,),
+        tuple(units),
+        dict(
+            clock="run-local seconds of each part (annotation rows)",
+            occurrence_spans="one occurrence spans parts a and b; a constituent spanning both "
+            "keeps per-part support and has no single-axis extent",
+        ),
+    )
+    return _COMP
+
+
+def unit_texts() -> dict:
+    """Unit id -> annotation text with attached dialogue (in memory only, never written)."""
+    return {f"r{r.id}": r.text for r in film_rows(with_speech=True)}
+
+
+def sessions(name: str) -> list:
+    guard(name)
+    return ["recall"]
+
+
+def session_words(name: str, session: str = "recall") -> list:
+    """Recall word cells on the Princeton clock (the clock of the human scene coding)."""
+    from cs2.source import RecallWord
+
+    if session != "recall":
+        raise ValueError(f"Sherlock has one recall session, not {session!r}")
+    return [RecallWord(i, w.text, w.princeton) for i, w in enumerate(recall_words(name))]
+
+
+def gold_rows(name: str, session: str = "recall") -> list:
+    """Human recall scene coding as gold rows: each coded interval names one scene (closed
+    interval on the Princeton clock, as case study 1 used it)."""
+    from cs2.source import GoldRow
+
+    guard(name)
+    iv = gold_intervals(name)
+    if iv is None:
+        return []
+    return [
+        GoldRow(name, "recall", i, lo, hi, True, "specific", WORK, frozenset({s}), None)
+        for i, (lo, hi, s) in enumerate(iv)
+    ]
+
+
+# ---------------------------------------------------------------- producer facade
+#
+# The two-level producer (cs2/ff_producer.py) runs here through the same facade. Units are the
+# CS1 frozen library units (D.units), bound to word cells by the landed library parity words
+# ledger (parity/library-v4/<NN>_desc-libraryparity_words.tsv: word index -> unit index).
+
+PRODUCER_SEGMENTER = "CS1 frozen library units (stage record) bound by parity/library-v4 words"
+PRODUCER_UNITS_RECEIPT = dict(source="data/study/recall-precision/parity/library-v4",
+                              rule="word_index -> unit_index from the library words ledger")
+PRODUCER_PHRASES = (
+    (1, "a sequence of short films they watched", "a film they watched, shown in two parts"),
+    (2, "recall of short films within the film they are about", "recall of a film within that film"),
+)
+WORD_CLOCK_RECEIPT = dict(
+    clock=WORD_CLOCK,
+    wordOnsetsAreMeasured=None,
+    note="Princeton dataspace word onsets; how they were measured is not recorded here",
+)
+
+
+def producer_composition():
+    return composition()
+
+
+def producer_unit_texts():
+    return unit_texts()
+
+
+def producer_units(name, session, words):
+    """[(first word, last word)] per unit, from the library words ledger (development only)."""
+    guard(name)
+    short = name.split("_")[0]
+    path = OUT / "parity" / "library-v4" / f"{short}_desc-libraryparity_words.tsv"
+    rows = list(csv.DictReader(open(path), delimiter="\t"))
+    if len(rows) != len(words):
+        raise ValueError(f"{name}: {len(rows)} ledger words vs {len(words)} recall words")
+    spans = {}
+    for i, r in enumerate(rows):
+        u = int(r["unit_index"])
+        if u < 0:
+            continue
+        a, b = spans.get(u, (i, i))
+        spans[u] = (min(a, i), max(b, i))
+    out = [spans[u] for u in sorted(spans)]
+    for (_, l1), (f2, _) in zip(out, out[1:]):
+        if f2 <= l1:
+            raise ValueError(f"{name}: library units overlap or are out of order")
+    return out
+
+
+def producer_scene_extras():
+    """Scene title, part, time span (part-local seconds) and visual-summary caption per scene,
+    as the CS1 prompt showed them (rendering 'cs1-extras')."""
+    rows = common.film_rows()
+    caps = common.scene_captions()
+    out = {}
+    for r in rows:
+        x = out.setdefault(r.scene, dict(title=r.scene_title, part=r.part, start=r.start,
+                                         end=r.end, caption=caps.get(r.scene)))
+        x["end"] = max(x["end"], r.end)
+    return out
+
+
+def producer_cast_line():
+    """The CS1 prompt's cast line (names by frequency in the annotation)."""
+    return cast_line()
