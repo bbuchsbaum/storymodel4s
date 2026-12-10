@@ -207,7 +207,8 @@ The full text is in [docs/EVIDENCE.md](docs/EVIDENCE.md).
   branch.
 - **Pull requests.** Milestone work lands through a pull request. An agent may merge one once
   its hosted checks pass and a cold review of the exact commit reports no BLOCK (owner,
-  2026-12-10). Any other merge waits for the owner.
+  2026-12-10). Read the JS and Native jobs' test totals, not only their status. Any other
+  pull-request merge waits for the owner.
 - **Ancestry and stale bases.**
   - Nothing unlanded may sit in a candidate's parent chain.
   - For a stacked candidate, gate the union of its commits' reference scopes.

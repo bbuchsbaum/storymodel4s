@@ -1,15 +1,15 @@
 # ADR 0030 — Detail account and derived analysis projections
 
-**Status:** Accepted — owner decisions of 2026-11-16 (direction) and 2026-12-10 (type
-placement, response frequency, held level and producer wire). Runtime types are not yet
-implemented.
+**Status:** Accepted — owner decisions of 2026-11-16 (direction) and 2026-12-10 (placement of
+the account types, response frequency and producer wire). ADR 0031 decides held level. The
+account's runtime types are not yet implemented.
 
 **Tracker:** bd-01M7J5Q5A9GXDK69JMZ2Q0FP7E. The measurement planning contract merged on main at
 cb1a0b97a. The owner accepted the separation of content, fidelity and analysis, distinct-claim
 span overlap, and conservative supported-only row coverage after discussion in this session.
 This replaces the plan's blanket prohibition on atom overlap; the DL1 admission rule now links
-this decision. The initial projection specification below remains distinct from the unresolved
-public implementation and wire-format choices.
+this decision. The initial projection specification below remains distinct from the
+implementation and wire-format choices, which are decided under "Implementation decisions".
 
 ## Account
 
@@ -96,12 +96,17 @@ disjoint text spans. This policy was accepted by the owner on 2026-11-16.
 - One probability for joint/broad/alternative reference.
 - Word timing as memory timing.
 
-## Implementation decisions (owner, 2026-12-10)
+## Implementation decisions
 
-These four decisions were left open on 2026-11-16. They bind the DL1-DL4 and contract
-implementation. No runtime type exists yet; each type lands with the slice that implements it.
+This ADR left four choices open on 2026-11-16.
+[ADR 0031](0031-reference-measures-and-held-level-projection.md) has since decided two of them:
+held-level allocation and the placement of reference measures. The owner decided the rest on
+2026-12-10: the placement of the account types, the response frequency and the producer wire.
+They bind the DL1-DL4 and contract implementation. ADR 0031's reference measures and onset
+projection already exist in `align`. The account types below do not exist yet; each lands with
+the slice that implements it.
 
-### Type placement
+### Type placement (owner, 2026-12-10)
 
 There is no new module. Each type goes to the lowest module that already owns its subject.
 
@@ -109,18 +114,23 @@ There is no new module. Each type goes to the lowest module that already owns it
   function). It describes recall alone and needs no source.
 - **`recall`, moved down from `interview`:** the address vocabulary, that is `MemoryAddress` and
   the types it refers to. `interview` sits above `align`, so nothing below it can use the
-  vocabulary today. `interview` re-exports it under its present names.
+  vocabulary today. `interview` goes on using it from `recall`.
 - **`align`:** the source reference (single, joint, broad, alternative, unresolved or typed
   external destination), reference status, fidelity status and grade, and the detail binding.
-  They relate recall to source, beside the categorical decisions already there.
-- **`core`:** the cast identifier. A binding in `align` cites a cast member, and `align` does not
-  depend on `document`.
+  They relate recall to source. The source reference replaces `ProvisionalReference`, which
+  ADR 0031 put there as a stand-in.
+- **`core`:** the identifiers that lower modules must name: the cast identifier, and the
+  identifiers of a recall unit, a detail atom and a source row. A binding in `align` cites a
+  cast member and `align` does not depend on `document`; `features` depends only on `core`.
+  `RecallUnitId` therefore moves down from `recall`.
 - **`document`:** the cast and row record with its citations. Identity links follow ADRs 0024
-  and 0027, which `document` owns.
+  and 0027, whose identity types and resolver `document` owns.
 - **`features`:** appended `FeatureTarget` cases for a recall unit, a detail atom and a source
-  row, keyed by `core` identifiers. `features` still depends only on `core`.
-- **Derived analyses** are pure functions in the lowest module that holds their inputs: the
-  internal/external projection in `recall`, DL4 coverage in `align`. Neither is a stored field.
+  row, keyed by those `core` identifiers.
+
+Derived analyses stay functions over the account and are never stored fields, as decided on
+2026-11-16. How the internal/external projection relates to the existing `interview` scoring
+API is settled in the slice that implements it.
 
 Wire tokens for a reply protocol stay in `pipeline`, where the existing reply protocols keep
 theirs, and convert to these types on admission.
@@ -129,7 +139,7 @@ Rejected: a new `detail` module, which adds a compile unit and a release artifac
 that already have homes; the vocabulary in `pipeline`, which is JVM-only, so the portable view
 and codec modules could not read it; and a second address vocabulary beside `interview`'s.
 
-### Response frequency
+### Response frequency (owner, 2026-12-10)
 
 An empirical response frequency is not a `MeasureKind`. It is a separate counted record:
 attempts, valid responses, abstentions, failures, the count for each distinct answer, the rule
@@ -142,25 +152,19 @@ Rejected: a `MeasureKind` case. A measure kind labels one number, so the denomin
 ADR 0022 requires would travel separately or not at all, and every consumer that matches on
 `MeasureKind` could treat the number as mass.
 
-### Held level
+### Held level (ADR 0031)
 
-Holding a level is not a `TemporalQuery.Allocation` case. Every existing case distributes or
-bounds mass. A projection of a feature value onto time declares one of two rules, chosen by
-what the value is. An amount is distributed under an existing allocation and integrates to its
-total. A level is held and keeps its value at every covered sample. Distributing a level and
-holding an amount are both refused. Where two held intervals cover one sample, the result is
-unavailable unless the projection names a reducer. The rule lives with the feature projection;
-`TemporalQuery` is unchanged.
+[ADR 0031](0031-reference-measures-and-held-level-projection.md), section 3, decides this. An
+onset-point projection and a held-interval projection are separate types in `align`, not
+`TemporalQuery.Allocation` cases, so an amount and a level cannot be mistaken for each other.
+Nothing is added here.
 
-Rejected: a hold case beside the mass allocations, which would let a caller hold a posterior
-over an interval or spread a rating across one.
+### Producer wire (owner, 2026-12-10)
 
-### Producer wire
-
-Detail replies (the DL1 inventory, and the DL3 binding with its fidelity) extend the existing
-agent-mapping reply protocol and its record and replay path, which already carries the
-Sherlock and FilmFestival scene runs. Fidelity grades use the tokens `supported`,
-`gist-detail-error`, `contradicted`, `recaller-inference`, `external`, `invented`,
+Detail replies (the DL1 inventory, and the DL3 binding with its fidelity) are new reply
+protocols in the existing agent-mapping family. They use its record and replay path, which
+already carries the Sherlock and FilmFestival scene runs. Fidelity grades use the tokens
+`supported`, `gist-detail-error`, `contradicted`, `recaller-inference`, `external`, `invented`,
 `unverifiable` and `misread`. Assessment status uses `pending`, `completed`, `unavailable` and
 `refused`. The Python pilot on branch `codex/port-stage1-plan-20261116` already uses these
 tokens, so one vocabulary serves both. A producer-written authority field is refused with a
