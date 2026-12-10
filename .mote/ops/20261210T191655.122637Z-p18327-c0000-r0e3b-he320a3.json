@@ -1,0 +1,1 @@
+{"actor":"claude-port-event-20261210","entity":"port-event-qualifiers","expect":{"status":"20261119T001303.287796Z-p81839-c0002-r5111-h1cb6d3"},"kind":"patch","op":"20261210T191655.122637Z-p18327-c0000-r0e3b-he320a3","set":{"status":"review"},"ts":"2026-12-10T19:16:55.122637Z","v":1}
