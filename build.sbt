@@ -262,7 +262,9 @@ lazy val document = crossProject(JVMPlatform, JSPlatform, NativePlatform)
   .settings(moduleSettings("document"))
   .dependsOn(core, proposition, features, acquire, story)
 
-/** Recall-side representation: idea units, discourse function, recall relations. */
+/** Recall-side representation: idea units, discourse function, recall relations, the memory-address
+  * vocabulary (ADR 0030), and the recall detail atom with its inventory.
+  */
 lazy val recall = crossProject(JVMPlatform, JSPlatform, NativePlatform)
   .crossType(CrossType.Pure)
   .in(file("recall"))
@@ -276,7 +278,9 @@ lazy val align = crossProject(JVMPlatform, JSPlatform, NativePlatform)
   .settings(moduleSettings("align"))
   .dependsOn(core, proposition, features, story, recall, embedCore)
 
-/** Autobiographical Interview: transcript atlas, detail atoms, memory addresses, derived scores. */
+/** Autobiographical Interview: transcript atlas, interview detail atoms, derived scores. It
+  * addresses details with the memory-address vocabulary that lives in `recall`.
+  */
 lazy val interview = crossProject(JVMPlatform, JSPlatform, NativePlatform)
   .crossType(CrossType.Pure)
   .in(file("interview"))

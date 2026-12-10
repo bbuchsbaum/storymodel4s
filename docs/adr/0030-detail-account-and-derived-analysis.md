@@ -180,5 +180,12 @@ Gist-detail coverage credit keeps the initial policy, reported separately with n
 credit, until a severity rule is decided. No human pilot or scientific validation is implied by
 these decisions.
 
+**Proposed by the implementing agent on 2026-12-10; not yet ruled by the owner.**
+(1) An atom's discourse is always stated: `Content`, `Function(f)` or `Repetition(earlier span)`;
+rejected: an `Option` field, whose `None` could also mean "not assessed". (2) A `Discourse`-kind
+atom's address is derived as `MemoryAddress.Discourse(f)` and no other kind has one; rejected: one
+asserted independently of kind. (3) A repetition names an earlier unit and span, joined to atoms
+on read; rejected: citing a `DetailId`, which no single reply can state.
+
 The [synthetic rescore](../design/detail-coding/synthetic-worked-example.md) illustrates two
 analyses of one unchanged detail account. It is a policy witness, not a human coding result.
