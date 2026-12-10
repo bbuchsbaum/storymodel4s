@@ -4,7 +4,7 @@ import cats.data.ValidatedNec
 import cats.syntax.all.*
 
 import storymodel4s.core.*
-import storymodel4s.recall.RecallGraph
+import storymodel4s.recall.{EpisodeScope, MemoryAddress, RecallGraph}
 import storymodel4s.recall.RecallGraphStatus.Checked
 import storymodel4s.story.ModelStatus
 
