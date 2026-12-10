@@ -1,0 +1,19 @@
+Text admission record for the files in this directory
+(docs/design/story-text-admission-checklist.md).
+
+Source:        Project-authored geometric diagnostic, 2026, Toronto, Canada: the text of
+               TranscriptStudySuite.scala lines 28, 43-44 and 48, as its header records. No
+               narrator, collector or published edition.
+Basis:         Original project text under the repository's Apache-2.0 licence. No
+               public-domain claim is needed.
+Modifications: Text unchanged. Manifest chunk size 2, not 50, so three units fall in two
+               chunks; condition named run-export-test. Prompts are agentStudyPrepare's
+               rendering.
+Participants:  None. Synthetic recall, labelled synthetic in the manifest, the session file and
+               RunExportCacheSuite.
+Tradition:     None; no oral-tradition or community material.
+Replies:       cache/*.json hold invented stub output, not model output.
+Admitted by:   independent reviewer, 2026-12-10, checked against export/session-0.json SHA-256
+               acacedf4a2d332f9b581669fa578e76ec4eb6f12e5ef2210cd97d5e1d5f56e17 and
+               export/source.csv SHA-256
+               933cc0c6ee1f84f774821dae37e1a74db7c326f1831be54230f9e5f5a7df1cc4.
