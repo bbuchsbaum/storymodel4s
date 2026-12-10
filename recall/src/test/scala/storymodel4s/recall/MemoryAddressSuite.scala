@@ -19,12 +19,36 @@ class MemoryAddressSuite extends FunSuite:
     assert(address.isTargetSpecific)
     assert(!MemoryAddress.Episode(birthday, EpisodeScope.OtherSpecific).isTargetSpecific)
 
-  test("a repetition names the detail it repeats by a core identifier"):
+  // A compile witness, not a behavioural test. It shows that a repetition address is built and
+  // taken apart with `core` and `recall` alone, and that the detail it names is a `core.DetailId`.
+  // The match gives back the value that was put in, so it cannot fail at run time; the one
+  // run-time claim is the last line.
+  test("compile witness: a repetition address names a core DetailId without interview"):
     val first = DetailId.unsafe("detail:1")
     val address: MemoryAddress =
       MemoryAddress.Discourse(InterviewDiscourseFunction.Repetition(first))
-    address match
-      case MemoryAddress.Discourse(InterviewDiscourseFunction.Repetition(of)) =>
-        assertEquals(of, first)
-      case other => fail(s"expected a repetition address, got $other")
+    val named: Option[DetailId] = address match
+      case MemoryAddress.Discourse(InterviewDiscourseFunction.Repetition(of)) => Some(of)
+      case _                                                                  => None
+    assert(named.isDefined)
     assert(!address.isTargetSpecific)
+
+  test("discourseOf sends each of the nine discourse functions to its stated destination"):
+    def discourse(function: InterviewDiscourseFunction): Option[MemoryAddress] =
+      Some(MemoryAddress.Discourse(function))
+    val table: Vector[(DiscourseFunction, Option[MemoryAddress])] = Vector(
+      DiscourseFunction.EpisodicAssertion -> None,
+      DiscourseFunction.Summary -> None,
+      DiscourseFunction.Inference -> discourse(InterviewDiscourseFunction.Inference),
+      DiscourseFunction.Association -> discourse(InterviewDiscourseFunction.Association),
+      DiscourseFunction.Evaluation -> discourse(InterviewDiscourseFunction.Evaluation),
+      DiscourseFunction.SourceMonitoring -> discourse(InterviewDiscourseFunction.Metacognitive),
+      DiscourseFunction.TaskCommentary -> discourse(InterviewDiscourseFunction.TaskCommentary),
+      DiscourseFunction.Uninterpretable -> Some(MemoryAddress.Unresolved),
+      DiscourseFunction.NotAssessed -> Some(MemoryAddress.Unresolved)
+    )
+    // The table is the whole enum, in the order it declares: a tenth case fails here.
+    assertEquals(table.map(_._1), DiscourseFunction.values.toVector)
+    table.foreach { case (function, destination) =>
+      assertEquals(MemoryAddress.discourseOf(function), destination, clue(function))
+    }
