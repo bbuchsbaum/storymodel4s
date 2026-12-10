@@ -4,9 +4,13 @@
 # before this workflow no hosted check ran the tests under tools/agentmapping or
 # tools/filmfestival. The one step is the command a local run uses, so the two cannot drift.
 #
-# The job needs no data, model, secret or cache. The tests that read the FilmFestival data or
-# call ffmpeg skip themselves on a runner, and the script fails a directory in which no test
-# ran. There is no `paths` filter on purpose: a check that does not run cannot gate a merge.
+# The job needs no data, model, secret or cache. A test that reads the FilmFestival data or
+# calls ffmpeg skips itself where that is absent, and a runner has no data root. The script
+# fails a directory in which no test ran.
+#
+# There is no `paths` filter on purpose. A check that does not run cannot gate a merge, and
+# these tests read fixtures outside tools/, under pipeline/src/test/resources/agentmapping and
+# docs/refactor/evidence.
 #
 # Python 3.12 is the line ubuntu-24.04 ships as `python3`, which the other workflows' tool
 # tests already run on. The tests need 3.10 or later.

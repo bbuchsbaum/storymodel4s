@@ -9,8 +9,8 @@
 # with no totals did not run), or when a directory's totals cannot be read.
 #
 # The tests use the standard library only and need Python 3.10 or later. A test that needs the
-# data root or ffmpeg skips itself where that is absent, as on a hosted runner. A skipped test
-# is counted, and it does not count as a test that ran.
+# data root or ffmpeg skips itself where that is absent, and a hosted runner has no data root.
+# A skipped test is counted, and it does not count as a test that ran.
 #
 # PYTHON names the interpreter (default python3). Arguments, when given, replace the list of
 # directories. Each directory is run on its own with `python -m unittest discover`.
