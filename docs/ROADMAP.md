@@ -375,7 +375,7 @@ candidates; do not repeat a historical merge or archive instruction without chec
    what the contract adds to ADRs 0019 and 0022: joint and broad reference meaning, new feature
    targets, a level-holding allocation, and whether an empirical response frequency becomes a
    named measure kind. **Decided:** ADR 0031 (held level and reference measures) and ADR 0030,
-   "Implementation decisions" (2026-12-10).
+   "Implementation decisions" (2026-12-10). A `features` time-bin target stays open (ADR 0031).
 8. Validation data for the detail layer's fresh items, and who codes them on what budget.
 9. Which exact reviewed identity and claim-assessment components satisfy DL2/DL3 and the event
    bridge. Reuse them in the common path; retain alternative methods only as named comparisons.

@@ -113,12 +113,13 @@ There is no new module. Each type goes to the lowest module that already owns it
 - **`recall`:** the recall detail atom (exact span, content kind, address and discourse
   function). It describes recall alone and needs no source.
 - **`recall`, moved down from `interview`:** the address vocabulary, that is `MemoryAddress` and
-  the types it refers to. `interview` sits above `align`, so nothing below it can use the
-  vocabulary today. `interview` goes on using it from `recall`.
+  the types it refers to, except identifiers, which go to `core`. `interview` sits above
+  `align`, so nothing below it can use the vocabulary today. `interview` goes on using it from
+  `recall`.
 - **`align`:** the source reference (single, joint, broad, alternative, unresolved or typed
   external destination), reference status, fidelity status and grade, and the detail binding.
   They relate recall to source. The source reference replaces `ProvisionalReference`, which
-  ADR 0031 put there as a stand-in.
+  the ADR 0031 slice put there as a stand-in.
 - **`core`:** the identifiers that lower modules must name: the cast identifier, and the
   identifiers of a recall unit, a detail atom and a source row. A binding in `align` cites a
   cast member and `align` does not depend on `document`; `features` depends only on `core`.
@@ -130,7 +131,7 @@ There is no new module. Each type goes to the lowest module that already owns it
 
 Derived analyses stay functions over the account and are never stored fields, as decided on
 2026-11-16. How the internal/external projection relates to the existing `interview` scoring
-API is settled in the slice that implements it.
+API is recorded in this ADR before the slice that implements it lands.
 
 Wire tokens for a reply protocol stay in `pipeline`, where the existing reply protocols keep
 theirs, and convert to these types on admission.
@@ -155,9 +156,9 @@ ADR 0022 requires would travel separately or not at all, and every consumer that
 ### Held level (ADR 0031)
 
 [ADR 0031](0031-reference-measures-and-held-level-projection.md), section 3, decides this. An
-onset-point projection and a held-interval projection are separate types in `align`, not
-`TemporalQuery.Allocation` cases, so an amount and a level cannot be mistaken for each other.
-Nothing is added here.
+onset-point projection and a held-interval projection are specified as separate types in
+`align`, not `TemporalQuery.Allocation` cases, so an amount and a level cannot be mistaken for
+each other. Nothing is added here.
 
 ### Producer wire (owner, 2026-12-10)
 
