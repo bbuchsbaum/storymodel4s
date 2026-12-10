@@ -42,7 +42,7 @@ object ConditionFixture:
   )
   val texts: Vector[String] =
     Vector("she came in", "then the title", "a mouse", "he left", "um", "what")
-  val protocol: ReplyProtocol = ReplyProtocol.StrictChunked
+  val protocol: ReplyProtocol.Scene = ReplyProtocol.StrictChunked
   val protocolName = "strict-chunked/v1"
   private def item(body: String) = UnitReply.Answered(json(body))
   private val replies = Vector(

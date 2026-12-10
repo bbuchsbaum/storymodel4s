@@ -221,6 +221,14 @@ object StudyExport:
   /** Whether a protocol answers with a time, and so needs the export's clip clock. */
   def timed(index: Index): Boolean = index.protocol == StudyReplay.ReplyProtocol.StrictChunkedTime
 
+  /** The export's protocol as one a scene-mapping command may read, or the reason it may not. Every
+    * command that reads scene judgements asks this before it reads a session.
+    */
+  def sceneProtocol(
+      index: Index
+  ): Either[StudyReplay.ReplyProtocol.NotSceneMapping, StudyReplay.ReplyProtocol.Scene] =
+    StudyReplay.ReplyProtocol.scene(index.protocol)
+
   /** The seconds one tick lasts in each part of a parts file. */
   def partScales(parts: Array[Byte]): Either[String, Map[String, SceneIntervals.Exact]] =
     io.circe.jawn
@@ -363,11 +371,11 @@ object StudyExport:
   if Files.exists(out) then refuse("output directory exists")
   val dir = Path.of(exportDir)
   val index = StudyExport.index(dir).fold(refuse, identity)
+  val protocol = StudyExport.sceneProtocol(index).fold(r => refuse(r.message), identity)
   if index.transcriptSource.isDefined then
     refuse("transcript exports use agentStudyBundle or agentStudyExecute")
   if StudyExport.timed(index) then
     refuse("this condition answers with a time; use agentStudyBundle, which reads its clip clock")
-  val protocol = index.protocol
   val recordings = Recordings.open(Path.of(recordingsDir)).fold(e => refuse(e.message), identity)
   def suffix(n: Int): String =
     if n == 0 then "" else index.retrySuffix.replace("{attempt}", n.toString)
@@ -454,6 +462,7 @@ object StudyExport:
     .fold(r => refuse(s"source: $r"), identity)
   val dir = Path.of(exportDir)
   val index = StudyExport.index(dir).fold(refuse, identity)
+  val protocol = StudyExport.sceneProtocol(index).fold(r => refuse(r.message), identity)
   if index.transcriptSource.isDefined then
     refuse("transcript exports use agentStudyBundle or agentStudyExecute")
   if StudyExport.timed(index) then
@@ -476,7 +485,7 @@ object StudyExport:
       .session(
         s.units,
         s.chunks,
-        index.protocol,
+        protocol,
         index.attempts,
         suffix,
         line,
@@ -500,7 +509,7 @@ object StudyExport:
       )
     val perField = fields.map { field =>
       val judgements =
-        replies.map((_, r) => StudyRecord.judge(view, index.protocol, r, field, None))
+        replies.map((_, r) => StudyRecord.judge(view, protocol, r, field, None))
       val policy = StudyRecord.policy(index.condition.recorded, index.protocolName, field)
       val record = StudyRecord
         .record(field, index.condition, policy, recall, view, producer, judgements)
