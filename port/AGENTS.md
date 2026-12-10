@@ -1,5 +1,11 @@
 # Port implementation contract
 
+> **Parked on 2026-12-10 by owner decision.** Parity work in this folder has stopped.
+> Delivery continues in Scala, with the Python tools under `tools/` driving live model calls;
+> see "Delivery milestones" in `docs/ROADMAP.md` on `main`. This branch stays pushed and
+> unmerged. ADR 0030 adopts this folder's fidelity grade and status tokens. Do not start new
+> port work unless the owner reopens this line.
+
 The destination is full working StoryModel4s capability in idiomatic Python, not a permanently
 reduced subset. Small slices sequence the work; they do not cut scope. Every capability must
 be ported, improved, or excluded with evidence that it is broken, redundant or stale.

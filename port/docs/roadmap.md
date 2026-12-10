@@ -1,5 +1,11 @@
 # Python port: next phases and full-capability finish
 
+> **Parked on 2026-12-10 by owner decision.** Parity work in this folder has stopped.
+> Delivery continues in Scala, with the Python tools under `tools/` driving live model calls;
+> see "Delivery milestones" in `docs/ROADMAP.md` on `main`. This branch stays pushed and
+> unmerged. ADR 0030 adopts this folder's fidelity grade and status tokens. Do not start new
+> port work unless the owner reopens this line.
+
 Owner direction, 2026-11-16: make all working, non-redundant, non-stale StoryModel4s
 capabilities available in idiomatic Python, improving the implementation using lessons learned.
 Small slices are delivery order, not scope cuts. Deferred work remains owed.

@@ -1,5 +1,11 @@
 # Python / TypeScript pilot
 
+> **Parked on 2026-12-10 by owner decision.** Parity work in this folder has stopped.
+> Delivery continues in Scala, with the Python tools under `tools/` driving live model calls;
+> see "Delivery milestones" in `docs/ROADMAP.md` on `main`. This branch stays pushed and
+> unmerged. ADR 0030 adopts this folder's fidelity grade and status tokens. Do not start new
+> port work unless the owner reopens this line.
+
 This folder holds the selective rebuild of StoryModel and StoryAtlas. Its purpose is to
 test whether a simpler implementation makes useful, correct changes substantially faster
 while preserving the strongest parts of both projects.
