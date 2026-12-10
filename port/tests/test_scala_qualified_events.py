@@ -160,8 +160,8 @@ def test_the_v6_reader_refuses_an_aspect_on_an_otherwise_default_event():
         _import_source(raw, "denied", "storymodel.scala-source-import/v6")
 
 
-def _desire(declared, *selections, profile=True):
-    account, charts, _ = signed("A B", [("A", "desire", "B")], {"A": "positive", "B": "positive"})
+def _desire(declared, *selections, profile=True, focus="positive"):
+    account, charts, _ = signed("A B", [("A", "desire", "B")], {"A": focus, "B": "positive"})
     (observation,) = charts.observations
     if declared is not None:
         observation = ChartObservation(
@@ -182,9 +182,12 @@ def _desire(declared, *selections, profile=True):
         ("asserted", None),
         ("unknown", None),
         ("possible", "qualified-governing-event"),
+        ("probable", "qualified-governing-event"),
+        ("necessary", "qualified-governing-event"),
         ("reported", "qualified-governing-event"),
         ("desired", "qualified-governing-event"),
         ("intended", "qualified-governing-event"),
+        ("counterfactual", "qualified-governing-event"),
     ],
 )
 def test_only_a_stated_unasserted_modality_withdraws_governed_content(modality, refusal):
@@ -196,13 +199,21 @@ def test_only_a_stated_unasserted_modality_withdraws_governed_content(modality, 
     assert len(run.account.events) == (1 if refusal else 2)
 
 
-def test_a_declared_unknown_modality_builds_exactly_what_no_declaration_builds():
+@pytest.mark.parametrize(
+    ("focus", "embedded"),
+    [("positive", None), ("negative", "unaffirmed-embedding"), ("unknown", "unaffirmed-embedding")],
+)
+def test_a_declared_unknown_modality_builds_exactly_what_no_declaration_builds(focus, embedded):
     selections = (("A", "event"), ("B", "event"))
-    _, silent = _desire(None, *selections)
-    _, stated = _desire(EventQualifiers(polarity="positive", modality="unknown"), *selections)
-    assert [r.refusal for r in silent.rows] == [r.refusal for r in stated.rows] == [None, None]
+    _, silent = _desire(None, *selections, focus=focus)
+    _, stated = _desire(
+        EventQualifiers(polarity=focus, modality="unknown"), *selections, focus=focus
+    )
+    # Same rows, same reasons: a focus that is not affirmed withholds its content either way.
+    assert [r.refusal for r in silent.rows] == [r.refusal for r in stated.rows] == [None, embedded]
     # The construction receipt names its inventory, so compare what was built.
-    assert stated.account.events == silent.account.events and len(silent.account.events) == 2
+    assert stated.account.events == silent.account.events
+    assert len(silent.account.events) == (1 if embedded else 2)
     assert stated.account.contexts == silent.account.contexts
     assert silent.account.recipe.name == "construct-chart-situations/v4"
     assert silent.account.schema_version == "storymodel.account/v10"

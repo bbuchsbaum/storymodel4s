@@ -575,13 +575,14 @@ Each consumer reads the declaration as follows:
 |---|---|
 | Situation table | Shows polarity and modality, and aspect when one is declared. |
 | Rich alignment | Reports each as same, different or unknown. Eligibility is unchanged. |
-| Local evidence | Adds `polarity`, `modality` and `context` facets from declared conflicts. |
+| Local evidence | Without charts, raises `polarity`, `modality` and `context` from stated values. |
 | Structural term | Compares the declared polarity as part of the projected chart. |
 | Assessor questions | Show polarity and modality, and aspect when declared. Null is undeclared. |
 | Experience projection | From v10, needs a positive, asserted declaration. |
 | Chart projection | Recipe v4 repeats the declaration and keeps the v9 roles. |
 
-The three facets need matching predicates and a stated value:
+Without charts, local evidence raises three facets from declarations. Each
+needs matching predicates and a stated value:
 
 - `polarity`: both sides declare opposite polarity.
 - `modality`: one side asserts what the other declares intended, desired or
@@ -589,30 +590,42 @@ The three facets need matching predicates and a stated value:
 - `context`: the recall event is declared asserted, or necessary, and the
   source situation lies outside the narrated world.
 
-No facet, comparison or gate reads an undeclared attribute as agreement, as a
-contradiction or as an assertion. Aspect is carried and compared; no scoring
-rule uses it, which matches the Scala cost model.
+An undeclared or unknown attribute raises none of them, and rich alignment
+reports it as unknown. Aspect is carried and compared; no scoring rule uses
+it, which matches the Scala cost model.
 
-The structural term is different, because it compares charts. A projected chart
-carries the event's declared polarity on its head predicate, and the kernel
-labels each predicate with its polarity. Two events that declare the same
-polarity, or that both declare none, are equal on that label. A declared
-polarity against an undeclared one differs, at one price whichever polarity was
-declared. A state of unknown polarity differs from a positive state in the same
-way. So declare both sides before comparing structural costs across them: use
-source import v7, and the `chart/v1` profile for constructed events. An
-imported source read against recall events built without the profile carries
-that difference on every event pair.
+When both sides supply charts, chart comparison decides `polarity`, `context`
+and `role-reversal`, as it already does for states. Only `modality` is still
+read from the declaration. Two consequences follow:
 
-A chart recorded on an accepted event must repeat exactly what the event
-declares. A chart that omits or changes the declaration is refused, because
-chart comparison would otherwise replace the event's polarity with the chart's.
+- Chart comparison reads where content is embedded and does not consult
+  modality. Recall content in the narrated world therefore conflicts with
+  source content in a reported context whatever the recall event declares.
+- An event's polarity is read from its chart. A projected chart carries the
+  declared polarity. A chart recorded on the event must agree with the
+  declaration: it either repeats it, or records none and carries the declared
+  polarity on its focus predicate, as a parser's chart does. A chart that is
+  silent or says otherwise is refused. A chart recorded on the recall unit is
+  the parser's reading of the whole unit, and it is not checked against the
+  events built from it.
+
+The structural term also compares charts, and its kernel labels each predicate
+with its polarity. Two events that declare the same polarity are equal on that
+label, and so are two that declare none or declare it unknown. A declared
+positive or negative polarity differs from an undeclared or unknown one, at one
+price for either. A state of unknown polarity differs from a positive state in
+the same way. Modality and aspect are not part of the label. So declare both
+sides before comparing structural costs across them: use source import v7, and
+the `chart/v1` profile for constructed events. An imported source read against
+recall events built without the profile carries that difference on every pair
+whose source event is declared positive or negative.
 
 To build a qualified event from a recorded chart, record the declaration on the
 chart observation and add `event_qualifiers="chart/v1"` to the construction
 plan. The declaration applies to the chart's focus. Content governed by a focus
-that is declared denied, or declared with a modality other than asserted or
-unknown, is refused as `qualified-governing-event`. With the profile and no
-recorded declaration, an event takes its polarity from the chart and leaves
-modality unknown. A declared unknown modality builds exactly what no
-declaration builds.
+declared with a modality other than asserted or unknown is refused as
+`qualified-governing-event`. Otherwise, content governed by a focus that is not
+affirmed is refused as `unaffirmed-embedding`, declared or not. With the
+profile and no recorded declaration, an event takes its polarity from the chart
+and leaves modality unknown. Under the profile, a declared unknown modality
+builds exactly what no declaration builds, row for row.

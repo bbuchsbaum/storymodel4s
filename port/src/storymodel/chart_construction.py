@@ -198,11 +198,10 @@ def _refusal(
             return "qualified-event-kind-mismatch"
         if not qualified_events:
             return "event-qualifiers-require-profile"
-    elif declared is not None and (
-        declared.polarity != "positive" or declared.modality not in ("asserted", "unknown")
-    ):
-        # Only a stated denial or unasserted modality withdraws the governed content. A
-        # declared unknown modality reads as no declaration does, so it builds as before.
+    elif declared is not None and declared.modality not in ("asserted", "unknown"):
+        # Only a stated modality other than asserted withdraws the governed content. A
+        # declared unknown modality reads as no declaration does. A focus that is not
+        # affirmed is refused below as an unaffirmed embedding, whether declared or not.
         return "qualified-governing-event"
     if (
         not qualified_events

@@ -149,8 +149,9 @@ Three refusals keep a declaration from being lost or misapplied:
   the profile.
 - `qualified-event-kind-mismatch`: the plan reads the declared focus as a state.
 - `qualified-governing-event`: the selection is other content in a chart whose focus is
-  declared denied, or declared with a modality other than asserted or unknown. A declared
-  unknown modality builds what no declaration builds.
+  declared with a modality other than asserted or unknown. Under the profile, a declared
+  unknown modality builds what no declaration builds. Content under a focus that is not
+  affirmed is refused as `unaffirmed-embedding`, as it is without a declaration.
 
 The offline example reuses the pinned parser request and response used above, constructs
 the narrated `want` state and desire-scoped `go` event, and saves every input and result.

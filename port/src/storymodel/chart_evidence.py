@@ -178,13 +178,27 @@ class AccountCharts(Model):
         for record in self.observations:
             # A unit-owned chart declares qualifiers before any event exists. One recorded on
             # an accepted situation must repeat that event's own declaration.
-            # Omitting the declaration is refused too: chart comparison would otherwise
-            # replace the event's declared polarity with the chart's silence.
+            # A chart that records no declaration, as a parser's does, must still carry the
+            # declared polarity on its focus: chart comparison reads polarity from the chart,
+            # so a silent or contrary chart would replace what the event declares.
             accepted = situations.get(record.owner)
-            if accepted is not None:
-                declared = accepted.qualifiers if isinstance(accepted, Event) else None
+            if accepted is None:
+                continue
+            declared = accepted.qualifiers if isinstance(accepted, Event) else None
+            if record.event_qualifiers is not None:
                 if record.event_qualifiers != declared:
                     raise ValueError("event-qualified chart differs from the accepted event")
+            elif declared is not None:
+                chart = record.chart
+                if (
+                    chart.focus is None
+                    or chart.focus not in chart.concepts
+                    or chart.concepts[chart.focus].kind != ConceptKind.PREDICATE
+                    or chart.polarity_of(chart.focus) != Polarity(declared.polarity)
+                ):
+                    raise ValueError(
+                        "recorded chart differs from the accepted event's declared polarity"
+                    )
         return {r.owner: r for r in self.observations}
 
 

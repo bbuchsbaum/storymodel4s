@@ -220,11 +220,13 @@ def test_chart_projection_retains_event_qualifiers_exact_head_polarity_and_expan
         )
         with pytest.raises(ValueError, match="differs from the accepted event"):
             recorded(POSITIVE, asserted)._bind(account, side)
-        # Silence is refused too. Chart comparison reads polarity from the chart, so a chart
-        # that omits the declaration would replace the event's denial with nothing.
+        # A parser's chart records no declaration. It binds when its focus carries the
+        # declared polarity. Chart comparison reads polarity from the chart, so one that is
+        # silent or says otherwise would replace the event's denial and is refused.
+        assert recorded(None)._bind(account, side)
         silent = observation.chart.model_copy(update={"polarity": {}})
-        for chart in (observation.chart, silent, asserted):
-            with pytest.raises(ValueError, match="differs from the accepted event"):
+        for chart in (silent, asserted):
+            with pytest.raises(ValueError, match="accepted event's declared polarity"):
                 recorded(None, chart)._bind(account, side)
         # Recipes before v4 cannot describe a declaration, so their label is refused.
         relabelled = ChartObservation(
