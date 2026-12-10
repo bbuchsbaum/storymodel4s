@@ -35,16 +35,26 @@ class RunExportCacheSuite extends FunSuite:
     """{"units": [{"u": 3, "narrative": 30, "narrative_film": null, "referent": 30, """ +
       """"referent_film": null}]}"""
 
-  test("a driver-written cache with a retried chunk imports and bundles with no model call"):
+  /** Import the cache as `agentHarnessImport` does, into a directory removed afterwards. */
+  private def imported(f: (Path, Recordings, HarnessCacheImport.Imported) => Unit): Unit =
     val dir = Files.createTempDirectory("run-export-cache-")
     try
-      // What `agentHarnessImport` does.
       val recordingDir = dir.resolve("recordings")
       val recordings = right(Recordings.at(recordingDir))
-      val imported = right(HarnessCacheImport.run(fixture.resolve("cache"), recordings))
-      assertEquals(imported.records, 3)
-      assertEquals(imported.models, Map("synthetic-model" -> 3))
+      f(
+        recordingDir,
+        recordings,
+        right(HarnessCacheImport.run(fixture.resolve("cache"), recordings))
+      )
+    finally
+      val files = Files.walk(dir)
+      try files.iterator.asScala.toVector.reverse.foreach(p => Files.delete(p))
+      finally files.close()
 
+  test("the driver's records import under the export's own prompts, one for each try it made"):
+    imported { (_, recordings, done) =>
+      assertEquals(done.records, 3)
+      assertEquals(done.models, Map("synthetic-model" -> 3))
       val index = right(StudyExport.index(exportDir))
       val session = right(StudyExport.session(exportDir, index.sessions.head, transcript = true))
       assertEquals(session.chunks.map(c => (c.lo, c.hi)), Vector((1, 2), (3, 3)))
@@ -61,9 +71,12 @@ class RunExportCacheSuite extends FunSuite:
       assertEquals(tried(1), Right(answer))
       // The second try was accepted, so the driver made no third.
       assert(tried(2).isLeft)
+    }
 
+  test("the imported cache bundles with no model call, the retried chunk from its second reply"):
+    imported { (recordingDir, _, _) =>
       // What `agentStudyBundle` does.
-      val out = dir.resolve("bundles")
+      val out = recordingDir.resolveSibling("bundles")
       assertEquals(
         StudyExecution.legacy(
           exportDir.resolve("source.csv"),
@@ -93,7 +106,4 @@ class RunExportCacheSuite extends FunSuite:
       assertEquals(provenance.get[Int]("modelCalls"), Right(0))
       assertEquals(provenance.get[String]("provider"), Right(provider))
       assertEquals(provenance.get[String]("model"), Right("synthetic-model"))
-    finally
-      val files = Files.walk(dir)
-      try files.iterator.asScala.toVector.reverse.foreach(p => Files.delete(p))
-      finally files.close()
+    }
