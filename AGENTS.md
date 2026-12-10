@@ -79,15 +79,15 @@ Scala.js and Native unless its row says JVM-only. Packages follow `storymodel4s.
 
 - **Toolchain.** Scala 3.7.4, sbt 1.12.14 and sbt-typelevel 0.8.7. Tests use munit,
   munit-scalacheck and discipline-munit. `Test / parallelExecution := false`.
-- **Gates.**
+- **Gates** (owner, 2026-12-10).
   - Use `sbt testJVM` for a fast loop.
   - A slice gate covers the modules printed by
     `bash tools/reference-scope.sh "$(git merge-base main CAND)" CAND`. That is every module
-    that references a changed type, run serially on every platform they build (JVM, JS,
-    Native).
+    that references a changed type. Run their JVM tests locally, serially. Their JS and Native
+    tests run in the hosted checks on the pull request, which must pass before it merges.
   - The full gate is `checkAll` (`compileAll; testAll; scalafmtCheckAll; scalafmtSbtCheck`).
-    CI runs it with `'set ThisBuild / tlFatalWarnings := true'`, so keep
-    `-Wunused:all -Wvalue-discard` clean.
+    Run it locally once per milestone and before a release. CI runs it with
+    `'set ThisBuild / tlFatalWarnings := true'`, so keep `-Wunused:all -Wvalue-discard` clean.
   - After touching build settings, run `sbt githubWorkflowGenerate`.
 - **sbt does not build in a linked git worktree** (jgit raises `NoWorkTreeException`).
   - Gate in a standalone `git clone --shared` or in a `git archive <sha>` export.
@@ -205,6 +205,9 @@ The full text is in [docs/EVIDENCE.md](docs/EVIDENCE.md).
   - print the moved SHA afterwards.
 - **Shared trees:** commit with `git commit --only <paths>`, and never `reset --hard` a shared
   branch.
+- **Pull requests.** Milestone work lands through a pull request. An agent may merge one once
+  its hosted checks pass and a cold review of the exact commit reports no BLOCK (owner,
+  2026-12-10). Any other merge waits for the owner.
 - **Ancestry and stale bases.**
   - Nothing unlanded may sit in a candidate's parent chain.
   - For a stacked candidate, gate the union of its commits' reference scopes.

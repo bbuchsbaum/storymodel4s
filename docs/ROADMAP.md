@@ -21,7 +21,54 @@ Independent usability and prospective measurement qualification remain open.
 
 The one current plan, adopted 2026-11-08 (Mote epic `bd-01M6Y7MWZGP29TNDJ90SG36A45`). It
 supersedes the direction in `refactor/PLAN.md`, the best-mapper plan and every dated "next
-steps" list. Mote holds status; this page holds direction, milestones and exit criteria.
+steps" list. Mote holds status; this page holds direction, milestones and exit criteria. The
+owner fixed four delivery milestones on 2026-12-10; they are listed first.
+
+## Delivery milestones (owner decision, 2026-12-10)
+
+Delivery continues in Scala. The Python tools under `tools/` drive live model calls; Scala
+writes, replays and inspects the bundle. Each milestone has one exit test. **"Complete" means
+milestone 3.** The durations are estimates made on 2026-12-10, not commitments.
+
+1. **A preview others can run** (about 2 weeks). A person who has not seen the code runs one
+   documented command on Sherlock and on FilmFestival, inspects every assignment and
+   reproduces the saved analysis offline. This is the preview's independent-usability delivery.
+2. **Detail layer on two studies** (about 3-4 weeks). DL1-DL4 fields are in the bundle for
+   Sherlock and FilmFestival, and an independent reader recomputes the [contract][contract]'s
+   three views from the saved artifacts.
+3. **Three studies, released** (about 2 weeks). Friends runs through the same command. A tagged
+   release has install steps, a model transport that needs only an API key, and hosted checks.
+4. **Event graph** (a fixed box of six weeks). E1/E2 construction for Sherlock, film exchange
+   and the terminal walkthrough, with DL5 and DL6. A graph family that does not admit real
+   Sherlock rows when the box ends is reported as a gap. The box is not extended.
+
+Scientific qualification runs alongside from milestone 2 and gates no milestone. It is one
+joint held-out read, and a negative result completes it.
+
+**Checkpoint, 2026-12-24.** If DL1 is not in the Scala bundle on real Sherlock recall by then,
+the detail layer is delivered from Python instead, starting from the case-study adapters on
+`claude/cs2-mapping-object`, and Scala keeps the scene bundle. DL1 may therefore start beside
+milestone 1. Its vocabulary is decided in
+[ADR 0030](adr/0030-detail-account-and-derived-analysis.md).
+
+**Gates and landing.** Each change runs the JVM tests of its touched modules locally and the
+JS and Native tests in the pull request's hosted checks. The full local gate runs once per
+milestone. An agent may merge a milestone pull request once its hosted checks pass and a cold
+review reports no BLOCK. The rules are in [AGENTS.md](../AGENTS.md).
+
+**Parked until milestone 3**, unless the owner reopens one:
+
+- Python parity work under `port/`. The branch `codex/port-stage1-plan-20261116` stays pushed
+  and unmerged.
+- The 1.0 release lane, which milestone 3 replaces.
+- The evidence-binding programme. Its landed pieces are reused in DL2 and DL3.
+- Human coding, until milestone 2 produces a frozen bundle to code against.
+- Case studies, apart from landing case study 2 and recording its sealed result.
+- The review workbench and the storyatlas4s view marks.
+
+In Mote a parked ticket has status `blocked` and the tag `parked-20261210`, and a ticket on
+the path has the tag `milestone-1` to `milestone-4`. The best-mapper plan's remaining phase
+tickets are closed as superseded by this page.
 
 ## Goal
 
@@ -254,6 +301,11 @@ beads do not wait for this report before their consumers can be built.
 
 ## Finish line
 
+**Revised 2026-12-10.** The engineering delivery below is reached in two steps. Milestone 3
+delivers the documented command for the three studies, DL1-DL4, the contract's views and a
+release. Milestone 4 adds E1/E2 graph construction, film exchange, the terminal walkthrough,
+DL5 and DL6. The film and recall event graph remains a delivery commitment.
+
 **Engineering delivery:** a usable representation for film recall studies (owner, 2026-11-16).
 For each of three studies (Sherlock, FilmFestival and Friends), one documented command takes
 timed film descriptions and recall transcripts through that study's input adapter and produces
@@ -299,9 +351,12 @@ candidates; do not repeat a historical merge or archive instruction without chec
 
 1. The bounded NMP proposal profile (planned ADR 0029) and detail/graph vocabulary: select
    only the semantic gaps needed by this delivery. The owner decides the ADRs.
+   **Decided in part, 2026-12-10:** the detail vocabulary is in ADR 0030. The NMP profile is
+   decided with milestone 4.
 2. Producer budget and transport: subscription CLIs versus a paid API for DL1-DL3 runs and any
    later bulk event compilation.
-3. Release lane priority relative to the detail layer.
+3. Release lane priority relative to the detail layer. **Decided 2026-12-10:** the release is
+   milestone 3, after the detail layer on two studies.
 4. Whether the historical documents should move physically into `docs/archive/` (links would
    be rewritten), or stay in place with banners as now.
 5. Ratify ADR 0001 (status "Proposed") and ADR 0019's 2026-09-23 amendment.
@@ -312,7 +367,7 @@ candidates; do not repeat a historical merge or archive instruction without chec
    a scoring projection; it is not a primitive kind or a fidelity judgment. The same ADR covers
    what the contract adds to ADRs 0019 and 0022: joint and broad reference meaning, new feature
    targets, a level-holding allocation, and whether an empirical response frequency becomes a
-   named measure kind.
+   named measure kind. **Decided 2026-12-10:** see ADR 0030, "Implementation decisions".
 8. Validation data for the detail layer's fresh items, and who codes them on what budget.
 9. Which exact reviewed identity and claim-assessment components satisfy DL2/DL3 and the event
    bridge. Reuse them in the common path; retain alternative methods only as named comparisons.
