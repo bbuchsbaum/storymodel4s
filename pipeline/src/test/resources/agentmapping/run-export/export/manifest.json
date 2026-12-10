@@ -1,0 +1,1 @@
+{"schema":"storymodel4s.agentmapping.transcript-study/v1","model":"synthetic-model","condition":"run-export-test","chunkSize":2,"sessions":[{"participant":"synthetic","session":"trial","transcript":"recall.txt"}]}

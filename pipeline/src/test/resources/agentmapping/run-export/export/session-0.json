@@ -1,0 +1,77 @@
+{
+  "participant" : "synthetic",
+  "session" : "trial",
+  "transcript" : {
+    "rawText" : "\r\nThe square\r\nmoved 😀 é.  \r\n\r\n\r\nThe circle rested. The circle rested.\r\n",
+    "recipe" : "recall-segmenter/v1",
+    "rawSha256" : "a66862f8ab41192540061870cd1d009ed08088658f5e1b9fe31ff7f7c0bc7894",
+    "canonicalSha256" : "da43350d8aff276bdeba6cbf5e15829f87e42a05205de6e8ee1c605ecbe42eb7",
+    "canonicalization" : "story-source/v1",
+    "offsetUnit" : "utf-16-code-units",
+    "canonicalText" : "The square\nmoved 😀 é.\n\nThe circle rested. The circle rested.",
+    "units" : [
+      {
+        "u" : 1,
+        "unit" : "story:e2b2e9f4968f:u0",
+        "text" : "The square\nmoved 😀 é.",
+        "spans" : [
+          {
+            "start" : 0,
+            "endExclusive" : 23
+          }
+        ]
+      },
+      {
+        "u" : 2,
+        "unit" : "story:e2b2e9f4968f:u1",
+        "text" : "The circle rested.",
+        "spans" : [
+          {
+            "start" : 25,
+            "endExclusive" : 43
+          }
+        ]
+      },
+      {
+        "u" : 3,
+        "unit" : "story:e2b2e9f4968f:u2",
+        "text" : "The circle rested.",
+        "spans" : [
+          {
+            "start" : 44,
+            "endExclusive" : 62
+          }
+        ]
+      }
+    ]
+  },
+  "units" : [
+    {
+      "u" : 1,
+      "row" : 1,
+      "text" : "The square\nmoved 😀 é."
+    },
+    {
+      "u" : 2,
+      "row" : 2,
+      "text" : "The circle rested."
+    },
+    {
+      "u" : 3,
+      "row" : 3,
+      "text" : "The circle rested."
+    }
+  ],
+  "chunks" : [
+    {
+      "lo" : 1,
+      "hi" : 2,
+      "prompt" : "Source dictionary (JSON):\n{\"artifact\":\"28cb81fe5ebadd3f9f8f0731173adf221bf9217d338cecbdcf6f4dea55a273f8\",\"representation\":\"2a6c8bda75b96bb1d938d332fcf1779645e6d224935b36e8eb7b4f6b0688b40c\",\"collections\":[],\"scenes\":[{\"scene\":10,\"target\":\"seg:timed-group:28cb81fe5ebadd3f9f8f0731173adf221bf9217d338cecbdcf6f4dea55a273f8:10\",\"label\":\"first\",\"isTarget\":true},{\"scene\":30,\"target\":\"seg:timed-group:28cb81fe5ebadd3f9f8f0731173adf221bf9217d338cecbdcf6f4dea55a273f8:30\",\"label\":\"second\",\"isTarget\":true}],\"rows\":[{\"row\":11,\"isTarget\":true,\"scene\":10,\"part\":\"part\",\"startTick\":0,\"endTick\":10,\"text\":\"square moves\"},{\"row\":22,\"isTarget\":true,\"scene\":30,\"part\":\"part\",\"startTick\":10,\"endTick\":20,\"text\":\"circle rests\"}]}\nRecall units (JSON string text):\n[1] \"The square\\nmoved 😀 é.\"\n[2] \"The circle rested.\"\n[3] \"The circle rested.\"\nMap units 1-2."
+    },
+    {
+      "lo" : 3,
+      "hi" : 3,
+      "prompt" : "Source dictionary (JSON):\n{\"artifact\":\"28cb81fe5ebadd3f9f8f0731173adf221bf9217d338cecbdcf6f4dea55a273f8\",\"representation\":\"2a6c8bda75b96bb1d938d332fcf1779645e6d224935b36e8eb7b4f6b0688b40c\",\"collections\":[],\"scenes\":[{\"scene\":10,\"target\":\"seg:timed-group:28cb81fe5ebadd3f9f8f0731173adf221bf9217d338cecbdcf6f4dea55a273f8:10\",\"label\":\"first\",\"isTarget\":true},{\"scene\":30,\"target\":\"seg:timed-group:28cb81fe5ebadd3f9f8f0731173adf221bf9217d338cecbdcf6f4dea55a273f8:30\",\"label\":\"second\",\"isTarget\":true}],\"rows\":[{\"row\":11,\"isTarget\":true,\"scene\":10,\"part\":\"part\",\"startTick\":0,\"endTick\":10,\"text\":\"square moves\"},{\"row\":22,\"isTarget\":true,\"scene\":30,\"part\":\"part\",\"startTick\":10,\"endTick\":20,\"text\":\"circle rests\"}]}\nRecall units (JSON string text):\n[1] \"The square\\nmoved 😀 é.\"\n[2] \"The circle rested.\"\n[3] \"The circle rested.\"\nMap units 3-3."
+    }
+  ]
+}

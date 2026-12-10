@@ -4,7 +4,8 @@ One implementation for every driver that sends prompts through the owner's subsc
 `tools/filmfestival/ff_map.py`, `tools/filmfestival/ff_caption.py` and
 `tools/agentmapping/run_export.py`. The code was moved here from `ff_map.py`, so a corpus's
 driver and the generic driver call the client, check the model and record replies the same way.
-The additions are `routing_refusal` and the `strict` reading in `parse_json`.
+The additions are `routing_refusal`, the `strict` reading in `parse_json`, and a failure message
+that quotes nothing of a reply (`client_error`).
 
 Each exchange is recorded whole, before it is parsed, in one file named by the SHA-256 of
 (model, system, prompt). The record is the cache format `agentHarnessImport` reads (see
@@ -13,6 +14,7 @@ Each exchange is recorded whole, before it is parsed, in one file named by the S
 them. The import keys a record by its model and the two hashes, not by its file name.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -96,6 +98,26 @@ def cache_key(model, system, prompt):
     return sha(json.dumps([model, system, prompt]))
 
 
+def client_error(doc, returncode):
+    """Why a reply cannot be used, said without any of its text.
+
+    A driver prints this, and what a driver prints must hold no prompt or reply text. Only the
+    exit status, `is_error`, a `subtype` that reads as one of the client's own labels and the
+    reply's length are named.
+    """
+    flagged = "true" if doc.get("is_error") else "false"
+    said = [f"exit {returncode}", f"is_error {flagged}"]
+    subtype = doc.get("subtype")
+    if isinstance(subtype, str) and re.fullmatch(r"[a-z_]{1,40}", subtype):
+        said.append(f"subtype {subtype}")
+    result = doc.get("result")
+    if isinstance(result, str):
+        said.append(f"a result of {len(result)} characters")
+    else:
+        said.append("no result text")
+    return f"an unusable reply ({', '.join(said)})"
+
+
 def cli_version():
     done = subprocess.run(
         ["claude", "--version"], capture_output=True, text=True, timeout=60
@@ -168,7 +190,10 @@ def call(
     """One cached subscription-CLI call; returns its record.
 
     A reply is recorded only if the CLI reports exactly the frozen model; anything else is a
-    protocol failure. The record is written whole or not at all.
+    protocol failure. The record is written whole or not at all: under another name first, then
+    renamed, so a write that fails leaves nothing under the record's name. Its `seconds` are
+    measured on the monotonic clock, which a change of the wall clock cannot make negative.
+    A failure's message holds none of the reply's text (see `client_error`).
 
     Every caller shares this path. `flags` replaces the mapper's CLI flags (the frame describer
     needs the Read tool), `cwd` replaces the empty working directory, and `key` replaces the
@@ -189,7 +214,7 @@ def call(
     last = None
     for attempt in range(retries + 1):
         with tempfile.TemporaryDirectory() as empty:
-            started = time.time()
+            started = time.monotonic()
             done = subprocess.run(
                 cmd,
                 input=prompt,
@@ -207,15 +232,21 @@ def call(
         except ValueError:
             last = f"non-json stdout (exit {done.returncode})"
             continue
+        if not isinstance(doc, dict):
+            last = f"stdout is not a JSON object (exit {done.returncode})"
+            continue
         if (
             doc.get("is_error")
             or done.returncode
             or not isinstance(doc.get("result"), str)
         ):
-            last = f"error: {str(doc)[:300]}"
+            last = client_error(doc, done.returncode)
             time.sleep(10 * (attempt + 1))
             continue
-        reported = sorted((doc.get("modelUsage") or {}).keys())
+        usage_by_model = doc.get("modelUsage") or {}
+        if not isinstance(usage_by_model, dict):
+            raise ProtocolFailure("the CLI did not report its models as an object")
+        reported = sorted(usage_by_model)
         if reported != [model]:
             raise ProtocolFailure(f"the CLI reported models {reported}, not {model}")
         record = {
@@ -223,7 +254,7 @@ def call(
             "cliVersion": version,
             "systemSha": sha(system),
             "promptSha": sha(prompt),
-            "seconds": round(time.time() - started, 1),
+            "seconds": round(time.monotonic() - started, 1),
             "usage": doc.get("usage"),
             "modelUsage": reported,
             "result": doc["result"],
@@ -234,8 +265,14 @@ def call(
         if check is not None:
             check(record)
         partial = f"{path}.{os.getpid()}.{time.time_ns()}.part"
-        with open(partial, "w", encoding="utf-8") as handle:
-            json.dump(record, handle)
-        os.replace(partial, path)
+        try:
+            with open(partial, "w", encoding="utf-8") as handle:
+                json.dump(record, handle)
+            os.replace(partial, path)
+        except BaseException:
+            # What was written of it is not a record; nothing is left for a later run to read.
+            with contextlib.suppress(OSError):
+                os.remove(partial)
+            raise
         return record
     raise ProtocolFailure(f"a call failed {retries + 1} times: {last}")

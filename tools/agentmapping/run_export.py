@@ -22,7 +22,8 @@ What it does and what it refuses:
 - MODEL is required and must be the export's model, named exactly: the replay looks a reply up
   by the model the export names. A reply is recorded only if the client reports exactly that
   model. A reply from another model, or one that reports no model, stops the run and is not
-  recorded.
+  recorded. The first call is made alone, so a client that answers as another model costs one
+  call, and the line that says so names the model asked for and the models reported.
 - It refuses to start while a variable that would route calls away from the subscription is
   set (ANTHROPIC_AUTH_TOKEN, ANTHROPIC_BASE_URL, CLAUDE_CODE_USE_BEDROCK,
   CLAUDE_CODE_USE_VERTEX). The API key is removed from the client's environment.
@@ -36,11 +37,14 @@ What it does and what it refuses:
   nothing is repaired: the replay marks its units `unparsable-chunk`.
 - A record is keyed by its content (model, system prompt, prompt), so a run can be stopped and
   repeated. A recorded exchange is never asked for again, and a second run over the same
-  export and cache starts the client not once, not even for its version.
+  export and cache starts the client not once, not even for its version. A prompt that two
+  chunks share is asked once. A record is written whole or not at all.
 
 It prints one summary line, and one line per failed chunk on standard error. `--receipt FILE`
 also writes what each chunk took: its tries, whether a reply was accepted, and the cache keys
-used. The receipt holds no prompt or reply text. A refusal before any call exits 2 and a failure
+used. Nothing it prints and nothing in the receipt holds prompt or reply text, or anything the
+client wrote to its standard error: a client error is described by its exit status, its
+`is_error` flag and the reply's length. A refusal before any call exits 2 and a failure
 during the run exits 1, each with one line saying why; a chunk that failed every try is a
 result, not a failure of the run. Replies recorded before a failure stay in the cache.
 """
@@ -219,28 +223,45 @@ class Version:
             return self._value
 
 
-def exchange(model, system, prompt, cache_dir, version):
+class Turns:
+    """One lock per cache key: an exchange another chunk is asking for is waited for.
+
+    Two chunks can hold the same prompt. Without this both would find it unrecorded and both
+    would ask; with it the second waits, then reads the first's record and makes no call.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._turns = {}
+
+    def __call__(self, key):
+        with self._lock:
+            return self._turns.setdefault(key, threading.Lock())
+
+
+def exchange(model, system, prompt, cache_dir, version, turns):
     """(record, whether a call was made) for one exchange.
 
     A recorded exchange is read back and never asked for again; it then needs no client version
     either, so a run that finds everything recorded does not start the client.
     """
     key = client.cache_key(model, system, prompt)
-    recorded = os.path.exists(os.path.join(cache_dir, f"{key}.json"))
     check = checker(model, system, prompt)
-    stamp = None if recorded else version()
-    try:
-        record = client.call(model, prompt, system, cache_dir, stamp, check=check)
-    except ValueError:
-        if not recorded:
-            raise
-        raise client.ProtocolFailure(f"the record {key}.json is not JSON") from None
+    with turns(key):
+        recorded = os.path.exists(os.path.join(cache_dir, f"{key}.json"))
+        stamp = None if recorded else version()
+        try:
+            record = client.call(model, prompt, system, cache_dir, stamp, check=check)
+        except ValueError:
+            if not recorded:
+                raise
+            raise client.ProtocolFailure(f"the record {key}.json is not JSON") from None
     if recorded:
         check(record)
     return record, not recorded
 
 
-def run_chunk(model, system, prompt, attempts, suffix, cache_dir, version):
+def run_chunk(model, system, prompt, attempts, suffix, cache_dir, version, turns):
     """One prompt's tries, as the replay repeats them: (cache keys used, accepted, calls made).
 
     Try 0 sends the prompt; try n sends it with the suffix for n. The first reply the replay
@@ -248,9 +269,9 @@ def run_chunk(model, system, prompt, attempts, suffix, cache_dir, version):
     """
     keys, calls = [], 0
     for attempt in range(attempts):
-        asked = suffix.replace("{attempt}", str(attempt)) if attempt else ""
-        record, called = exchange(model, system, prompt + asked, cache_dir, version)
-        keys.append(client.cache_key(model, system, prompt + asked))
+        asked = prompt + (suffix.replace("{attempt}", str(attempt)) if attempt else "")
+        record, called = exchange(model, system, asked, cache_dir, version, turns)
+        keys.append(client.cache_key(model, system, asked))
         calls += called
         if accepted(record["result"]):
             return keys, True, calls
@@ -260,30 +281,39 @@ def run_chunk(model, system, prompt, attempts, suffix, cache_dir, version):
 def run(model, system, sessions, attempts, suffix, cache_dir, jobs):
     """Every chunk's outcome, in the export's order, per session.
 
+    Chunks are taken one at a time until one has made a call, and only then several at once:
+    the first reply shows which model the client answers as, so a client that answers as
+    another model costs one call, not one for every chunk in flight.
+
     One failure ends the run. The chunk that fails says so before its worker takes another, so
     a chunk not yet started is never asked. The failure reported is a chunk's own, never the
     stopping of a later one, because results are read in the order the chunks were started.
     """
-    version = Version()
+    version, turns = Version(), Turns()
     failed = threading.Event()
+    prompts = [chunk["prompt"] for _, chunks in sessions for chunk in chunks]
 
     def one(prompt):
         if failed.is_set():
             raise client.ProtocolFailure("the run stopped at another chunk's failure")
         try:
             return run_chunk(
-                model, system, prompt, attempts, suffix, cache_dir, version
+                model, system, prompt, attempts, suffix, cache_dir, version, turns
             )
         except BaseException:
             failed.set()
             raise
 
+    outcomes = []
+    for prompt in prompts:
+        outcomes.append(one(prompt))
+        if outcomes[-1][2]:
+            break
     with ThreadPoolExecutor(jobs) as pool:
-        futures = [
-            [pool.submit(one, chunk["prompt"]) for chunk in chunks]
-            for _, chunks in sessions
-        ]
-        return [[future.result() for future in session] for session in futures]
+        later = [pool.submit(one, prompt) for prompt in prompts[len(outcomes) :]]
+        outcomes += [future.result() for future in later]
+    each = iter(outcomes)
+    return [[next(each) for _ in chunks] for _, chunks in sessions]
 
 
 def receipt(index, index_sha, sessions, outcomes, attempts, suffix, declared):
@@ -376,8 +406,12 @@ def main(argv, environ=None):
         return stop("failed", 1, error)
     except subprocess.TimeoutExpired:
         return stop("failed", 1, "the client did not answer in time")
-    except (OSError, ValueError) as error:
+    except OSError as error:
         return stop("failed", 1, f"cannot run the client or write the cache ({error})")
+    except ValueError as error:
+        # Its message could quote what it failed on, so only its kind is said.
+        kind = type(error).__name__
+        return stop("failed", 1, f"cannot read what the client printed ({kind})")
     doc = receipt(index, index_sha, sessions, outcomes, attempts, suffix, declared)
     if args.receipt:
         try:

@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -29,7 +30,33 @@ import subscription_cli as client  # noqa: E402
 # test names the same model, system prompt and prompt as this file does.
 FIXTURE = HERE.parents[1] / "provider-agent/src/test/resources/harness-cache"
 FIXTURE = FIXTURE / "run_export-record.json"
+# An export as `agentStudyPrepare` wrote it, and the cache this driver writes for it when one
+# chunk's first reply does not parse. `RunExportCacheSuite` (pipeline) imports that cache with
+# the code behind `agentHarnessImport` and bundles it with the code behind `agentStudyBundle`.
+# The export's text is the synthetic study of `TranscriptStudySuite`, cut into two chunks.
+RETRIED = HERE.parents[1] / "pipeline/src/test/resources/agentmapping/run-export"
+
+
+def _scene(u, scene):
+    answer = {"u": u, "narrative": scene, "narrative_film": None}
+    return dict(answer, referent=scene, referent_film=None)
+
+
+# What the stubbed client says to each chunk of RETRIED's export, try by try. The second
+# chunk's first reply names scene 10 and holds a `NaN`: Python's reader takes that as an answer
+# and the Scala reader does not, so the chunk must be asked again. The retry names scene 30.
+RETRIED_REPLIES = (
+    [json.dumps({"units": [_scene(1, 10), _scene(2, 30)]})],
+    [
+        "Voil\xe0 \N{EM DASH} unit 3:\n"
+        + json.dumps({"units": [dict(_scene(3, 10), confidence=float("nan"))]}),
+        json.dumps({"units": [_scene(3, 30)]}),
+    ],
+)
 MODEL = "synthetic-model"
+# Planted wherever the stubbed client could put words of its own; the driver must never print
+# it. It is not a lower-case label, so it cannot pass for a `subtype`.
+MARKER = "Kettle-Whistle-7f3a"
 SYSTEM = "Say which scene each numbered unit tells of."
 SUFFIX = "\nTry {attempt}: answer with the JSON object only."
 # Invented sentences. No study's text is used here.
@@ -115,10 +142,10 @@ def write_json(path, doc):
     pathlib.Path(path).write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
 
 
-def write_export(directory, chunk=2, index_changes=None):
+def write_export(directory, chunk=2, index_changes=None, sessions=None):
     """Write an invented study export; returns its prompts in the export's order."""
     entries, prompts = [], []
-    for (participant, session), texts in SESSIONS.items():
+    for (participant, session), texts in (sessions or SESSIONS).items():
         bounds = [
             (lo, min(lo + chunk - 1, len(texts)))
             for lo in range(1, len(texts) + 1, chunk)
@@ -170,10 +197,44 @@ def retry(prompt, attempt, suffix=SUFFIX):
     return prompt + suffix.replace("{attempt}", str(attempt))
 
 
+class Together:
+    """Holds a call until another is in flight with it, or for a moment if none comes.
+
+    A call is counted when it starts and held here before it is answered. So if the driver
+    would make two calls at once, the second starts while the first is still held, and both are
+    counted, however the threads happen to run. Calls made one after another each wait out the
+    moment alone.
+    """
+
+    def __init__(self, moment=0.25):
+        self.moment = moment
+        self.in_flight = 0
+        self.changed = threading.Condition()
+
+    def __enter__(self):
+        with self.changed:
+            self.in_flight += 1
+            self.changed.notify_all()
+            self.changed.wait_for(lambda: self.in_flight > 1, timeout=self.moment)
+
+    def __exit__(self, *raised):
+        with self.changed:
+            self.in_flight -= 1
+
+
 class Stub:
     """Stands in for `subprocess.run`: answers by exact prompt and counts every start."""
 
-    def __init__(self, replies=None, reported=(MODEL,), usage=None, misreported=()):
+    def __init__(
+        self,
+        replies=None,
+        reported=(MODEL,),
+        usage=None,
+        misreported=(),
+        faults=None,
+        planned_only=False,
+        together=None,
+    ):
         self.replies = replies or {}
         self.reported = reported
         # Prompts whose reply comes back naming another model.
@@ -181,6 +242,11 @@ class Stub:
         self.usage = (
             {"input_tokens": 12, "output_tokens": 5} if usage is None else usage
         )
+        # {prompt: what the client returns instead, one for each time the prompt is asked}.
+        self.faults = {prompt: list(given) for prompt, given in (faults or {}).items()}
+        # Whether a prompt with no reply above is a mistake of the test's.
+        self.planned_only = planned_only
+        self.together = together or contextlib.nullcontext()
         self.asked, self.commands, self.versions = [], [], 0
 
     @property
@@ -195,9 +261,18 @@ class Stub:
         prompt = kwargs["input"]
         self.asked.append(prompt)
         self.commands.append((cmd, kwargs))
+        with self.together:
+            return self.answer(prompt)
+
+    def answer(self, prompt):
+        if self.faults.get(prompt):
+            return self.faults[prompt].pop(0)
+        if self.planned_only and prompt not in self.replies:
+            raise AssertionError("the driver asked a prompt the test did not plan")
         reported = ("another-model",) if prompt in self.misreported else self.reported
+        planned = prompt in self.replies
         body = {
-            "result": self.replies.get(prompt, units_reply(prompt)),
+            "result": self.replies[prompt] if planned else units_reply(prompt),
             "usage": self.usage,
             "modelUsage": {name: {} for name in reported},
         }
@@ -247,6 +322,11 @@ class Driver(unittest.TestCase):
         code, out, err = self.drive("--receipt", path, *extra)
         with open(path, encoding="utf-8") as handle:
             return code, out, err, json.load(handle)
+
+    def every_call_takes_two_and_a_half_seconds(self):
+        """A call reads the monotonic clock when it starts and when its reply is back."""
+        clock = itertools.cycle([1000.0, 1002.5])
+        self.patch(client.time, "monotonic", lambda: next(clock))
 
 
 class Records(Driver):
@@ -300,6 +380,57 @@ class Records(Driver):
             self.assertEqual(len(stub.asked), 1)
             self.assertEqual(os.listdir(self.cache), [])
 
+    def test_the_cache_file_name_is_the_hash_of_one_fixed_form_of_the_exchange(self):
+        """A run finds its earlier replies by these names, so the form may never drift.
+
+        The digest was computed outside Python (perl and shasum) over 111 bytes of ASCII: the
+        JSON array of the model, the system prompt and the prompt, in that order, separated by
+        a comma and a space, with every character outside ASCII written as a `u` escape (the
+        emoji as a surrogate pair) and the line break as a backslash and an n.
+        """
+        system = "Zo\xeb asks which scene."
+        prompt = "[1] The caf\xe9 door stuck. \U0001f600\nMap units 1-1."
+        self.assertEqual(
+            client.cache_key(MODEL, system, prompt),
+            "8434c7b26c209ab3ad8f46be179f561aab7db8b0b48426f98e2371ebfaf22f40",
+        )
+
+    def test_a_record_that_cannot_be_written_whole_leaves_nothing_under_its_name(self):
+        def disk_full(record, handle):
+            handle.write('{"model": "synth')
+            handle.flush()
+            raise OSError(28, "No space left on device")
+
+        stub = self.stub()
+        whole = client.json.dump
+        self.patch(client.json, "dump", disk_full)
+        code, out, err = self.drive()
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(
+            err,
+            "failed: cannot run the client or write the cache "
+            "([Errno 28] No space left on device)\n",
+        )
+        self.assertEqual(len(stub.asked), 1)
+        # Neither the record's name, which a later run would read as a reply, nor a remnant.
+        self.assertEqual(os.listdir(self.cache), [])
+        self.patch(client.json, "dump", whole)
+        again = self.stub()
+        self.assertEqual(self.drive()[0], 0)
+        self.assertEqual(again.asked, self.prompts)
+        self.assertEqual(
+            sorted(self.records()), sorted(self.key(p) for p in self.prompts)
+        )
+
+    def test_a_wall_clock_set_back_during_a_call_does_not_cost_the_reply(self):
+        self.stub()
+        wall = itertools.count(2000.0, -30.0)
+        self.patch(client.time, "time", lambda: next(wall))
+        code, out, err = self.drive()
+        self.assertEqual((code, err), (0, ""))
+        for record in self.records().values():
+            self.assertGreaterEqual(record["seconds"], 0)
+
     def test_what_the_import_requires_of_a_record(self):
         good = {"result": "x", "seconds": 0.5}
         good["usage"] = {"input_tokens": 1, "output_tokens": 0}
@@ -330,12 +461,78 @@ class ScalaFixture(Driver):
         self.assertEqual(prompt, "[1] A boat left the pier at noon.\nMap units 1-1.")
         usage = {"input_tokens": 12, "output_tokens": 5, "cache_read_input_tokens": 40}
         self.stub(usage=usage)
-        # Each call reads the clock when it starts and when its reply is back: 2.5 seconds.
-        clock = itertools.cycle([1000.0, 1002.5])
-        self.patch(client.time, "time", lambda: next(clock))
+        self.every_call_takes_two_and_a_half_seconds()
         self.assertEqual(self.drive()[0], 0)
         written = pathlib.Path(self.cache, self.key(prompt)).read_bytes()
         self.assertEqual(written, FIXTURE.read_bytes())
+
+
+class RetriedChunkFixture(Driver):
+    """RETRIED is exactly what the driver writes, so the Scala suite tests the driver's bytes.
+
+    When the export has to change (a new prompt recipe, say), prepare it again with
+    `agentStudyPrepare` from its own source.csv, parts.json and manifest.json and the raw
+    transcript in session-0.json, then run this test once with RUN_EXPORT_WRITE_FIXTURE=1:
+    it then writes the cache in place of comparing it.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.export = str(RETRIED / "export")
+        with open(RETRIED / "export/index.json", encoding="utf-8") as handle:
+            self.index = json.load(handle)
+        (entry,) = self.index["sessions"]
+        with open(RETRIED / "export" / entry["file"], encoding="utf-8") as handle:
+            self.chunks = json.load(handle)["chunks"]
+
+    def test_the_driver_writes_the_committed_cache_for_the_committed_export(self):
+        self.assertEqual(self.index["model"], MODEL)
+        self.assertEqual([(c["lo"], c["hi"]) for c in self.chunks], [(1, 2), (3, 3)])
+        prompts = [c["prompt"] for c in self.chunks]
+        # Text outside ASCII and outside the basic plane: the file names and hashes are of it.
+        self.assertTrue(all(max(map(ord, p)) > 0xFFFF for p in prompts))
+        planned = {}
+        for prompt, replies in zip(prompts, RETRIED_REPLIES):
+            for n, reply in enumerate(replies):
+                asked = retry(prompt, n, self.index["retrySuffix"]) if n else prompt
+                planned[asked] = reply
+        unparsed, parsed = RETRIED_REPLIES[1]
+        # The reply that forces the retry is one a laxer reading would have taken.
+        self.assertFalse(run_export.accepted(unparsed))
+        self.assertEqual(client.parse_json(unparsed)["units"][0]["narrative"], 10)
+        self.assertTrue(run_export.accepted(parsed))
+        stub = self.stub(planned, planned_only=True)
+        self.every_call_takes_two_and_a_half_seconds()
+        code, out, err, receipt = self.receipt()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(stub.asked, list(planned))
+        self.assertEqual(
+            out,
+            "sessions=1 chunks=2 accepted=2 failed=0 exchanges=3 calls=3 "
+            f"model={MODEL}\n",
+        )
+        chunks = receipt["sessions"][0]["chunks"]
+        self.assertEqual(
+            [(c["attempts"], c["accepted"]) for c in chunks], [(1, True), (2, True)]
+        )
+        written = {
+            name: pathlib.Path(self.cache, name).read_bytes()
+            for name in os.listdir(self.cache)
+        }
+        self.assertEqual(
+            sorted(written),
+            sorted(
+                client.cache_key(MODEL, self.index["system"], p) + ".json"
+                for p in planned
+            ),
+        )
+        if os.environ.get("RUN_EXPORT_WRITE_FIXTURE"):
+            for old in (RETRIED / "cache").glob("*.json"):
+                old.unlink()
+            for name, raw in written.items():
+                (RETRIED / "cache" / name).write_bytes(raw)
+        committed = {p.name: p.read_bytes() for p in (RETRIED / "cache").iterdir()}
+        self.assertEqual(written, committed)
 
 
 class Retries(Driver):
@@ -516,6 +713,27 @@ class Resume(Driver):
         self.assertIn("accepted=3 failed=0 exchanges=4 calls=2", out)
         self.assertEqual(self.records()[self.key(second)]["result"], "words, not JSON")
 
+    def test_a_prompt_that_two_chunks_share_is_asked_once(self):
+        sessions = {
+            ("p01", "recall"): ["The kettle began to whistle."],
+            ("p02", "recall"): ["A boat left the pier at noon."],
+            ("p03", "recall"): ["A boat left the pier at noon."],
+        }
+        self.export = os.path.join(self.dir.name, "export-shared")
+        alone, shared, same = write_export(self.export, sessions=sessions)
+        self.assertEqual(shared, same)
+        # The first chunk is asked alone; the two that share a prompt are then in flight at once.
+        stub = self.stub(together=Together())
+        code, out, err = self.drive("--jobs", "2")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(stub.asked, [alone, shared])
+        self.assertEqual(
+            out,
+            "sessions=3 chunks=3 accepted=3 failed=0 exchanges=3 calls=2 "
+            f"model={MODEL}\n",
+        )
+        self.assertEqual(len(self.records()), 2)
+
     def test_asking_several_chunks_at_once_records_the_same_exchanges(self):
         first, second, third = self.prompts
         replies = {second: "words, not JSON"}
@@ -575,6 +793,41 @@ class Refusals(Driver):
             self.assertEqual(
                 err,
                 f"failed: the CLI reported models {sorted(reported)}, not {MODEL}\n",
+            )
+            self.assertEqual(len(stub.asked), 1)
+            self.assertEqual(os.listdir(self.cache), [])
+
+    def test_a_client_answering_as_another_model_costs_one_call_whatever_the_jobs(self):
+        said = f"failed: the CLI reported models ['another-model'], not {MODEL}\n"
+        stub = self.stub(reported=("another-model",), together=Together())
+        code, out, err = self.drive("--jobs", "4")
+        # One line, which names the model asked for and the model that answered.
+        self.assertEqual((code, out, err), (1, "", said))
+        self.assertEqual(len(stub.asked), 1)
+        self.assertEqual(os.listdir(self.cache), [])
+        # Where a run resumes, the first call it makes is likewise made alone.
+        first, second, third = self.prompts
+        self.stub()
+        self.assertEqual(self.drive()[0], 0)
+        os.remove(os.path.join(self.cache, self.key(second)))
+        os.remove(os.path.join(self.cache, self.key(third)))
+        stub = self.stub(reported=("another-model",), together=Together())
+        code, out, err = self.drive("--jobs", "4")
+        self.assertEqual((code, out, err), (1, "", said))
+        self.assertEqual(stub.asked, [second])
+        self.assertEqual(os.listdir(self.cache), [self.key(first)])
+
+    def test_models_reported_in_another_form_are_one_line_not_a_traceback(self):
+        first = self.prompts[0]
+        for reported in ([MODEL], MODEL, 7):
+            body = {"result": units_reply(first), "modelUsage": reported}
+            body["usage"] = {"input_tokens": 12, "output_tokens": 5}
+            answer = argparse.Namespace(stdout=json.dumps(body), returncode=0)
+            stub = self.stub(faults={first: [answer]})
+            code, out, err = self.drive()
+            self.assertEqual((code, out), (1, ""))
+            self.assertEqual(
+                err, "failed: the CLI did not report its models as an object\n"
             )
             self.assertEqual(len(stub.asked), 1)
             self.assertEqual(os.listdir(self.cache), [])
@@ -679,6 +932,92 @@ class Refusals(Driver):
         self.assertEqual((code, out), (1, ""))
         self.assertTrue(err.startswith("failed: cannot run the client"), err)
         self.assertEqual(err.count("\n"), 1)
+
+
+class NothingQuoted(Driver):
+    """A client error is told without the client's words: no reply text, no standard error."""
+
+    def fault(self, returncode, **changes):
+        body = {
+            "type": "result",
+            "is_error": False,
+            "result": f"The reply says {MARKER}.",
+            "errors": [f"An error says {MARKER}."],
+            "usage": {"input_tokens": 12, "output_tokens": 5},
+            "modelUsage": {MODEL: {}},
+        }
+        body.update(changes)
+        return self.said(json.dumps(body), returncode)
+
+    def said(self, stdout, returncode=0):
+        return argparse.Namespace(
+            stdout=stdout, stderr=f"The client says {MARKER}.\n", returncode=returncode
+        )
+
+    def faults(self):
+        """{what the driver may say of it: what the client returned}."""
+        size = len(f"The reply says {MARKER}.")
+        result = f"a result of {size} characters"
+        labelled = self.fault(0, is_error=True, subtype="error_during_execution")
+        return {
+            f"an unusable reply (exit 1, is_error false, {result})": self.fault(1),
+            "an unusable reply (exit 0, is_error true, "
+            f"subtype error_during_execution, {result})": labelled,
+            # Text where a flag and a label belong is not passed on either.
+            f"an unusable reply (exit 0, is_error true, {result})": self.fault(
+                0, is_error=MARKER, subtype=f"{MARKER} as a label"
+            ),
+            "an unusable reply (exit 2, is_error false, no result text)": self.fault(
+                2, result=[MARKER]
+            ),
+            "non-json stdout (exit 0)": self.said(f"Plain words: {MARKER}."),
+            "stdout is not a JSON object (exit 0)": self.said(json.dumps([MARKER])),
+        }
+
+    def test_an_error_that_ends_the_run_is_one_line_holding_none_of_the_clients_words(
+        self,
+    ):
+        first = self.prompts[0]
+        receipt = os.path.join(self.dir.name, "receipt.json")
+        for said, fault in self.faults().items():
+            stub = self.stub(faults={first: [fault] * 3})
+            code, out, err = self.drive("--receipt", receipt)
+            self.assertEqual((code, out), (1, ""))
+            self.assertEqual(err, f"failed: a call failed 3 times: {said}\n")
+            self.assertNotIn(MARKER, err)
+            self.assertEqual(stub.asked, [first] * 3)
+            self.assertFalse(os.path.exists(receipt))
+            self.assertEqual(os.listdir(self.cache), [])
+
+    def test_an_error_that_passes_leaves_no_word_of_it_in_the_output_or_the_receipt(
+        self,
+    ):
+        first, second, third = self.prompts
+        for n, fault in enumerate(self.faults().values()):
+            self.cache = os.path.join(self.dir.name, f"cache-{n}")
+            stub = self.stub(faults={first: [fault]})
+            code, out, err, receipt = self.receipt()
+            self.assertEqual((code, err), (0, ""))
+            self.assertEqual(stub.asked, [first, first, second, third])
+            self.assertIn("accepted=3 failed=0 exchanges=3 calls=3", out)
+            written = pathlib.Path(self.dir.name, "receipt.json").read_text("utf-8")
+            kept = "".join(json.dumps(r) for r in self.records().values())
+            for text in (out, err, written, json.dumps(receipt), kept):
+                self.assertNotIn(MARKER, text)
+
+    def test_output_that_cannot_be_decoded_is_named_by_its_kind_only(self):
+        def undecodable(cmd, **kwargs):
+            if cmd == ["claude", "--version"]:
+                return argparse.Namespace(stdout="stub 1.0\n", returncode=0)
+            raw = MARKER.encode("utf-8")
+            raise UnicodeDecodeError("utf-8", raw, 0, 1, f"it says {MARKER}")
+
+        self.patch(client.subprocess, "run", undecodable)
+        code, out, err = self.drive()
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(
+            err, "failed: cannot read what the client printed (UnicodeDecodeError)\n"
+        )
 
 
 class CommandLine(unittest.TestCase):
