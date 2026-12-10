@@ -6,10 +6,14 @@ Session s1 is the bundle the Scala writer is pinned to, with the unit texts its 
 (StudyBundleSuite), so the text check runs against record inventories the library wrote. Every
 other bundle is that one edited here. The edits keep what study_bundle.check requires; they
 are not outputs of the Scala writer. All text is invented.
+
+The table is read back two ways: with `bundle_table.read_table`, and with `csv.reader` given
+only the tab delimiter, which is how a reader that knows nothing about this command takes it.
 """
 
 import contextlib
 import csv
+import errno
 import hashlib
 import io
 import json
@@ -18,6 +22,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
@@ -32,13 +37,33 @@ NAMES = [name for name, _, _ in bundle_table.COLUMNS]
 # The pinned bundles' unit texts, as StudyBundleSuite and StudyTimeBundleSuite supply them.
 TEXTS = ("she came in", "then the title", "a mouse", "he left", "um", "what")
 TIME_TEXTS = ("she came in", "he stood there", "um", "a mouse", "what", "then")
+# A tab, a quote inside the text, a quote that opens it, and a text that is one quote.
 OTHER = (
     "the boat\tcame in",
-    "a title card",
+    'a "title" card',
     "it danced",
     "he walked off",
     '"er',
-    "which one",
+    '"',
+)
+# One character outside the Basic Multilingual Plane (U+1D11E), which is two UTF-16 code units,
+# and where the library puts each unit of the joined transcript, written out by hand.
+ASTRAL = (
+    "the \U0001d11e sign",
+    "a title card",
+    "it danced",
+    "he walked off",
+    "er",
+    "what",
+)
+ASTRAL_SPANS = ((0, 11), (12, 24), (25, 34), (35, 48), (49, 51), (52, 56))
+# What a bundle's provenance and its export's index both say: (bundle key, index key).
+SHARED = (
+    ("model", "model"),
+    ("condition", "condition"),
+    ("protocol", "replyProtocol"),
+    ("systemSha256", "systemSha256"),
+    ("manifestSha256", "manifestSha256"),
 )
 # Every column whose value comes from a bundle's unit row.
 JUDGED = [
@@ -82,7 +107,7 @@ def first_session():
     return bundle
 
 
-def second_session():
+def second_session(texts=OTHER, where=None):
     """The same answers in session s2, for other unit texts under the study's own row keys."""
     bundle = study_bundle.load(FIXTURE)
     bundle["provenance"]["session"] = "s2"
@@ -91,10 +116,31 @@ def second_session():
     bundle["units"][0]["extras"] = {"rows": [4]}
     for field in study_bundle.FIELDS:
         inventory = bundle["interpretations"][field]["record"]["inventory"]
-        inventory["transcript_checksum"] = sha("\n".join(OTHER))
-        for unit, (start, end) in zip(inventory["units"], spans(OTHER)):
+        inventory["transcript_checksum"] = sha("\n".join(texts))
+        for unit, (start, end) in zip(inventory["units"], where or spans(texts)):
             unit["spans"][0].update(start=start, end_exclusive=end)
     return bundle
+
+
+def unparsable_chunk():
+    """The first session with its omitted unit as one whose chunk no attempt parsed."""
+    bundle = first_session()
+    unit = bundle["units"][4]
+    unit["processing"] = "unparsable-chunk"
+    for field in study_bundle.FIELDS:
+        before = study_bundle.answers_digest(bundle["units"], field)
+        unit[field] = {
+            "stated": {"status": "failed", "reason": "unparsable-chunk"},
+            "judgement": {"kind": "unparsable-chunk"},
+        }
+        after = study_bundle.answers_digest(bundle["units"], field)
+        receipt = study_bundle.decision_receipt(
+            bundle["interpretations"][field]["record"]
+        )
+        receipt["inputs"] = [
+            after if item == before else item for item in receipt["inputs"]
+        ]
+    return study_bundle.check(bundle)
 
 
 def segmented(texts):
@@ -143,6 +189,39 @@ def segmented(texts):
 def write(path, document):
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(document, handle)
+
+
+def records(path):
+    """A table's records as a reader takes them with its defaults for tab-separated text."""
+    with open(path, encoding="utf-8", newline="") as handle:
+        return list(csv.reader(handle, delimiter="\t"))
+
+
+class NoRoom:
+    """A file that takes fifty characters and then has no room for the rest."""
+
+    def __init__(self, handle):
+        self.handle = handle
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *raised):
+        self.handle.close()
+
+    def __getattr__(self, name):
+        return getattr(self.handle, name)
+
+    def write(self, text):
+        self.handle.write(text[:50])
+        self.handle.flush()
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def open_with_no_room(path, mode="r", **options):
+    """`open`, except that a file opened for writing runs out of room."""
+    handle = open(path, mode, **options)
+    return NoRoom(handle) if set(mode) & set("wxa") else handle
 
 
 class Study:
@@ -321,6 +400,29 @@ class Table(StudyCase):
         self.assertEqual((none["status"], failed["status"]), ("ok", "ok"))
         self.assertEqual((none["text"], failed["text"]), ("he left", "um"))
 
+    def test_a_chunk_that_never_parsed_is_a_failure_and_not_a_unit_with_no_source(
+        self,
+    ):
+        self.study.bundle("p1_s1", unparsable_chunk())
+        rows = self.rows()
+        none, failed = rows[3], rows[4]
+        unparsed = ("unparsable-chunk", None, None, None, None, "unparsable-chunk")
+        for field in study_bundle.FIELDS:
+            self.assertEqual(
+                judgement(none, field), ("none", None, None, None, None, None)
+            )
+            self.assertEqual(judgement(failed, field), unparsed)
+            self.assertEqual(
+                failed[f"{field}_stated"],
+                {"status": "failed", "reason": "unparsable-chunk"},
+            )
+        self.assertEqual(
+            (none["processing"], failed["processing"]), ("answered", "unparsable-chunk")
+        )
+        for name in ("alternatives_status", "confidence_status", "cited_rows_status"):
+            self.assertEqual(failed[name], "no-reply")
+        self.assertEqual((failed["status"], failed["text"]), ("ok", "um"))
+
     def test_alternatives_present_null_absent_and_not_replied_stay_distinct(self):
         rows = self.rows()
         self.assertEqual(
@@ -360,7 +462,7 @@ class Table(StudyCase):
         # A reply that gave the field anyway keeps it.
         self.assertEqual(rows[0]["alternatives"], [[1, 0.6], [4, 0.3]])
 
-    def test_malformed_self_reports_are_kept_as_replied(self):
+    def test_self_reports_of_the_wrong_form_are_invalid_and_kept_as_replied(self):
         bundle = first_session()
         bundle["units"][0]["extras"] = {
             "alts": "1 or 4",
@@ -371,16 +473,73 @@ class Table(StudyCase):
         self.study.bundle("p1_s1", bundle)
         row = self.rows(code=1)[0]
         self.assertEqual(
-            (row["alternatives_status"], row["alternatives"]), ("malformed", "1 or 4")
+            (row["alternatives_status"], row["alternatives"]), ("invalid", "1 or 4")
         )
         self.assertEqual(
-            (row["confidence_status"], row["confidence"]), ("malformed", "high")
+            (row["confidence_status"], row["confidence"]), ("invalid", "high")
         )
         self.assertEqual(
-            (row["cited_rows_status"], row["cited_rows"]), ("malformed", ["r1"])
+            (row["cited_rows_status"], row["cited_rows"]), ("invalid", ["r1"])
         )
-        self.assertEqual(row["problems"], ["cited-rows-malformed"])
+        self.assertEqual(
+            (row["status"], row["problems"]),
+            (
+                "unresolved",
+                ["alternatives-invalid", "confidence-invalid", "cited-rows-invalid"],
+            ),
+        )
         self.assertEqual(row["extras_other"], {"why": 1})
+
+    def test_self_reports_out_of_range_are_invalid_and_stay_visible(self):
+        bundle = first_session()
+        # A scene the source does not have, a confidence above 1, a row below 0.
+        bundle["units"][0]["extras"] = {"alts": [[99, 7]], "rows": [-1], "conf": 7}
+        # What the reply contract does accept: any number as a weight, a whole number
+        # written 4.0, and a confidence of exactly 1.
+        bundle["units"][1]["extras"] = {
+            "alts": [[1, 7], [4.0, 0]],
+            "rows": [2.0],
+            "conf": 1,
+        }
+        bundle["units"][2]["extras"] = {"alts": [[1, True]], "conf": True}
+        self.study.bundle("p1_s1", bundle)
+        rows = self.rows(code=1)
+        self.assertEqual(
+            [(row["alternatives_status"], row["alternatives"]) for row in rows[:3]],
+            [
+                ("invalid", [[99, 7]]),
+                ("value", [[1, 7], [4.0, 0]]),
+                ("invalid", [[1, True]]),
+            ],
+        )
+        self.assertEqual(
+            [(row["confidence_status"], row["confidence"]) for row in rows[:3]],
+            [("invalid", 7), ("value", 1), ("invalid", True)],
+        )
+        self.assertEqual(
+            (rows[0]["cited_rows_status"], rows[0]["cited_rows"]), ("invalid", [-1])
+        )
+        cited = rows[1]["cited_rows"]
+        self.assertEqual(
+            (rows[1]["cited_rows_status"], cited[0]["status"], cited[0]["scene"]),
+            ("value", "resolved", 2),
+        )
+        self.assertEqual(
+            [(row["status"], row["problems"]) for row in rows[:3]],
+            [
+                (
+                    "unresolved",
+                    [
+                        "alternatives-invalid",
+                        "confidence-invalid",
+                        "cited-rows-invalid",
+                    ],
+                ),
+                ("ok", []),
+                ("unresolved", ["alternatives-invalid", "confidence-invalid"]),
+            ],
+        )
+        self.assertEqual({row["status"] for row in rows[3:]}, {"ok"})
 
     def test_cited_rows_resolve_to_scene_film_ticks_and_text(self):
         rows = self.rows()
@@ -451,16 +610,30 @@ class Table(StudyCase):
         # The header, twelve units, and nothing after the last line break.
         self.assertEqual((len(lines), lines[-1], lines[0].split("\t")), (14, "", NAMES))
         self.assertEqual({line.count("\t") for line in lines[:-1]}, {len(NAMES) - 1})
-        self.assertEqual(
-            lines[7].split("\t")[NAMES.index("text")], "the boat\\tcame in"
-        )
+        self.assertEqual(records(out)[7][NAMES.index("text")], "the boat\\tcame in")
         self.assertEqual(bundle_table.read_table(out)[6]["text"], "the boat\tcame in")
-        # Cells are not quoted. A reader with quoting turned off sees the same cells, where
-        # a quoting reader would take the text that opens with a quote for a quoted field.
+
+    def test_quotes_in_text_reach_a_reader_that_uses_its_defaults(self):
+        _, out, _ = self.study.run()
+        read = records(out)
+        # One record for the header and one for each unit, each with every column.
+        self.assertEqual((len(read), read[0]), (1 + 12, NAMES))
+        self.assertEqual({len(cells) for cells in read}, {len(NAMES)})
+        # A text that opens with a quote, one that holds a pair, and one that is a quote.
+        self.assertEqual(
+            [cells[NAMES.index("text")] for cells in read[8:]],
+            ['a "title" card', "it danced", "he walked off", '"er', '"'],
+        )
+        self.assertEqual(
+            json.loads(read[2][NAMES.index("referent_stated")]),
+            {"status": "answered", "kind": "scene", "scene": 2, "film_stated": 1},
+        )
+        self.assertEqual(
+            [row["text"] for row in bundle_table.read_table(out)[6:]], list(OTHER)
+        )
+        # A record is one line of the file.
         with open(out, encoding="utf-8", newline="") as handle:
-            cells = list(csv.reader(handle, delimiter="\t", quoting=csv.QUOTE_NONE))
-        self.assertEqual(cells, [line.split("\t") for line in lines[:-1]])
-        self.assertEqual(cells[11][NAMES.index("text")], '"er')
+            self.assertEqual(handle.read().count("\n"), 1 + 12)
 
     def test_the_table_reads_back_and_the_json_format_holds_the_same_rows(self):
         built = bundle_table.build(self.study.given, self.study.export)
@@ -575,6 +748,45 @@ class Table(StudyCase):
         self.assertEqual(rows[0]["narrative_kind"], "scene")
         self.assertEqual({row["status"] for row in rows[6:]}, {"ok"})
 
+    def test_units_numbered_one_off_do_not_take_their_neighbours_text(self):
+        # The same texts in the same order, each under the next unit's number and row key.
+        # The joined transcript and every span still match the bundle's records.
+        shifted = [
+            (u + 1, key + 1, text) for u, key, text in units(TEXTS, range(10, 16))
+        ]
+        self.study.session("p1", "s1", shifted)
+        rows = self.rows(code=1)
+        self.assertEqual([row["u"] for row in rows[:7]], list(range(1, 8)))
+        for row in rows[1:6]:
+            self.assertEqual(
+                (row["text"], row["text_source"], row["problems"]),
+                (None, None, ["text-unverified"]),
+            )
+            self.assertIsNotNone(row["narrative_kind"])
+        self.assertEqual(
+            (rows[0]["text"], rows[0]["problems"]), (None, ["unit-not-in-export"])
+        )
+        # The last text has no judgement beside it to be wrong about.
+        self.assertEqual(
+            (rows[6]["text"], rows[6]["narrative_kind"], rows[6]["problems"]),
+            ("what", None, ["unit-not-in-bundle"]),
+        )
+
+    def test_a_character_outside_the_basic_plane_spans_two_code_units(self):
+        # Ten characters, eleven UTF-16 code units: counted in characters, every later
+        # unit would start one place early and the text would not be the bundle's.
+        self.assertEqual((len(ASTRAL[0]), ASTRAL_SPANS[0]), (10, (0, 11)))
+        keys = [f"row-{number}" for number in range(6)]
+        self.study.session(
+            "p1", "s2", units(ASTRAL, keys), second_session(ASTRAL, ASTRAL_SPANS)
+        )
+        rows = self.rows()
+        self.assertEqual([row["text"] for row in rows[6:]], list(ASTRAL))
+        self.assertEqual(
+            {(row["text_source"], row["status"]) for row in rows[6:]},
+            {("export", "ok")},
+        )
+
     def test_the_text_check_needs_both_records_checksums_and_spans(self):
         listed = [
             {"u": u, "row": row, "text": text}
@@ -637,6 +849,90 @@ class Table(StudyCase):
         )
         self.assertEqual(kept[0]["narrative_kind"], "scene")
 
+    def test_each_value_a_bundle_shares_with_its_export_is_compared(self):
+        for held, listed in SHARED:
+            with self.subTest(held):
+                said = self.study.index[listed]
+                self.study.index[listed] = said + "-of-another-run"
+                self.study.save_index()
+                try:
+                    rows = self.rows(code=1, name=f"{held}.tsv")
+                finally:
+                    self.study.index[listed] = said
+                    self.study.save_index()
+                self.assertEqual(
+                    {(row["status"], tuple(row["problems"])) for row in rows},
+                    {("unresolved", (f"bundle-not-from-export: {held}",))},
+                )
+                self.assertIsNotNone(rows[0]["narrative_kind"])
+
+    def test_a_bundle_that_says_it_is_another_session_is_that_sessions(self):
+        # p1_x_s1 names participant p1_x in session s1, and participant p1 in session x_s1.
+        bundle = first_session()
+        bundle["provenance"]["session"] = "x_s1"
+        self.study.session("p1_x", "s1", units(TEXTS, range(10, 16)), bundle)
+        rows = self.rows(code=1)
+        self.assertEqual(len(rows), 12 + 6 + 6)
+        listed = [row for row in rows if row["participant"] == "p1_x"]
+        named = [row for row in rows if row["session"] == "x_s1"]
+        self.assertEqual(
+            [(row["session"], row["u"], row["text"]) for row in listed],
+            [("s1", u, text) for u, text in enumerate(TEXTS, 1)],
+        )
+        for row in listed:
+            self.assertEqual(
+                (row["status"], row["problems"]),
+                ("unresolved", ["bundle-names-another-session: p1, x_s1"]),
+            )
+            self.assertEqual({row[name] for name in JUDGED}, {None})
+        self.assertEqual(
+            [(row["participant"], row["u"]) for row in named],
+            [("p1", u) for u in range(1, 7)],
+        )
+        self.assertEqual(
+            {(row["text"], row["status"], tuple(row["problems"])) for row in named},
+            {(None, "unresolved", ("session-not-in-export",))},
+        )
+        self.assertEqual(named[0]["narrative_kind"], "scene")
+
+    def test_a_bundle_whose_participant_is_not_text_is_unreadable(self):
+        unlisted = second_session()
+        unlisted["provenance"]["participant"] = 9
+        self.study.bundle("9_s2", unlisted)
+        rows = self.rows(code=1)
+        self.assertEqual(len(rows), 1 + 12)
+        self.assertEqual(
+            (
+                rows[0]["participant"],
+                rows[0]["session"],
+                rows[0]["u"],
+                rows[0]["problems"],
+            ),
+            (
+                None,
+                None,
+                None,
+                [
+                    "bundle-unreadable: 9_s2.bundle.json: "
+                    "its participant or session is not text",
+                    "session-not-in-export",
+                ],
+            ),
+        )
+        self.assertEqual({row["status"] for row in rows[1:]}, {"ok"})
+
+    def test_a_study_row_key_that_is_null_is_flagged(self):
+        keys = [None if number == 2 else f"row-{number}" for number in range(6)]
+        bundle = second_session()
+        bundle["units"][2]["row"] = None
+        self.study.session("p1", "s2", units(OTHER, keys), bundle)
+        rows = self.rows(code=1)
+        self.assertEqual(
+            (rows[8]["u"], rows[8]["row"], rows[8]["status"], rows[8]["problems"]),
+            (3, None, "unresolved", ["row-key-null"]),
+        )
+        self.assertEqual([row["status"] for row in rows].count("unresolved"), 1)
+
     def test_a_bundle_from_another_run_is_flagged(self):
         self.study.index.update(model="another", manifestSha256="1" * 64)
         self.study.save_index()
@@ -677,6 +973,44 @@ class Table(StudyCase):
                 ],
             ),
         )
+
+    def test_a_write_that_fails_partway_leaves_no_output_and_no_temporary(self):
+        before = sorted(os.listdir(self.study.root))
+        for flags in ((), ("--format", "json")):
+            with mock.patch.object(
+                bundle_table, "open", open_with_no_room, create=True
+            ):
+                code, out, said = self.study.run(*flags)
+            self.assertEqual(code, 2, said)
+            self.assertIn("refused: [Errno 28] No space left on device", said)
+            self.assertFalse(os.path.lexists(out))
+            self.assertEqual(sorted(os.listdir(self.study.root)), before)
+        # With room, the same command writes the table.
+        self.assertEqual(self.study.run()[0], 0)
+
+    def test_an_output_that_cannot_be_put_in_place_leaves_no_temporary(self):
+        def no_links(source, target):
+            raise OSError(errno.EPERM, "Operation not permitted")
+
+        before = sorted(os.listdir(self.study.root))
+        with mock.patch.object(bundle_table.os, "link", no_links):
+            code, out, said = self.study.run()
+        self.assertEqual(code, 2, said)
+        self.assertIn("refused: [Errno 1] Operation not permitted", said)
+        self.assertFalse(os.path.lexists(out))
+        self.assertEqual(sorted(os.listdir(self.study.root)), before)
+
+    def test_an_output_that_exists_is_refused_and_left_as_it_is(self):
+        out = os.path.join(self.study.root, "table.tsv")
+        with open(out, "w", encoding="utf-8") as handle:
+            handle.write("someone's table\n")
+        before = sorted(os.listdir(self.study.root))
+        for flags in ((), ("--allow-unresolved",), ("--format", "json")):
+            code, _, said = self.study.run(*flags)
+            self.assertEqual((code, said), (2, "refused: the output exists\n"))
+            with open(out, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "someone's table\n")
+            self.assertEqual(sorted(os.listdir(self.study.root)), before)
 
     def test_refusals_exit_2_and_write_nothing(self):
         self.assertEqual(self.study.run()[0], 0)
@@ -741,13 +1075,12 @@ class TranscriptStudy(StudyCase):
         self.assertEqual({row["status"] for row in rows}, {"ok"})
         for name in ("alternatives_status", "confidence_status", "cited_rows_status"):
             self.assertEqual({row[name] for row in rows}, {"not-requested"})
-        with open(
-            os.path.join(self.study.root, "table.tsv"), encoding="utf-8", newline=""
-        ) as handle:
+        out = os.path.join(self.study.root, "table.tsv")
+        with open(out, encoding="utf-8", newline="") as handle:
             lines = handle.read().split("\n")
         self.assertEqual((len(lines), lines[-1]), (8, ""))
         self.assertEqual(
-            lines[1].split("\t")[NAMES.index("text")], "she came\\tin\\nby boat"
+            records(out)[1][NAMES.index("text")], "she came\\tin\\nby boat"
         )
 
     def test_export_text_that_differs_from_the_bundles_is_flagged(self):

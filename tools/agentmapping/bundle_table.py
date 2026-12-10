@@ -28,41 +28,56 @@ What the values mean, and what they do not:
 - Alternatives and confidence are self-reports, as the reply wrote them. Alternatives are for
   the narrative scene only and are not a distribution. Confidence is not calibrated.
 - A self-reported field has a status beside it: `value`; `null` (the reply said null);
-  `absent` (asked for, and left out of the reply); `malformed` (not the form asked for, kept
-  as replied); `no-reply` (the unit has no reply); `not-requested` (the condition did not ask).
+  `absent` (asked for, and left out of the reply); `invalid` (not a value the reply contract
+  accepts, kept as replied); `no-reply` (the unit has no reply); `not-requested` (the
+  condition did not ask). The contract is the library's `AgentAnswers`: alternatives are
+  [scene, number] pairs whose scene the source has, cited rows are whole numbers from 0, and
+  confidence is a number from 0 to 1.
 - The reply does not say which judgement a cited row supports. A row that resolves is a valid
   reference, not evidence that it supports the claim. Each cited row is one JSON object: `row`,
   `status` (resolved or not-in-source) and, when resolved, `scene`, `scene_label`, `film`,
   `film_label`, `part`, `start_tick`, `end_tick`, `is_target` and `text`, where null means the
   source row has none.
-- `status` is about this table, not the producer: `unresolved` means the command could not
-  find, read or resolve something, and `problems` lists what. No unit is dropped, and a value
-  that is unavailable is an empty cell (null in JSON), never a default. The problems are:
-  bundle-missing, bundle-unreadable, bundle-not-from-export (its model, condition, protocol,
-  instruction or manifest is not the export's), session-not-in-export,
-  export-session-unreadable, unit-not-in-bundle, unit-not-in-export, row-key-differs,
+- `status` is about this table, not the producer's answer: `unresolved` means the command
+  could not find, read or resolve something, or a self-reported field is not a value, and
+  `problems` lists what. No unit is dropped, and a value that is unavailable is an empty cell
+  (null in JSON), never a default. The problems are: bundle-missing, bundle-unreadable,
+  bundle-names-another-session (the file is named for this session, and the bundle in it says
+  it is another's; that bundle's units are rows of the session it names),
+  bundle-not-from-export (its model, condition, protocol, instruction or manifest is not the
+  export's), session-not-in-export, export-session-unreadable, unit-not-in-bundle,
+  unit-not-in-export, row-key-differs, row-key-null (the study gave the unit no key),
   text-unverified (the export's units are not the bundle's transcript, so no text is shown),
-  text-differs-from-export, cited-row-not-in-source and cited-rows-malformed. A session with
-  neither a readable bundle nor readable units has one row, with no unit number.
+  text-differs-from-export, cited-row-not-in-source, alternatives-invalid, confidence-invalid
+  and cited-rows-invalid. A session with neither a readable bundle nor readable units has one
+  row, with no unit number.
 
 Exit status: 0; 1 when any row is unresolved, unless --allow-unresolved (the table is written
-either way); 2 for a refusal, which writes nothing.
+either way); 2 for a refusal. A refusal writes nothing: OUT is the whole table, or it is not
+created, and an OUT that exists is never replaced.
 
-Format: tab-separated, one header line, then one line per unit, ordered by participant,
-session and unit number. No cell holds a raw tab or line break. A text cell escapes backslash,
-tab, line feed and carriage return as \\, \t, \n and \r, and any other control or
-line-separator character as \uXXXX. A JSON cell holds one compact JSON value. Cells are not
-quoted, and text and JSON hold quote characters, so read the file with quoting turned off
-(Python `csv.QUOTE_NONE`, pandas `quoting=3`, R `quote = ""`). `read_table` reads a table back
-into the values it was written from. `--format json` writes the same rows as a JSON array of
-objects.
+Format: standard tab-separated text, one header line, then one line per unit, ordered by
+participant, session and unit number. A cell that holds a double quote is enclosed in double
+quotes with each quote inside it doubled, as Python's `csv`, pandas `read_csv(sep="\t")` and
+R's `readr::read_tsv` read by default. No cell holds a raw tab or line break. A text cell
+escapes backslash, tab, line feed and carriage return as \\, \t, \n and \r, and any other
+control or line-separator character as \uXXXX; those escapes stay as written in any reader but
+`read_table`, which reads a table back into the values it was written from. A JSON cell holds
+one compact JSON value. An empty cell is the only missing value this command writes. A reader's
+own words for one still apply: by default pandas takes a unit whose whole text is `None` or
+`NA` for missing (pass `keep_default_na=False`), and readr one that is `NA` (pass `na = ""`).
+`--format json` writes the same rows as a JSON array of objects.
 """
 
 import argparse
+import csv
 import hashlib
+import io
 import json
+import math
 import os
 import re
+import secrets
 import sys
 
 import study_bundle
@@ -89,7 +104,7 @@ SHARED = (
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 TEXT, JSON = "text", "json"
-SELF_REPORT = "value, null, absent, malformed, no-reply or not-requested"
+SELF_REPORT = "value, null, absent, invalid, no-reply or not-requested"
 
 
 def judgement_columns(field):
@@ -124,11 +139,15 @@ COLUMNS = (
     ("participant", TEXT, "the participant, as the export's index names it"),
     ("session", TEXT, "the session, as the export's index names it"),
     ("u", JSON, "the study's number for the unit"),
-    ("row", JSON, "JSON: the study's own row key for the unit"),
+    (
+        "row",
+        JSON,
+        "JSON: the study's own row key for the unit; never null in an ok row",
+    ),
     (
         "status",
         TEXT,
-        "ok, or unresolved: this command could not resolve something for the row",
+        "ok, or unresolved: something in the row was not resolved; `problems` says what",
     ),
     (
         "problems",
@@ -286,6 +305,9 @@ def read_bundle(path, name):
     try:
         bundle = study_bundle.load(path)
         provenance, source = bundle["provenance"], bundle["source"]
+        # The reader does not look at who a bundle is: the table names and orders rows by it.
+        if not all(is_text(provenance[key]) for key in ("participant", "session")):
+            return None, "its participant or session is not text"
         if name != f'{provenance["participant"]}_{provenance["session"]}.bundle.json':
             return None, "not named for its participant and session"
         lookups = {
@@ -402,32 +424,55 @@ def judgement_cells(field, unit, lookups):
     }
 
 
+# What the reply contract accepts for a self-reported field: the rules of the library's
+# `AgentAnswers` (scene, alternatives, rows, confidence). A bundle keeps the field as replied
+# whether or not it is a value, so the table applies the rules again. The library counts
+# scenes from 1; here a scene is valid when the bundle's source dictionary has it.
+
+
 def is_number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    """A JSON number. Python also reads NaN and Infinity, which JSON does not have."""
+    if isinstance(value, bool):
+        return False
+    return isinstance(value, int) or (isinstance(value, float) and math.isfinite(value))
 
 
-def is_alternatives(value):
+def is_whole(value):
+    """A number the library reads as an integer: 1.0 as well as 1."""
+    return is_number(value) and value == int(value) and -(2**31) <= value < 2**31
+
+
+def is_alternatives(value, scenes):
+    """[[scene, p], ...], each scene one the source has. Any number is a p: it is a self-report."""
     return isinstance(value, list) and all(
         isinstance(pair, list)
         and len(pair) == 2
-        and is_int(pair[0])
+        and is_whole(pair[0])
+        and pair[0] in scenes
         and is_number(pair[1])
         for pair in value
     )
 
 
 def is_rows(value):
-    return isinstance(value, list) and all(is_int(number) for number in value)
+    """Whole numbers from 0. Whether the source has such a row is `resolve_row`'s to say."""
+    return isinstance(value, list) and all(
+        is_whole(number) and number >= 0 for number in value
+    )
 
 
-def self_report(unit, key, requested, well_formed):
+def is_confidence(value):
+    return is_number(value) and 0 <= value <= 1
+
+
+def self_report(unit, key, requested, accepts):
     """(status, value as the reply wrote it) of one self-reported field of a unit."""
     extras = unit["extras"]
     if key in extras:
         value = extras[key]
         if value is None:
             return "null", None
-        return ("value" if well_formed(value) else "malformed"), value
+        return ("value" if accepts(value) else "invalid"), value
     if key not in requested:
         return "not-requested", None
     return ("absent" if unit["processing"] == "answered" else "no-reply"), None
@@ -461,23 +506,23 @@ def unit_cells(unit, lookups, requested):
     problems = []
     for field in FIELDS:
         cells.update(judgement_cells(field, unit, lookups))
-    cells["alternatives_status"], cells["alternatives"] = self_report(
-        unit, ALTERNATIVES, requested, is_alternatives
+    reports = (
+        ("alternatives", ALTERNATIVES, lambda v: is_alternatives(v, lookups["scenes"])),
+        ("confidence", CONFIDENCE, is_confidence),
+        ("cited_rows", CITED, is_rows),
     )
-    cells["confidence_status"], cells["confidence"] = self_report(
-        unit, CONFIDENCE, requested, is_number
-    )
-    status, cited = self_report(unit, CITED, requested, is_rows)
-    if status == "value":
-        cited = [resolve_row(number, lookups) for number in cited]
-        problems += [
-            f'cited-row-not-in-source: {row["row"]}'
-            for row in cited
-            if row["status"] != "resolved"
-        ]
-    elif status == "malformed":
-        problems.append("cited-rows-malformed")
-    cells["cited_rows_status"], cells["cited_rows"] = status, cited
+    for name, key, accepts in reports:
+        status, value = self_report(unit, key, requested, accepts)
+        if status == "invalid":
+            problems.append(name.replace("_", "-") + "-invalid")
+        elif status == "value" and key == CITED:
+            value = [resolve_row(number, lookups) for number in value]
+            problems += [
+                f'cited-row-not-in-source: {row["row"]}'
+                for row in value
+                if row["status"] != "resolved"
+            ]
+        cells[f"{name}_status"], cells[name] = status, value
     cells["extras_other"] = {
         key: value
         for key, value in unit["extras"].items()
@@ -527,6 +572,8 @@ def session_rows(index, participant, session, units, loaded, shared):
         if theirs is None and units is not None:
             problems.append("unit-not-in-export")
         row["row"] = (ours or theirs)["row"]
+        if row["row"] is None:
+            problems.append("row-key-null")
         if ours is not None and theirs is not None and ours["row"] != theirs["row"]:
             problems.append("row-key-differs: export has " + to_json(theirs["row"]))
         if ours is not None:
@@ -550,9 +597,10 @@ def build(bundle_dir, export):
     """Every row of the study's table, in order, as {column: value} with None for unavailable."""
     index = read_index(export)
     directory, names = bundle_files(bundle_dir)
-    rows, expected = [], set()
+    rows, expected, unlisted = [], set(), []
     for entry in index["sessions"]:
-        name = f'{entry["participant"]}_{entry["session"]}.bundle.json'
+        named = entry["participant"], entry["session"]
+        name = f"{named[0]}_{named[1]}.bundle.json"
         expected.add(name)
         shared = []
         loaded = None
@@ -562,8 +610,15 @@ def build(bundle_dir, export):
                 shared.append(f"bundle-unreadable: {why}")
             else:
                 made = loaded[0]["provenance"]
+                says = made["participant"], made["session"]
                 differ = [b for b, i in SHARED if made.get(b) != index[i]]
-                if differ:
+                if says != named:
+                    # A file name joins the two names, so p1_x_s1 is also p1 and x_s1. The
+                    # bundle says whose it is: its units are that session's, not this one's.
+                    shared.append(f"bundle-names-another-session: {says[0]}, {says[1]}")
+                    unlisted.append(loaded)
+                    loaded = None
+                elif differ:
                     shared.append("bundle-not-from-export: " + ", ".join(differ))
         else:
             shared.append("bundle-missing")
@@ -581,15 +636,17 @@ def build(bundle_dir, export):
             shared = [f"bundle-unreadable: {name}: {why}", "session-not-in-export"]
             rows += session_rows(index, None, None, None, None, shared)
         else:
-            provenance = loaded[0]["provenance"]
-            rows += session_rows(
-                index,
-                provenance["participant"],
-                provenance["session"],
-                None,
-                loaded,
-                ["session-not-in-export"],
-            )
+            unlisted.append(loaded)
+    for loaded in unlisted:
+        provenance = loaded[0]["provenance"]
+        rows += session_rows(
+            index,
+            provenance["participant"],
+            provenance["session"],
+            None,
+            loaded,
+            ["session-not-in-export"],
+        )
     rows.sort(
         key=lambda row: (
             row["participant"] or "",
@@ -640,27 +697,43 @@ def unescape(cell):
     return re.sub(r"\\(u[0-9a-f]{4}|.|$)", raw, cell)
 
 
+# Tab-separated text as readers take it by default: a cell that holds a double quote is
+# enclosed in double quotes, with each quote inside it doubled.
+DIALECT = {
+    "delimiter": "\t",
+    "quotechar": '"',
+    "doublequote": True,
+    "quoting": csv.QUOTE_MINIMAL,
+    "lineterminator": "\n",
+    "strict": True,
+}
+
+
 def to_tsv(rows):
     def cell(kind, value):
         if value is None:
             return ""
         return escape(value) if kind == TEXT else to_json(value)
 
-    lines = ["\t".join(name for name, _, _ in COLUMNS)]
+    out = io.StringIO(newline="")
+    writer = csv.writer(out, **DIALECT)
+    writer.writerow([name for name, _, _ in COLUMNS])
     for row in rows:
-        lines.append("\t".join(cell(kind, row[name]) for name, kind, _ in COLUMNS))
-    return "\n".join(lines) + "\n"
+        writer.writerow([cell(kind, row[name]) for name, kind, _ in COLUMNS])
+    return out.getvalue()
 
 
 def read_table(path):
     """The rows of a tab-separated table this command wrote, as `build` gave them."""
-    with open(path, encoding="utf-8", newline="") as handle:
-        lines = handle.read().split("\n")
-    if lines[-1] != "" or lines[0].split("\t") != [name for name, _, _ in COLUMNS]:
+    try:
+        with open(path, encoding="utf-8", newline="") as handle:
+            header, *records = csv.reader(handle, **DIALECT)
+    except (csv.Error, ValueError) as error:
+        raise TableError("not a table this command wrote") from error
+    if header != [name for name, _, _ in COLUMNS]:
         raise TableError("not a table this command wrote")
     rows = []
-    for line in lines[1:-1]:
-        cells = line.split("\t")
+    for cells in records:
         if len(cells) != len(COLUMNS):
             raise TableError("a line does not hold every column")
         rows.append(
@@ -674,6 +747,28 @@ def read_table(path):
             }
         )
     return rows
+
+
+def publish(path, text):
+    """Write `text` as the new file `path`: the whole of it, or no file.
+
+    The text goes to a temporary file beside `path`, which is then linked to `path`. A link
+    never replaces a file, so an existing `path` is refused and left as it is, and a write that
+    fails partway leaves nothing behind.
+    """
+    temporary = f"{path}.{secrets.token_hex(8)}.partial"
+    handle = open(temporary, "x", encoding="utf-8", newline="")
+    try:
+        with handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.link(temporary, path)
+        except FileExistsError as error:
+            raise TableError("the output exists") from error
+    finally:
+        os.unlink(temporary)
 
 
 def column_help():
@@ -708,17 +803,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         rows = build(args.bundle_dir, args.export)
-        text = (
-            to_tsv(rows)
-            if args.format == "tsv"
-            else to_json(rows, indent=1, separators=None)
-        )
-        with open(args.output, "x", encoding="utf-8", newline="") as handle:
-            handle.write(text if text.endswith("\n") else text + "\n")
-    except FileExistsError:
-        print("refused: the output exists", file=sys.stderr)
-        return 2
-    except (TableError, OSError) as error:
+        if args.format == "tsv":
+            text = to_tsv(rows)
+        else:
+            text = to_json(rows, indent=1, separators=None) + "\n"
+        publish(args.output, text)
+    except (TableError, OSError, UnicodeError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 2
     sessions = {(row["participant"], row["session"]) for row in rows}
