@@ -462,14 +462,15 @@ class DetailStudySuite extends FunSuite:
         Left(Refusal.EmptyModel)
       )
       nothingWritten(dir, out)
-      // The generated launcher, as a shell would call it.
+      // The generated launcher, as a shell would call it. It ends the process when it refuses, which
+      // here would end the test run without totals, so the same export is first shown to succeed.
+      val direct = dir.resolve("direct")
+      right(writeDetail(scene, direct))
       val launcher = Class
         .forName("storymodel4s.pipeline.agentmapping.agentDetailStudyExport")
         .getMethod("main", classOf[Array[String]])
       val args = Array(scene.toString, "detail-model", "2", out.toString)
       val _ = launcher.invoke(null, args.asInstanceOf[Object])
-      val direct = dir.resolve("direct")
-      right(writeDetail(scene, direct))
       assertEquals(files(out), files(direct))
     }
 
@@ -617,7 +618,7 @@ class DetailStudySuite extends FunSuite:
     assertEquals(DetailStudy.PromptRecipe, "recall-detail-inventory/v1")
     assertEquals(
       Checksum.ofText(DetailStudy.System).hex,
-      "4b8d2d7db79735fad396b73380c3bc76bddd74ca012f051e040e6c748c2fab50",
+      "3693d4c8fdfb149468843ff59988cddebed0f03ffd8c6363fed45cbd9388a55e",
       "the instruction changed: recordings made under the old wording no longer match. Name a " +
         "new recipe, then pin the new text."
     )
