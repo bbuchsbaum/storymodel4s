@@ -9,6 +9,7 @@ against a stand-in `claude` executable placed first on the PATH (`STUB_CLIENT`).
 import argparse
 import contextlib
 import io
+import itertools
 import json
 import os
 import pathlib
@@ -24,6 +25,10 @@ sys.path.insert(0, str(HERE))
 import run_export  # noqa: E402
 import subscription_cli as client  # noqa: E402
 
+# The record `TextExchangeSuite` (provider-agent) imports and replays for its prompt. The Scala
+# test names the same model, system prompt and prompt as this file does.
+FIXTURE = HERE.parents[1] / "provider-agent/src/test/resources/harness-cache"
+FIXTURE = FIXTURE / "run_export-record.json"
 MODEL = "synthetic-model"
 SYSTEM = "Say which scene each numbered unit tells of."
 SUFFIX = "\nTry {attempt}: answer with the JSON object only."
@@ -313,6 +318,24 @@ class Records(Driver):
                 run_export.import_refusal(dict(good, **change)), change
             )
         self.assertIsNotNone(run_export.import_refusal([good]))
+
+
+class ScalaFixture(Driver):
+    def test_the_record_the_scala_import_is_tested_on_is_the_one_the_driver_writes(
+        self,
+    ):
+        """Both sides are held to one file: the driver must write exactly FIXTURE, and
+        `TextExchangeSuite` must import FIXTURE under the key of this prompt."""
+        prompt = self.prompts[-1]
+        self.assertEqual(prompt, "[1] A boat left the pier at noon.\nMap units 1-1.")
+        usage = {"input_tokens": 12, "output_tokens": 5, "cache_read_input_tokens": 40}
+        self.stub(usage=usage)
+        # Each call reads the clock when it starts and when its reply is back: 2.5 seconds.
+        clock = itertools.cycle([1000.0, 1002.5])
+        self.patch(client.time, "time", lambda: next(clock))
+        self.assertEqual(self.drive()[0], 0)
+        written = pathlib.Path(self.cache, self.key(prompt)).read_bytes()
+        self.assertEqual(written, FIXTURE.read_bytes())
 
 
 class Retries(Driver):
