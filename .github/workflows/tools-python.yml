@@ -1,0 +1,42 @@
+# The Python tools on the delivery path, tested on every pull request and on every push to main.
+#
+# Hand-written; sbt-typelevel manages only ci.yml. Pull requests merge on hosted checks, and
+# before this workflow no hosted check ran the tests under tools/agentmapping or
+# tools/filmfestival. The one step is the command a local run uses, so the two cannot drift.
+#
+# The job needs no data, model, secret or cache. The tests that read the FilmFestival data or
+# call ffmpeg skip themselves on a runner, and the script fails a directory in which no test
+# ran. There is no `paths` filter on purpose: a check that does not run cannot gate a merge.
+#
+# Python 3.12 is the line ubuntu-24.04 ships as `python3`, which the other workflows' tool
+# tests already run on. The tests need 3.10 or later.
+
+name: Python tools
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }} @ ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test tools/agentmapping and tools/filmfestival
+        run: bash tools/ci/python-tool-tests.sh

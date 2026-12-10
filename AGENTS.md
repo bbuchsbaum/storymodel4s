@@ -106,6 +106,7 @@ Scala.js and Native unless its row says JVM-only. Packages follow `storymodel4s.
 - **Scripts.**
   - `tools/reference-scope.sh` gives a gate's modules.
   - `tools/nan-polarity.sh` surveys fail-open numeric guards (rule 7).
+  - `tools/ci/python-tool-tests.sh` is the hosted `Python tools` check (agentmapping, filmfestival).
   - When a rule has caught a real break more than once, write a script for it.
 
 ## Design contract
