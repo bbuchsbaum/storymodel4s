@@ -145,7 +145,7 @@ object DetailStudy:
     * line, and a reply's quotes are checked against that unit, so a unit whose text holds one of
     * these cannot be shown.
     */
-  val LineTerminators: Set[Char] = Set('\n', '\r', '\u000B', '\u000C', '\u0085', ' ', ' ')
+  val LineTerminators: Set[Char] = Set('\n', '\r', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029')
 
   /** The instruction, which states the reply contract: the keys and tokens of `DetailWire`, and
     * rules a program can decide from a reply and the units alone. The example's sentences are

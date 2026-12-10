@@ -439,7 +439,7 @@ class DetailStudySuite extends FunSuite:
       val out = dir.resolve("detail")
       def circle(between: String): SceneSession =
         ada.copy(texts = ada.texts.updated(2, s"The circle rested${between}on the line."))
-      Vector('\u000B', '\u000C', '\u0085', ' ', ' ').zipWithIndex.foreach { (c, i) =>
+      Vector('\u000B', '\u000C', '\u0085', '\u2028', '\u2029').zipWithIndex.foreach { (c, i) =>
         val scene = sceneExport(dir, Vector(bo, circle(c.toString)), s"scene-$i")
         // The scene export reads back and validates as it is: only this export is stricter.
         val (index, sessions) = sessionsOf(scene)
@@ -462,10 +462,10 @@ class DetailStudySuite extends FunSuite:
       }
       assertEquals(
         DetailStudy.LineTerminators,
-        Set('\n', '\r', '\u000B', '\u000C', '\u0085', ' ', ' ')
+        Set('\n', '\r', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029')
       )
       // Positive control: a tab and a no-break space are not line terminators.
-      assert(writeDetail(sceneExport(dir, Vector(bo, circle("\t ")), "plain"), out).isRight)
+      assert(writeDetail(sceneExport(dir, Vector(bo, circle("\t\u00A0")), "plain"), out).isRight)
     }
 
   test("a session with no units is kept, with no prompt"):
