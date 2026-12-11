@@ -19,6 +19,7 @@ What the values mean, and what they do not:
 Usage:
     read_bundle.py BUNDLE              summary of the bundle
     read_bundle.py BUNDLE --unit 12    one unit, by index or by unit id
+    read_bundle.py BUNDLE --detail 12  one unit of a v2 bundle's detail block, by its number
 """
 
 import argparse
@@ -31,6 +32,14 @@ SCHEMA = "storymodel4s.agentmapping.bundle/v1"
 
 
 BundleError = study_bundle.BundleError
+
+DETAIL_HELP = (
+    "one unit of a v2 bundle's detail block, by the study's unit number: its state, covered "
+    "and total UTF-16 code units, one line per admitted atom as "
+    '[start, end) kind address discourse "text", then the refused reply atoms. This prints '
+    "recall text (each atom's quoted words), as the person asking requests on their own data; "
+    "no other command prints an atom's text, and a refusal never quotes it"
+)
 
 
 def load(path):
@@ -233,15 +242,18 @@ def summary(bundle):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("bundle")
-    parser.add_argument("--unit", help="unit index or unit id")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--unit", help="unit index or unit id")
+    which.add_argument("--detail", metavar="U", help=DETAIL_HELP)
     args = parser.parse_args(argv)
     try:
         bundle = load(args.bundle)
-        lines = (
-            summary(bundle)
-            if args.unit is None
-            else describe_unit(bundle, find_unit(bundle, args.unit))
-        )
+        if args.detail is not None:
+            lines = study_bundle.describe_detail(bundle, args.detail)
+        elif args.unit is None:
+            lines = summary(bundle)
+        else:
+            lines = describe_unit(bundle, find_unit(bundle, args.unit))
     except (BundleError, OSError, json.JSONDecodeError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 2

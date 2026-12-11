@@ -22,6 +22,10 @@ import storymodel4s.provider.agent.TextExecution
   * A bundle whose condition declares what the producer saw (`ProducerCondition`) is written as
   * `bundle/v3` with a `producerCondition` beside the condition's name; a v2 bundle reads as a
   * legacy condition, and a legacy condition is written as v2, unchanged.
+  *
+  * A bundle written with a detail export carries a top-level `detail` block (see `DetailBundle`),
+  * index-aligned with `units`. Without one the key is absent and the bundle's bytes are those of a
+  * bundle written before the block existed.
   */
 object StudyBundle:
   val Schema: String = "storymodel4s.agentmapping.bundle/v2"
@@ -85,7 +89,7 @@ object StudyBundle:
   /** One unit's row from what the replay established. */
   def row(
       view: TimedSourceView,
-      protocol: StudyReplay.ReplyProtocol,
+      protocol: StudyReplay.ReplyProtocol.Scene,
       unit: StudyReplay.RecallUnit,
       unitId: String,
       reply: StudyReplay.UnitReply,
@@ -197,6 +201,15 @@ object StudyBundle:
       s"$u\t$kind\t$held\n"
     }.mkString)
 
+  /** A protocol name a mapping bundle may carry. A name this build does not know is kept as it was
+    * recorded; a known protocol must be one whose replies are scene judgements, because a bundle's
+    * records and policies are about scenes.
+    */
+  private def sceneProtocolName(protocolName: String): Either[String, Unit] =
+    StudyReplay.ReplyProtocol.named(protocolName) match
+      case None        => Right(())
+      case Some(known) => StudyReplay.ReplyProtocol.scene(known).left.map(_.message).map(_ => ())
+
   /** Both judgements' checked records for one session's rows, each bound to its stated answers. */
   def records(
       condition: RecordedCondition,
@@ -206,10 +219,8 @@ object StudyBundle:
       producer: AgentMappingRecord.Producer,
       rows: Vector[Row]
   ): Either[String, Map[String, MappingResult]] =
-    StudyExport
-      .rendered(condition)
-      .left
-      .map(_.message)
+    sceneProtocolName(protocolName)
+      .flatMap(_ => StudyExport.rendered(condition).left.map(_.message))
       .flatMap { rendered =>
         Either
           .cond(
@@ -255,7 +266,8 @@ object StudyBundle:
       records: Map[String, MappingResult],
       rows: Vector[Row],
       intervals: Option[SceneIntervals] = None,
-      transcript: Option[Json] = None
+      transcript: Option[Json] = None,
+      detail: Option[Json] = None
   ): Json =
     Json
       .obj(
@@ -308,9 +320,11 @@ object StudyBundle:
         "source" -> sourceJson(view, intervals)
       )
       .deepMerge(Json.fromFields(transcript.map("recall" -> _)))
+      .deepMerge(Json.fromFields(detail.map("detail" -> _)))
 
-  /** What a reader recovers: both records, re-checked, the unit rows as written, the condition, and
-    * who produced it. Built only by `decode`, so a loaded bundle is one that was checked.
+  /** What a reader recovers: both records, re-checked, the unit rows as written, the condition, who
+    * produced it, and the detail block re-admitted when there is one. Built only by `decode`, so a
+    * loaded bundle is one that was checked.
     */
   final class Loaded private[StudyBundle] (
       val records: Map[String, MappingResult],
@@ -320,7 +334,8 @@ object StudyBundle:
       val session: String,
       val model: String,
       val provider: String,
-      val protocol: String
+      val protocol: String,
+      val detail: Option[DetailBundle.Block]
   ):
     /** The bundle's identity: its two records' digests, in field order. */
     def identity: Checksum = Checksum.ofText(Fields.map(f => records(f).digest.hex).mkString("\n"))
@@ -329,7 +344,8 @@ object StudyBundle:
       case that: Loaded =>
         identity == that.identity && units == that.units && condition == that.condition &&
         (participant, session, model, provider, protocol) ==
-          (that.participant, that.session, that.model, that.provider, that.protocol)
+          (that.participant, that.session, that.model, that.provider, that.protocol) &&
+          detail == that.detail
       case _ => false
     override def hashCode: Int = (identity, participant, session).hashCode
     override def toString: String = s"Loaded($participant, $session, $condition)"
@@ -348,7 +364,8 @@ object StudyBundle:
       intervals: Option[SceneIntervals] = None,
       execution: Option[TextExecution.Profile] = None,
       modelCalls: Int = 0,
-      condition: Option[RecordedCondition] = None
+      condition: Option[RecordedCondition] = None,
+      detail: Option[DetailBundle.Provenance] = None
   )
 
   /** The judgement a stated answer gives against this source. A failure's judgement follows from
@@ -409,6 +426,9 @@ object StudyBundle:
     * beside an unchanged record. Provenance must name the same participant, session, model,
     * provider, instruction and units. Extras and the source dictionary are descriptions and are
     * read as written, except that an extra may not use a row's own key.
+    *
+    * A detail block is expected exactly when `expected.detail` names the detail export's
+    * provenance; its atoms are then admitted again (`DetailBundle.decode`).
     */
   def decode(
       bundle: Json,
@@ -440,6 +460,7 @@ object StudyBundle:
         "the producer's rendering is not the bundle's producer condition"
       )
       protocol <- p.get[String]("protocol").left.map(_ => "no protocol")
+      _ <- sceneProtocolName(protocol)
       _ <- Either.cond(
         p.downField("execution").focus == expected.execution.map(_.json) &&
           expected.execution.forall(profile =>
@@ -504,6 +525,23 @@ object StudyBundle:
         (),
         "an extra uses a row's own key"
       )
+      detail <- (c.downField("detail").focus, expected.detail) match
+        case (None, None)              => Right(None)
+        case (Some(block), Some(prov)) =>
+          DetailBundle
+            .decode(
+              block,
+              prov,
+              expected.participant,
+              expected.session,
+              expected.units,
+              recall.inventory
+            )
+            .map(Some(_))
+            .left
+            .map(reason => s"detail: ${reason.message}")
+        case (Some(_), None) => Left("the bundle holds a detail block the study does not expect")
+        case (None, Some(_)) => Left("the bundle holds no detail block")
       judged <- Fields.foldLeft[Either[String, Map[String, Vector[StudyRecord.Judgement]]]](
         Right(Map.empty)
       ) { (acc, f) =>
@@ -581,7 +619,8 @@ object StudyBundle:
       expected.session,
       expected.producer.model,
       expected.producer.provider,
-      protocol
+      protocol,
+      detail
     )
 
   /** The condition a bundle records. A v2 bundle has a name alone and reads as a legacy condition;

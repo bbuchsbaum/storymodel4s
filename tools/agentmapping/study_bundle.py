@@ -275,6 +275,233 @@ def check_transcript(bundle):
             raise BundleError("transcript spans differ from record inventory")
 
 
+DETAIL_PROTOCOL = "detail-inventory/v1"
+DETAIL_PROVENANCE = ("promptRecipe", "model", "systemSha256", "indexSha256")
+DETAIL_STATES = ("answered", "partial", "omitted", "unparsable")
+DETAIL_ATOM_KEYS = ("id", "start", "endExclusive", "text", "kind", "address", "discourse")
+DETAIL_OF_KEYS = ("u", "start", "endExclusive", "text")
+DETAIL_REPETITION = "repetition"
+
+# The detail wire's tokens: the one place this reader holds them. They are the tables of
+# `DetailBundle.scala` (`UnreadableTokens`, `AtomReasonTokens`) and `DetailReply.scala`
+# (`DetailTokens`); test_study_bundle.py parses those sources and requires the same sets.
+DETAIL_KINDS = frozenset((
+    "event", "participant", "attribute", "temporal", "spatial", "perceptual", "dialogue",
+    "mental", "relation", "knowledge", "discourse",
+))
+DETAIL_ADDRESSES = frozenset((
+    "target", "other", "extended", "repeated", "general", "autobiographical-fact",
+    "self-knowledge", "relationship-knowledge", "life-period-knowledge", "habit-or-routine",
+    "telling", "unresolved",
+))
+DETAIL_DISCOURSE = frozenset((
+    "content", "metacognitive", "editorial", "evaluation", "repair", "task-commentary",
+    "association", "inference", DETAIL_REPETITION,
+))
+UNREADABLE_TOKENS = frozenset((
+    "chunk:not-json", "chunk:surrounding-text", "chunk:duplicate-key", "chunk:not-an-object",
+    "chunk:extra-key", "chunk:units-missing", "chunk:units-not-array",
+    "chunk:units-out-of-order", "unit:given-twice", "unit:extra-key", "unit:atoms-missing",
+    "unit:atoms-not-array",
+))
+ADMISSION_TOKENS = frozenset((
+    "unknown-unit", "empty-support", "support-outside-unit", "discourse-address-on-content",
+    "address-stated-for-discourse-kind", "discourse-kind-without-function",
+    "repetition-on-discourse-kind", "repetition-asserted-by-id",
+    "repetition-target-unknown-unit", "empty-repetition-target",
+    "repetition-target-outside-unit", "repetition-of-own-support",
+    "repetition-target-not-earlier", "foreign-atom", "unit-not-inventoried", "duplicate-atom",
+))
+ATOM_REASON_TOKENS = frozenset((
+    "not-an-object", "missing-key", "extra-key", "not-a-string", "quote-empty",
+    "quote-not-found", "quote-found-several", "quote-splits-surrogate", "unknown-kind",
+    "unknown-address", "unknown-discourse", "kind-address-mismatch", "telling-discourse",
+    "repetition-without-of", "of-without-repetition", "of-not-an-object", "of-missing-key",
+    "of-extra-key", "of-unit-invalid", "of-quote-not-a-string", "of-unit-not-shown",
+    "of-quote-empty", "of-quote-not-found", "of-quote-found-several",
+    "of-quote-splits-surrogate", "immediate-repeat-at-unit-start", "duplicate-quote-and-kind",
+)) | frozenset("admission:" + t for t in ADMISSION_TOKENS)
+
+
+class DetailError(BundleError):
+    """A detail block refused: the session, the study's unit number (None for the block as a
+    whole), the atom's position when one is at fault, and the check by name. The message never
+    holds recall text, a quote or a stated token."""
+
+    def __init__(self, session, unit, check, atom=None):
+        self.session, self.unit, self.check, self.atom = session, unit, check, atom
+        where = "detail" if unit is None else f"detail unit {unit}"
+        if atom is not None:
+            where += f" atom {atom}"
+        super().__init__(f"{session} {where}: {check}")
+
+
+class Utf16:
+    """A text as UTF-16 code units, the offsets the library's spans count."""
+
+    def __init__(self, text):
+        try:
+            self.encoded = text.encode("utf-16-le")
+        except UnicodeError:
+            raise ValueError("malformed Unicode") from None
+        self.units = [int.from_bytes(self.encoded[i:i + 2], "little")
+                      for i in range(0, len(self.encoded), 2)]
+
+    def __len__(self):
+        return len(self.units)
+
+    def splits(self, i):
+        """True when offset `i` falls between the two halves of a surrogate pair."""
+        return (0 < i < len(self.units) and 0xD800 <= self.units[i - 1] <= 0xDBFF
+                and 0xDC00 <= self.units[i] <= 0xDFFF)
+
+    def slice(self, start, end):
+        return self.encoded[start * 2:end * 2].decode("utf-16-le")
+
+
+def _keys(value):
+    return tuple(value) if isinstance(value, dict) else None
+
+
+def _token(value, known):
+    return isinstance(value, str) and value in known
+
+
+def check_detail(bundle):
+    """Refuse a detail block (DL1-5) that is not consistent with itself and with the bundle.
+
+    The checks a reader can make without the recorded replies, as the library's
+    `DetailBundle.decode` makes them: the protocol and the provenance keys; one block unit per
+    bundle unit, with the same number and unit identifier in the same order (and, when the
+    bundle holds its transcript, the same span and text); a known state; an unparsable unit's
+    reason from the known tokens; no atoms, refusals or coverage on an omitted or unparsable
+    unit; each atom's keys and tokens, its span inside its unit, on no surrogate boundary and
+    slicing to its text; a repetition's earlier words likewise inside the unit it names;
+    refusal positions and reason tokens; and the covered code units, the union of the atom
+    spans counted once.
+
+    What this does not check: that an atom's identifier is the one its content gives; the
+    recall factory's rules (kind against address, a repetition of earlier words); the reply
+    reader's unit rules (`DetailReply.admitUnit`: each quote, and each repetition's earlier
+    words, occurs exactly once in its unit; no two atoms of a unit share quote and kind; no
+    immediate repeat at a unit's start; the telling's discourse values); and anything only the
+    replies show. The library's `DetailBundle.decode` checks all but the last.
+    """
+    provenance = bundle["provenance"]
+    session = f'{provenance["participant"]}_{provenance["session"]}'
+    block = bundle["detail"]
+
+    def refuse(check, unit=None, atom=None):
+        raise DetailError(session, unit, check, atom)
+
+    if _keys(block) != ("protocol", "provenance", "units"):
+        refuse("block-keys")
+    if block["protocol"] != DETAIL_PROTOCOL:
+        refuse("protocol")
+    stated = block["provenance"]
+    if _keys(stated) != DETAIL_PROVENANCE or not all(isinstance(v, str) for v in stated.values()):
+        refuse("provenance")
+    rows = block["units"]
+    if not isinstance(rows, list) or len(rows) != len(bundle["units"]):
+        refuse("unit-count")
+    transcript = {u["u"]: u for u in bundle["recall"]["units"]} if "recall" in bundle else {}
+    texts = {}
+    for row, scene in zip(rows, bundle["units"]):
+        if (not isinstance(row, dict) or not is_int(row.get("u")) or row["u"] != scene["u"]
+                or row.get("unit") != scene["unit"]):
+            refuse("unit-unaligned", scene["u"])
+        u = row["u"]
+        span, text = row.get("span"), row.get("text")
+        if (_keys(span) != ("start", "endExclusive") or not isinstance(text, str)
+                or not is_int(span["start"]) or not is_int(span["endExclusive"])):
+            refuse("unit-malformed", u)
+        try:
+            coded = Utf16(text)
+        except ValueError:
+            refuse("unit-malformed", u)
+        start, end = span["start"], span["endExclusive"]
+        if not 0 <= start <= end or end - start != len(coded):
+            refuse("unit-span", u)
+        if not is_int(row.get("totalCodeUnits")) or row["totalCodeUnits"] != len(coded):
+            refuse("total-code-units", u)
+        if u in transcript:
+            spans = transcript[u]["spans"]
+            if (transcript[u]["text"] != text or len(spans) != 1
+                    or (spans[0]["start"], spans[0]["endExclusive"]) != (start, end)):
+                refuse("unit-unaligned", u)
+        texts[u] = (start, coded)
+
+    def placed(fields, owner, unit, atom, prefix=""):
+        """The span of `fields` inside unit `owner`, refused unless it slices to its text."""
+        start, end, text = fields.get("start"), fields.get("endExclusive"), fields.get("text")
+        if not (is_int(start) and is_int(end) and isinstance(text, str)) or start > end:
+            refuse(prefix + "atom-malformed", unit, atom)
+        origin, coded = texts[owner]
+        if not origin <= start <= end <= origin + len(coded):
+            refuse(prefix + "atom-outside-unit", unit, atom)
+        if coded.splits(start - origin) or coded.splits(end - origin):
+            refuse(prefix + "atom-splits-surrogate", unit, atom)
+        if coded.slice(start - origin, end - origin) != text:
+            refuse(prefix + "text-does-not-slice", unit, atom)
+        return start, end
+
+    for row in rows:
+        u = row["u"]
+        state = row.get("state")
+        if state not in DETAIL_STATES:
+            refuse("unknown-state", u)
+        head = ("u", "unit", "state") + (("reason",) if state == "unparsable" else ())
+        measured = ("atoms", "refused", "coveredCodeUnits") if state in DETAIL_STATES[:2] else ()
+        if _keys(row) != head + ("span", "text") + measured + ("totalCodeUnits",):
+            refuse("unit-keys" if measured else "unmeasured-unit-has-measures", u)
+        if state == "unparsable" and not _token(row["reason"], UNREADABLE_TOKENS):
+            refuse("unknown-reason", u)
+        if not measured:
+            continue
+        atoms, refused = row["atoms"], row["refused"]
+        if not isinstance(atoms, list) or not isinstance(refused, list):
+            refuse("unit-keys", u)
+        covered = set()
+        for k, atom in enumerate(atoms):
+            if not isinstance(atom, dict):
+                refuse("atom-malformed", u, k)
+            repetition = atom.get("discourse") == DETAIL_REPETITION
+            if _keys(atom) != DETAIL_ATOM_KEYS + (("of",) if repetition else ()):
+                refuse("atom-keys", u, k)
+            if not isinstance(atom["id"], str):
+                refuse("atom-malformed", u, k)
+            start, end = placed(atom, u, u, k)
+            if start == end:
+                refuse("atom-empty", u, k)
+            for key, known in (("kind", DETAIL_KINDS), ("address", DETAIL_ADDRESSES),
+                               ("discourse", DETAIL_DISCOURSE)):
+                if not _token(atom[key], known):
+                    refuse(f"unknown-{key}", u, k)
+            if repetition:
+                of = atom["of"]
+                if _keys(of) != DETAIL_OF_KEYS or not is_int(of["u"]) or of["u"] not in texts:
+                    refuse("repetition-target-invalid", u, k)
+                placed(of, of["u"], u, k, "repetition-")
+            covered.update(range(start, end))
+        positions = []
+        for entry in refused:
+            if (_keys(entry) != ("index", "reasons") or not is_int(entry["index"])
+                    or entry["index"] < 0 or not isinstance(entry["reasons"], list)
+                    or not entry["reasons"]):
+                refuse("refused-malformed", u)
+            if not all(_token(t, ATOM_REASON_TOKENS) for t in entry["reasons"]):
+                refuse("unknown-reason", u)
+            if len(set(entry["reasons"])) != len(entry["reasons"]):
+                refuse("refused-malformed", u)
+            positions.append(entry["index"])
+        if (positions != sorted(set(positions))
+                or any(p >= len(atoms) + len(refused) for p in positions)
+                or (state == "answered") != (not refused)):
+            refuse("refused-malformed", u)
+        if not is_int(row["coveredCodeUnits"]) or row["coveredCodeUnits"] != len(covered):
+            refuse("coverage-differs", u)
+
+
 def check(bundle):
     """Refuse a bundle that is not consistent with itself.
 
@@ -342,6 +569,8 @@ def check(bundle):
         processing = "answered" if not whole else (kinds.pop() if len(kinds) == 1 else None)
         if unit["processing"] != processing:
             raise BundleError("a unit's processing does not match its judgements")
+    if "detail" in bundle:
+        check_detail(bundle)
     return bundle
 
 
@@ -434,7 +663,61 @@ def summary(bundle):
         f'source: {len(source["collections"])} films, {len(source["scenes"])} scenes, '
         f'{len(source["rows"])} rows'
     )
+    if "detail" in bundle:
+        lines.append(detail_summary(bundle))
     return lines
+
+
+def detail_summary(bundle):
+    """One line on the detail block: its protocol and model, the states and the atom counts."""
+    detail = bundle["detail"]
+    counts = {}
+    for row in detail["units"]:
+        counts[row["state"]] = counts.get(row["state"], 0) + 1
+    atoms = sum(len(row.get("atoms", ())) for row in detail["units"])
+    refused = sum(len(row.get("refused", ())) for row in detail["units"])
+    states = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+    return (f'detail ({detail["protocol"]}, model {detail["provenance"]["model"]}): {states}; '
+            f"{atoms} atoms, {refused} refused")
+
+
+def describe_detail(bundle, number):
+    """One unit of the detail block: its state, its covered and total code units, one line per
+    atom as `[start, end) kind address discourse "text"`, then the refused atoms by position.
+
+    This prints recall text (each atom's quoted words). It is for a person reading their own
+    bundle on request; nothing else in this reader prints an atom's text.
+    """
+    if "detail" not in bundle:
+        raise BundleError("the bundle has no detail block")
+    for row in bundle["detail"]["units"]:
+        if str(row["u"]) != str(number):
+            continue
+        state = row["state"]
+        head = f'detail unit {row["u"]} ({row["unit"]}): {state}'
+        if state == "unparsable":
+            head += f' ({row["reason"]})'
+        total = row["totalCodeUnits"]
+        if "coveredCodeUnits" not in row:
+            return [head, f"covered: not measured ({state}); {total} code units"]
+        lines = [
+            head + f': {len(row["atoms"])} atoms, {len(row["refused"])} refused',
+            f'covered {row["coveredCodeUnits"]} of {total} code units',
+        ]
+        for atom in row["atoms"]:
+            line = (f'[{atom["start"]}, {atom["endExclusive"]}) {atom["kind"]} '
+                    f'{atom["address"]} {atom["discourse"]} '
+                    + json.dumps(atom["text"], ensure_ascii=False))
+            if "of" in atom:
+                of = atom["of"]
+                line += (f' (repeats unit {of["u"]} [{of["start"]}, {of["endExclusive"]}) '
+                         + json.dumps(of["text"], ensure_ascii=False) + ")")
+            lines.append(line)
+        for entry in row["refused"]:
+            reasons = ", ".join(entry["reasons"])
+            lines.append(f'refused: reply atom {entry["index"]}: {reasons}')
+        return lines
+    raise BundleError(f"no detail unit {number}")
 
 
 def describe_unit(bundle, number):

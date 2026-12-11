@@ -93,7 +93,7 @@ object StudyRecord:
   /** One unit's judgement for `field`, from what the replay established for the unit. */
   def judge(
       view: TimedSourceView,
-      protocol: StudyReplay.ReplyProtocol,
+      protocol: StudyReplay.ReplyProtocol.Scene,
       reply: StudyReplay.UnitReply,
       field: String,
       intervals: Option[SceneIntervals]

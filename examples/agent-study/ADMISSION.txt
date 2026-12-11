@@ -1,0 +1,61 @@
+Text admission record for the files in this directory
+(docs/design/story-text-admission-checklist.md). JSON and CSV cannot carry a header, so this
+record names each file with its SHA-256.
+
+Source:        Project-authored synthetic study, 2026-12-10, Toronto, Canada: an invented
+               six-row story of a ferry, a bell, a crate of pears that falls into the water
+               and a boy who waits for it (export/source.csv, three scenes: departure, the
+               crate, arrival), and three invented retellings of it, written for the
+               quickstart guide (docs/guide/preview-quickstart.md). No narrator, collector or
+               published edition; no real story, film, transcript or person.
+Basis:         Original project text under the repository's Apache-2.0 licence. No
+               public-domain claim is needed.
+Modifications: None to the text. export/ is the output of agentStudyPrepare (chunk size 2) on
+               export/source.csv, export/parts.json, export/manifest.json and three transcript
+               files, demo01.txt to demo03.txt, which are not committed: each one's raw text is
+               the rawText of its session file. cache/ is the output of
+               write_stub_replies.py, unchanged.
+Participants:  None. Synthetic recall. The participants demo01, demo02 and demo03 are invented
+               and labelled synthetic here, in the guide and in tools/test_preview_quickstart.py.
+Tradition:     None; no oral-tradition or community material.
+Replies:       cache/*.json are hand-written stub replies, not model output; no model and no
+               client was run. Each record says so in its cliVersion and note fields, and
+               records zero seconds and zero tokens. The answers are in write_stub_replies.py.
+Admitted by:   independent cold reviewer (fresh-context Claude agent), 2026-12-10, checked against
+               the 15 SHA-256 listed below, at commit c1cd552fe56ca7b649dd1929c7858cebfbc7034a.
+
+Files, each followed by its SHA-256. The first 15 are the admitted ones. The hash of
+write_stub_replies.py, which holds the stub answers and no story text, was added to this
+record after admission:
+export/index.json
+    sha256 0e381a6f30c6097d060c317e7b9a70c5f69ef3d27d456d782501a3782789ce06
+export/manifest.json
+    sha256 0f1482f857d00a0ed1a46613d5dea88087a6b915d2dec4a10f8c75941cad8721
+export/parts.json
+    sha256 45c2092af52630f99a8a3f4ead15e9131c37fbce48640f8e06a296a8e9311e1f
+export/session-0.json
+    sha256 74b1c7c8dd94845ca7d5e59769d8aeeff27a43c14a59d883d53553cf14962231
+export/session-1.json
+    sha256 f557d724884cdb6b37f114a60b842dca05da59b6451850dabd2e89bae9cf208c
+export/session-2.json
+    sha256 51968093f2ee4bcb32351b8429156563ca1bba2a31f143ec1b19701bdf223cd2
+export/source.csv
+    sha256 2eb65e33bd20d45478fcd9d8d10663c177a10f18865cebd9c2c1812c4372cf07
+cache/2157b72dcc923161ed41b6fb752f7361f7badbe0335ebd0673189cc5e9322b7f.json
+    sha256 8de127b579d16197a049dab86560c286b328cf2d547af0eae4882a8de9520f70
+cache/36a2e0bb6e8d251785068398012a21ee7276d4681693e7a898245ee7255f1cb4.json
+    sha256 81ee8435a06f18f067d47a4f85f9d85bbe368b17d8b2dae2ba228419dce99d35
+cache/4d9adec8e988f1794a33d5d31c431b85435f9fcd21196e4a8db307d138b20ccc.json
+    sha256 64c64ad572cf59def06edfb300d30cf43119f3f3854b5f44790e5d182b81d239
+cache/57346852191cf49e12e11c96d6fed3129c0f2fb0f74f122b31b4116e1dce278b.json
+    sha256 e1925d802c81dce12b273553115e93d980f83d5e7be6a5681e24ed630763e5a3
+cache/bf98e98df3bfd456fece4274ac0b3e432fd9decfc8709957c57d51ecee71f523.json
+    sha256 1be3eb6d85d843b6b127f49fd2a1dbc402be33b1798493204df63ef8bc441f42
+cache/c3c9958e31a1ea968745c7815235fec6842f0e62318d5feb8d7fe685dce882e4.json
+    sha256 b03e4187583e86aaceb0321da58d973fad0afbe5ec1b7e47d26d80e4fbdb857a
+cache/d4d2cbe3cad93eba6f1962e91e7c715e33b2c267834e84a05b71584d95a7c4ae.json
+    sha256 ac27013bd134662197b28446622de9170bad64058576912e5f8933e5cb024ccc
+cache/f795e85e3951e64b2f78fffe3adba57743242f5300b92bb01cd013d3b7d432c7.json
+    sha256 c56b85b2dd25701de81b217d3aa3e470f377485775fb095900f29abdf31b9e07
+write_stub_replies.py
+    sha256 e8deaab1da9ab1cc17f001167b8097520518ead3359a7dcd6c823fb0dbd20d3b

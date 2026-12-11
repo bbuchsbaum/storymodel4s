@@ -1,0 +1,22 @@
+Text admission record for the files in this directory
+(docs/design/story-text-admission-checklist.md).
+
+Source:        Project-authored synthetic study, 2026, Toronto, Canada: the unit texts, source
+               rows and stub replies written in DetailBundleSuite.scala ("the red kite rose over
+               the hill", "a kite in the wind" and the like), as its header records. No
+               narrator, collector or published edition.
+Basis:         Original project text under the repository's Apache-2.0 licence. No
+               public-domain claim is needed.
+Modifications: None. synthetic.bundle.json is the exact output of agentStudyBundle with a
+               detail export (StudyExecution.legacy) on that study, as the suite regenerates it.
+Participants:  None. Synthetic recall, participant "p", session "trial".
+Tradition:     None; no oral-tradition or community material.
+Replies:       Hand-written stub output, not model output; no model was called. One chunk's
+               first stub reply now has the invented words "Here are the atoms:" before its
+               object; its retry is the same object alone.
+Admitted by:   independent reviewer, 2026-12-10, checked against synthetic.bundle.json SHA-256
+               ab983fb29591b1ccd598434b6f2757c8fa057d1731bd2a956a2e8875ecc590e7; it differs from
+               the 860433dc... bundle only in units 17 and 18, reason "no-accepted-try" to
+               "chunk:not-json". Texts unchanged.
+               Previously admitted by an independent reviewer, 2026-12-10, at SHA-256
+               860433dc07845de974a598f599670c6fdfcc0ca470353a7ceaef1874fd217b64.

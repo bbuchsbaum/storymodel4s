@@ -28,6 +28,8 @@ Mote holds current status (`mote ready`). Documents hold direction and decisions
 - **Evidence.** [EVIDENCE.md](EVIDENCE.md). Its proof-of-fix and gate-running rules bind all
   work; since 2026-11-08 its pre-registration and ledger rules apply to held-out validation only.
 - **User guides.**
+  - [guide/preview-quickstart.md](guide/preview-quickstart.md): from install to a verified
+    table, offline on a synthetic study, then live on your own
   - [guide/](guide/): the mapping facade, study inputs, study workspaces and imaging
   - [guides/video-source.md](guides/video-source.md)
   - [workflows/offline-text-source.md](workflows/offline-text-source.md)

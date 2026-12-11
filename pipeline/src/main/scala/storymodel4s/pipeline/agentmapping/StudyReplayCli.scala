@@ -221,6 +221,14 @@ object StudyExport:
   /** Whether a protocol answers with a time, and so needs the export's clip clock. */
   def timed(index: Index): Boolean = index.protocol == StudyReplay.ReplyProtocol.StrictChunkedTime
 
+  /** The export's protocol as one a scene-mapping command may read, or the reason it may not. Every
+    * command that reads scene judgements asks this before it reads a session.
+    */
+  def sceneProtocol(
+      index: Index
+  ): Either[StudyReplay.ReplyProtocol.NotSceneMapping, StudyReplay.ReplyProtocol.Scene] =
+    StudyReplay.ReplyProtocol.scene(index.protocol)
+
   /** The seconds one tick lasts in each part of a parts file. */
   def partScales(parts: Array[Byte]): Either[String, Map[String, SceneIntervals.Exact]] =
     io.circe.jawn
@@ -342,6 +350,16 @@ object StudyExport:
   def session(dir: Path, entry: Entry, transcript: Boolean = false): Either[String, Session] =
     json(dir.resolve(entry.file)).flatMap(parseSession(_, entry, transcript))
 
+/** How a study command gives up. Why a value: a command is handed its refusal, which takes the
+  * reason and does not return, so the same command body runs under a launcher, which must end the
+  * process, and under a caller that must go on and see the reason.
+  */
+private[agentmapping] object StudyCommand:
+  /** The launchers' refusal: print the reason and end the process with status 2. */
+  def exit(reason: String): Nothing =
+    System.err.println(s"refused: $reason")
+    sys.exit(2)
+
 /** CLI: `agentStudyReplay EXPORT_DIR RECORDINGS_DIR PROVIDER OUTPUT_DIR`.
   *
   * Replays every participant-session of an exported study from text-exchange recordings, with no
@@ -356,18 +374,24 @@ object StudyExport:
     provider: String,
     outputDir: String
 ): scala.Unit =
-  def refuse(msg: String): Nothing =
-    System.err.println(s"refused: $msg")
-    sys.exit(2)
+  agentStudyReplayOr(StudyCommand.exit)(exportDir, recordingsDir, provider, outputDir)
+
+/** `agentStudyReplay` with its refusal supplied; see `StudyCommand`. */
+private[agentmapping] def agentStudyReplayOr(refuse: String => Nothing)(
+    exportDir: String,
+    recordingsDir: String,
+    provider: String,
+    outputDir: String
+): scala.Unit =
   val out = Path.of(outputDir)
   if Files.exists(out) then refuse("output directory exists")
   val dir = Path.of(exportDir)
   val index = StudyExport.index(dir).fold(refuse, identity)
+  val protocol = StudyExport.sceneProtocol(index).fold(r => refuse(r.message), identity)
   if index.transcriptSource.isDefined then
     refuse("transcript exports use agentStudyBundle or agentStudyExecute")
   if StudyExport.timed(index) then
     refuse("this condition answers with a time; use agentStudyBundle, which reads its clip clock")
-  val protocol = index.protocol
   val recordings = Recordings.open(Path.of(recordingsDir)).fold(e => refuse(e.message), identity)
   def suffix(n: Int): String =
     if n == 0 then "" else index.retrySuffix.replace("{attempt}", n.toString)
@@ -441,9 +465,24 @@ object StudyExport:
     provider: String,
     outputFile: String
 ): scala.Unit =
-  def refuse(msg: String): Nothing =
-    System.err.println(s"refused: $msg")
-    sys.exit(2)
+  agentStudyRecordsOr(StudyCommand.exit)(
+    sourceCsv,
+    partsJson,
+    exportDir,
+    recordingsDir,
+    provider,
+    outputFile
+  )
+
+/** `agentStudyRecords` with its refusal supplied; see `StudyCommand`. */
+private[agentmapping] def agentStudyRecordsOr(refuse: String => Nothing)(
+    sourceCsv: String,
+    partsJson: String,
+    exportDir: String,
+    recordingsDir: String,
+    provider: String,
+    outputFile: String
+): scala.Unit =
   val out = Path.of(outputFile)
   if Files.exists(out) then refuse("output exists")
   def bytes(p: String): Array[Byte] =
@@ -454,6 +493,7 @@ object StudyExport:
     .fold(r => refuse(s"source: $r"), identity)
   val dir = Path.of(exportDir)
   val index = StudyExport.index(dir).fold(refuse, identity)
+  val protocol = StudyExport.sceneProtocol(index).fold(r => refuse(r.message), identity)
   if index.transcriptSource.isDefined then
     refuse("transcript exports use agentStudyBundle or agentStudyExecute")
   if StudyExport.timed(index) then
@@ -476,7 +516,7 @@ object StudyExport:
       .session(
         s.units,
         s.chunks,
-        index.protocol,
+        protocol,
         index.attempts,
         suffix,
         line,
@@ -500,7 +540,7 @@ object StudyExport:
       )
     val perField = fields.map { field =>
       val judgements =
-        replies.map((_, r) => StudyRecord.judge(view, index.protocol, r, field, None))
+        replies.map((_, r) => StudyRecord.judge(view, protocol, r, field, None))
       val policy = StudyRecord.policy(index.condition.recorded, index.protocolName, field)
       val record = StudyRecord
         .record(field, index.condition, policy, recall, view, producer, judgements)
@@ -540,12 +580,14 @@ object StudyExport:
       doc.hcursor.downField("judgements").focus.fold("")(_.noSpaces)
   )
 
-/** CLI: `agentStudyBundle SOURCE_CSV PARTS_JSON EXPORT_DIR RECORDINGS_DIR PROVIDER OUTPUT_DIR`.
+/** CLI: `agentStudyBundle SOURCE_CSV PARTS_JSON EXPORT_DIR RECORDINGS_DIR PROVIDER OUTPUT_DIR
+  * [DETAIL_EXPORT]`.
   *
   * Replays every participant-session of an exported study, with no model client, and writes one
-  * bundle per participant-session (see `StudyBundle`). Each bundle is read back and re-checked
-  * before the command reports. Bundles hold source text and unit ids; keep the output outside the
-  * repository.
+  * bundle per participant-session (see `StudyBundle`). With `DETAIL_EXPORT`, a detail export of the
+  * same study whose replies are in the same recordings, each bundle also carries its session's
+  * detail block (see `DetailBundle`). Each bundle is read back and re-checked before the command
+  * reports. Bundles hold source text and unit ids; keep the output outside the repository.
   */
 @main def agentStudyBundle(
     sourceCsv: String,
@@ -553,8 +595,15 @@ object StudyExport:
     exportDir: String,
     recordingsDir: String,
     provider: String,
-    outputDir: String
+    outputDir: String,
+    detailExport: String*
 ): scala.Unit =
+  if detailExport.size > 1 then
+    System.err.println(
+      "usage: agentStudyBundle SOURCE_CSV PARTS_JSON EXPORT_DIR RECORDINGS_DIR PROVIDER " +
+        "OUTPUT_DIR [DETAIL_EXPORT]"
+    )
+    sys.exit(2)
   val count = StudyExecution
     .legacy(
       Path.of(sourceCsv),
@@ -562,7 +611,8 @@ object StudyExport:
       Path.of(exportDir),
       Path.of(recordingsDir),
       provider,
-      Path.of(outputDir)
+      Path.of(outputDir),
+      detailExport.headOption.map(Path.of(_))
     )
     .fold(
       reason => { System.err.println(s"refused: $reason"); sys.exit(2) },

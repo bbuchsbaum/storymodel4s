@@ -2,7 +2,8 @@
 
 **Status:** Accepted — owner decisions of 2026-11-16 (direction) and 2026-12-10 (placement of
 the account types, response frequency and producer wire). ADR 0031 decides held level. The
-account's runtime types are not yet implemented.
+account's runtime types are not yet implemented, except the recall detail atom and its
+inventory, which exist in `recall/detail.scala`.
 
 **Tracker:** bd-01M7J5Q5A9GXDK69JMZ2Q0FP7E. The measurement planning contract merged on main at
 cb1a0b97a. The owner accepted the separation of content, fidelity and analysis, distinct-claim
@@ -103,8 +104,9 @@ This ADR left four choices open on 2026-11-16.
 held-level allocation and the placement of reference measures. The owner decided the rest on
 2026-12-10: the placement of the account types, the response frequency and the producer wire.
 They bind the DL1-DL4 and contract implementation. ADR 0031's reference measures and onset
-projection already exist in `align`. The account types below do not exist yet; each lands with
-the slice that implements it.
+projection already exist in `align`. The account types below do not exist yet, except the recall
+detail atom and its inventory (`recall/detail.scala`); each lands with the slice that implements
+it.
 
 ### Type placement (owner, 2026-12-10)
 
@@ -179,6 +181,26 @@ Rejected: waiting for the NMP profile before any detail output, and a third toke
 Gist-detail coverage credit keeps the initial policy, reported separately with no default
 credit, until a severity rule is decided. No human pilot or scientific validation is implied by
 these decisions.
+
+**Proposed by the implementing agent on 2026-12-10; not yet ruled by the owner.**
+(1) An atom's discourse is always stated: `Content`, `Function(f)` or `Repetition(earlier span)`;
+rejected: an `Option` field, whose `None` could also mean "not assessed". (2) A `Discourse`-kind
+atom's address is derived as `MemoryAddress.Discourse(f)` and no other kind has one; rejected: one
+asserted independently of kind. (3) A repetition names an earlier unit and span, joined to atoms
+on read; rejected: citing a `DetailId`, which no single reply can state.
+
+**Proposed by the implementing agent on 2026-12-11; not yet ruled by the owner.**
+(4) One total map (`DetailTokens`) turns wire tokens into recall types. Kind `discourse` goes
+with address `telling` only, whose address is derived from the function; an episode address with
+a non-content function keeps the episode, and the atom's `DetailDiscourse` carries the function.
+Rejected: routing such an atom to `MemoryAddress.Discourse`, which would erase its episode.
+(5) `target` names the session's target episode, derived from participant, session and units
+hash, since a detail export records no source; `other`, `extended` and `repeated` name one
+unidentified episode per mention, derived from segmentation, unit, scope and span. Equal ids
+are the only sameness claimed; unequal target ids do not mean different episodes, since two
+sessions recalling one film get unequal ids until the export records the source (follow-up
+filed). Rejected: one shared episode per scope, which would assert that unrelated mentions are
+one episode.
 
 The [synthetic rescore](../design/detail-coding/synthetic-worked-example.md) illustrates two
 analyses of one unchanged detail account. It is a policy witness, not a human coding result.
