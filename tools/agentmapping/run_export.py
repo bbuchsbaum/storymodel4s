@@ -52,7 +52,9 @@ result, not a failure of the run. Replies recorded before a failure stay in the 
 import argparse
 import hashlib
 import json
+import math
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -69,6 +71,8 @@ SCHEMAS = (
 RECEIPT_SCHEMA = "storymodel4s.agentmapping.run-export-receipt/v1"
 # The provider label the Scala import gives these records (TextExchange.SubscriptionCliProvider).
 PROVIDER = "claude-code-cli"
+# The largest token count the import reads (a Scala Long).
+LONG_MAX = 2**63 - 1
 
 
 class ExportError(ValueError):
@@ -168,20 +172,61 @@ def accepted(text):
     return isinstance(units, list)
 
 
+def finite(doc):
+    """Whether every number in a parsed JSON document is finite.
+
+    The Scala reader refuses `NaN` and `Infinity` anywhere in a record; Python's takes them,
+    and reads a number too large for a double as an infinity. The walk keeps its own stack, so
+    a deeply nested document cannot exhaust Python's.
+    """
+    stack = [doc]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, float) and not math.isfinite(value):
+            return False
+        if isinstance(value, dict):
+            stack.extend(value.values())
+        elif isinstance(value, list):
+            stack.extend(value)
+    return True
+
+
 def import_refusal(record):
-    """Why `agentHarnessImport` would refuse a cache record, or None (`HarnessCacheImport`)."""
+    """Why `agentHarnessImport` would refuse a cache record, or None.
+
+    Rule by rule as `HarnessCacheImport.record` (provider-agent's `TextExchange.scala`) reads a
+    record, after its parse, which refuses `NaN` and `Infinity`: `model` a string; `systemSha`
+    and `promptSha` each 64 lowercase hexadecimal digits; `result` a string; `seconds` a number
+    that is finite as a double and not negative; `usage.input_tokens` and
+    `usage.output_tokens` each a whole number from 0 to the largest Long. Where the readers
+    differ this is the stricter: a number given as a string, a count written as `1.0` and a
+    non-finite number in a field the import does not read are refused here and taken there.
+    """
     if not isinstance(record, dict):
         return "it is not an object"
+    if not finite(record):
+        return "it holds a number that is not finite"
+    if not isinstance(record.get("model"), str):
+        return "it names no model"
+    for name in ("systemSha", "promptSha"):
+        value = record.get(name)
+        if not (isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value)):
+            return f"its {name} is not 64 lowercase hexadecimal digits"
     if not isinstance(record.get("result"), str):
         return "it has no reply text"
     seconds = record.get("seconds")
     timed = isinstance(seconds, (int, float)) and not isinstance(seconds, bool)
-    if not (timed and 0 <= seconds < float("inf")):
+    try:
+        # The import reads it as a double: an integer too large for one is an infinity there.
+        timed = timed and math.isfinite(float(seconds)) and seconds >= 0
+    except OverflowError:
+        timed = False
+    if not timed:
         return "it has no duration"
     usage = record.get("usage")
     for name in ("input_tokens", "output_tokens"):
         count = usage.get(name) if isinstance(usage, dict) else None
-        if not (is_int(count) and count >= 0):
+        if not (is_int(count) and 0 <= count <= LONG_MAX):
             return f"its usage has no {name} count"
     return None
 
