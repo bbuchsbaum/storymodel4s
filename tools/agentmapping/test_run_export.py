@@ -432,23 +432,80 @@ class Records(Driver):
             self.assertGreaterEqual(record["seconds"], 0)
 
     def test_what_the_import_requires_of_a_record(self):
-        good = {"result": "x", "seconds": 0.5}
-        good["usage"] = {"input_tokens": 1, "output_tokens": 0}
+        good = {"model": "m", "systemSha": "0" * 64, "promptSha": "ab" * 32}
+        good.update(result="x", seconds=0.5)
+        good["usage"] = {"input_tokens": 1, "output_tokens": 2**63 - 1}
         self.assertIsNone(run_export.import_refusal(good))
         for change in (
+            {"model": None},
+            {"model": 1},
+            {"systemSha": None},
+            {"systemSha": "0" * 63},
+            {"systemSha": "0" * 65},
+            {"systemSha": "A" * 64},
+            {"promptSha": "g" * 64},
+            {"promptSha": "0" * 64 + "\n"},
             {"result": None},
             {"seconds": -0.1},
             {"seconds": float("inf")},
+            {"seconds": float("nan")},
+            {"seconds": 10**400},
             {"seconds": True},
             {"usage": None},
             {"usage": {"input_tokens": 1}},
             {"usage": {"input_tokens": 1.5, "output_tokens": 1}},
             {"usage": {"input_tokens": True, "output_tokens": 1}},
+            {"usage": {"input_tokens": -1, "output_tokens": 1}},
+            {"usage": {"input_tokens": 1, "output_tokens": 2**63}},
+            {"cliVersion": float("nan")},
+            {"modelUsage": [float("-inf")]},
+            {"usage": {"input_tokens": 1, "output_tokens": 1, "other": [float("inf")]}},
         ):
             self.assertIsNotNone(
                 run_export.import_refusal(dict(good, **change)), change
             )
         self.assertIsNotNone(run_export.import_refusal([good]))
+
+    def test_the_import_refusals_name_each_rule(self):
+        good = {"model": "m", "systemSha": "0" * 64, "promptSha": "0" * 64}
+        good.update(
+            result="x", seconds=1, usage={"input_tokens": 0, "output_tokens": 0}
+        )
+        said = {
+            "model": "it names no model",
+            "systemSha": "its systemSha is not 64 lowercase hexadecimal digits",
+            "promptSha": "its promptSha is not 64 lowercase hexadecimal digits",
+            "result": "it has no reply text",
+            "seconds": "it has no duration",
+        }
+        found = {
+            field: run_export.import_refusal(
+                {k: v for k, v in good.items() if k != field}
+            )
+            for field in said
+        }
+        found["nan"] = run_export.import_refusal(dict(good, extra=float("nan")))
+        said["nan"] = "it holds a number that is not finite"
+        self.assertEqual(found, said)
+
+    def test_a_recorded_record_with_a_non_finite_number_stops_the_run(self):
+        self.stub()
+        self.drive()
+        name = sorted(self.records())[0]
+        path = os.path.join(self.cache, name)
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text[:-1] + ', "extra": NaN}')
+        code, _, err = self.drive()
+        self.assertEqual(
+            (code, err),
+            (
+                1,
+                f"failed: the record {name} is unusable: it holds a number that is "
+                "not finite\n",
+            ),
+        )
 
 
 class ScalaFixture(Driver):
