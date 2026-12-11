@@ -35,7 +35,7 @@ What the 279 development errors look like:
   points.
 
 FilmFestival first-session referent agreement in the full transfer run is 86.9%
-(2,029/2,335, 15 people). The outside review rescored the preview pack's first sessions at
+(2,029/2,335, 15 people). The outside review reports the preview pack's first sessions at
 87.8% (1,318/1,501); that figure is the review's and has not been re-derived here.
 
 Tried before and not repeated here: an order prior lowered participant-average exact agreement
@@ -45,9 +45,9 @@ here).
 
 ## Data and their roles
 
-- **Development and tuning:** Sherlock development (NN03-08, 11, 13, 15-17; NN05 has no gold)
-  and FilmFestival (all 20 participants since the owner's release of 2026-12-11; scene gold
-  exists for 19 sessions).
+- **Development (split into tuning and checking sides below):** Sherlock development (NN03-08, 11,
+  13, 15-17; NN05 has no gold) and FilmFestival (all 20 participants since the owner's release of
+  2026-12-11; scene gold exists for 19 sessions).
 - **Checking side:** each dataset's participants are split once by a hash recorded in the
   harness, keeping each person's sessions together. The incumbent prompt and the error
   figures above were made on all development participants, so the checking side is not
@@ -66,13 +66,14 @@ The six participants reserved in `data/study/recall-to-video/partition.json` (NN
 12, 14) were mapped in November, and five with usable gold were scored once under
 `docs/plans/2026-11-08-untouched-read-protocol.md`. That result stands for its frozen mapper.
 
-On 2026-12-11, a scratch analysis requested for this plan read those five participants'
-saved outputs, gold and frozen unit timings, and computed: re-scored exact agreement; error
-distance classes and direction; span-aware and multi-scene agreement; narrative-versus-referent
-and referent agreement; accuracy on short gold intervals; per-scene confusion pairs; ceilings
-(either field, span-aware, within one); distance to gold boundaries; alternative coverage;
-confidence ranking and selective accuracy; participant summaries; and a positional baseline by
-film time and scene index. No recall text was shown. For any revised mapper these participants are
+On 2026-12-11, a scratch analysis requested for this plan read those five participants' saved
+outputs, gold and frozen unit timings, and computed: re-scored exact agreement; error distance
+classes and direction; span-aware and multi-scene agreement; narrative-versus-referent and referent
+agreement; accuracy on short gold intervals; per-scene error counts and confusion pairs; whether
+errors match the adjacent gold interval; accuracy by confidence band; ceilings (either field,
+span-aware, within one); distance to gold boundaries; alternative coverage; confidence ranking and
+selective accuracy; participant summaries; and a positional baseline (exact and within one) by film
+time and scene index. No recall text was shown. For any revised mapper these participants are
 therefore previously evaluated and subsequently inspected. Their figures are not used for any
 development decision, and they cannot support a held-out claim about a revised mapper.
 
@@ -96,21 +97,25 @@ development decision, and they cannot support a held-out claim about a revised m
    elsewhere; keep revisits and non-contiguous references. Score onset agreement as before; for
    multi-scene output score endpoints or the scene set and report excess scenes, so a broad
    answer cannot earn overlap credit cheaply.
-4. **Experiment B: a second look at uncertain units.** Re-ask units below confidence 0.8 (431
-   on development: 159 wrong, 272 right). Give the second reader the opening clause and the
-   distinguishing source rows of each candidate, and let it keep the original answer or say
-   the evidence is insufficient. Count corrections and regressions separately. Reaching 85%
-   pooled exact needs 55 net corrections; that is the target, not a forecast.
+4. **Experiment B: a second look at uncertain units.** Re-ask units below confidence 0.8 (on all
+   development, 431 units: 159 wrong, 272 right; the tuning side holds about half). Give the second
+   reader the opening clause and the distinguishing source rows of each candidate, and let it keep
+   the original answer or say the evidence is insufficient. Count corrections and regressions
+   separately. On all development, reaching 85% pooled exact would need 55 net corrections; the
+   tuning-side target is the same rate on its own units. It is a target, not a forecast.
 5. **Owner review, only if steps 2-4 leave a question the owner's judgement can settle.** A
    small pilot first. Mix disagreements with randomly sampled agreements, ask for the opening
    scene before showing candidates, and allow "both", "neither" and "unclear".
 6. **Freeze and compare once.** Build one challenger from what helped on the tuning side.
    Score it against the incumbent on the checking side with fresh caches and matched runs of
    both, on Sherlock and FilmFestival. Adopt it only if, on both datasets, participant-average
-   exact agreement rises by at least one point and a paired bootstrap over participants (units
-   resampled within each person) gives a 95% interval above zero, and accuracy at 50% and 80%
-   coverage is no worse. Coverage ranks units by the chosen scene's probability, ties broken
-   by recall order.
+   exact agreement rises by at least one point, no more than one checking participant gets
+   worse, and pooled accuracy at 50% and 80% coverage does not fall by more than one point.
+   With about five Sherlock checking participants, a participant-level bootstrap or sign test
+   is reported as a decision aid, not as a 95% guarantee. Coverage ranks units by the chosen
+   scene's probability among the mapper's alternatives (for a multi-scene answer, its
+   onset scene's), ties broken by recall order. Experiment B's threshold uses the raw
+   confidence the incumbent reports.
 7. **Ship.** If adopted, rerun Sherlock and all 20 FilmFestival participants live with the
    challenger, rebuild milestone 1's packs from it, and write an evidence record with counts
    and hashes only. If not, milestone 1 ships the incumbent and the record says why.
