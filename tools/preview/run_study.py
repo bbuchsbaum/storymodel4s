@@ -122,10 +122,10 @@ in a new temporary directory, and compares what it made with SAVED byte for byte
 `tools/agentmapping/compare_bundles.py`. It writes nothing in SAVED or in PACK. The pack must
 be named: the receipt identifies the pack's export by checksums, not by where it is.
 
-1. SAVED must hold a receipt (`storymodel4s.preview.run-study-receipt/v1`), so a run that did
-   not complete is refused. The pack is checked as a run checks it (step 1 above), and its
-   export must be the one the receipt names: the model, the provider, the export's schema
-   and condition, and the checksums of `index.json`, `source.csv` and `parts.json`. Every
+1. SAVED must hold a receipt (`storymodel4s.preview.run-study-receipt/v1`), a `bundles/`
+   directory and `units.tsv`, so a run that did not complete is refused. The pack is
+   checked as a run checks it (step 1 above), and its export must be the one the receipt
+   names: the model, the provider, the export's schema and condition, and the checksums of `index.json`, `source.csv` and `parts.json`. Every
    reply the replay reads must be recorded, as with `--offline`. Otherwise it refuses, says
    what differs, and starts nothing.
 2. The run is made as `PACK OUT --offline` makes it, into the temporary directory, so no
@@ -138,11 +138,17 @@ be named: the receipt identifies the pack's export by checksums, not by where it
    checksum of the replies: a reply that was changed shows as the bundle, the table and the
    receipt it changes.
 4. A difference is said on standard error, one line each, by session and, where it is in a
-   unit, by unit number, with the names of the fields or columns that differ. No text and no
-   value is quoted.
+   unit, by unit number, with the names of the fields or columns that differ. A field or
+   column is named only when it is one the bundle, the table or the receipt is known to
+   have; any other is said as "unnamed". No text and no value is quoted.
 
-The temporary directory is removed, unless the run failed part-way: then it is kept, the
-message names it, and it holds `sbt.log` and the imported replies (see above). Exit status of
+What it reproduces is the saved run, findings included: a SAVED whose run exited 1 (a chunk
+with no reply that parsed, or an unresolved table row) is reproduced with exit 0, and the
+regenerated run's `finding:` lines still appear on standard error. The regenerated run's own
+lines are printed as a run prints them, but for its last (`done: ...`); its `sbt: log` line
+names a file in the temporary directory. That directory is removed, unless the run failed
+part-way: then it is kept, the message names it, and it holds `sbt.log` and the imported
+replies (see above). `--offline` and `--jobs` are refused with `--verify`. Exit status of
 `--verify`: 0 SAVED is reproduced; 1 a difference; 2 a refusal (as above, and SAVED is not a
 completed run, or the pack is not the one its receipt names); 3 a failure part-way.
 
@@ -701,10 +707,11 @@ def build(args, state):
     os.rename(stage, out)
     state["stage"] = None
 
-    say(
-        f"done: bundles={len(names)} rows={rows} calls={calls} "
-        f"offline={'yes' if args.offline else 'no'} out={out}"
-    )
+    if not getattr(args, "verifying", False):
+        say(
+            f"done: bundles={len(names)} rows={rows} calls={calls} "
+            f"offline={'yes' if args.offline else 'no'} out={out}"
+        )
     if receipt["failedChunks"]:
         where = "; ".join(
             f'{name_of(entry)} chunk {note["chunk"]}, units {note["lo"]}-{note["hi"]}'
@@ -723,6 +730,18 @@ def build(args, state):
 # the top and in each session, and what is printed rather than compared.
 VARYING = ("offline", "recordedBefore", "missingBefore", "modelCalls", "repository")
 VARYING_IN_SESSION = ("missingBefore",)
+# The names a receipt difference may give: the receipt's own fields, at the top, in a session
+# and of its checkout. Any other key is said as `unnamed`.
+RECEIPT_FIELDS = frozenset(
+    "schema offline model provider export prompts recordedBefore missingBefore modelCalls "
+    "exchanges retriedChunks failedChunks sessions table repository".split()
+)
+SESSION_FIELDS = frozenset(
+    "participant session prompts missingBefore retried failed bundle".split()
+)
+STATES = frozenset(
+    "git git-unreadable commit-file commit-file-unreadable no-git".split()
+)
 SIDES = ("SAVED", "the regenerated run")
 
 
@@ -787,7 +806,7 @@ def receipt_differences(saved, made):
         if key in VARYING or key == "sessions":
             continue
         if saved.get(key, None) != made.get(key, None):
-            name = compare_bundles.field_name(key)
+            name = compare_bundles.field_name(key, RECEIPT_FIELDS)
             found.append(
                 compare_bundles.difference("-", f"receipt field {name} differs")
             )
@@ -804,9 +823,11 @@ def receipt_differences(saved, made):
             continue
         keys = set(was) | set(now)
         fields = sorted(
-            compare_bundles.field_name(k)
-            for k in keys
-            if k not in VARYING_IN_SESSION and was.get(k) != now.get(k)
+            {
+                compare_bundles.field_name(k, SESSION_FIELDS)
+                for k in keys
+                if k not in VARYING_IN_SESSION and was.get(k) != now.get(k)
+            }
         )
         if fields:
             found.append(
@@ -822,7 +843,7 @@ def commit_said(receipt):
     checkout = receipt.get("repository")
     checkout = checkout if isinstance(checkout, dict) else {}
     commit, state = checkout.get("commit"), checkout.get("state")
-    state = compare_bundles.field_name(state) if state is not None else "none"
+    state = compare_bundles.field_name(state, STATES) if state is not None else "none"
     if isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40,64}", commit):
         dirty = " (dirty)" if checkout.get("dirty") else ""
         return f"{commit}{dirty}"
@@ -835,6 +856,10 @@ def verify(args, state):
     if any(ord(c) < 32 or ord(c) == 127 for c in pack + saved):
         raise Refusal("a path holds a control character")
     receipt = read_saved(saved)
+    if not os.path.isdir(os.path.join(saved, BUNDLES)):
+        raise Refusal(f"SAVED holds no {BUNDLES} directory: it is not a completed run")
+    if not os.path.isfile(os.path.join(saved, TABLE)):
+        raise Refusal(f"SAVED holds no {TABLE}: it is not a completed run")
     check_pack_against(receipt, pack)
     sbt_program(args.sbt)
     scratch = tempfile.mkdtemp(prefix="run-study-verify-")
@@ -842,7 +867,7 @@ def verify(args, state):
     try:
         out = os.path.join(scratch, "run")
         again = argparse.Namespace(
-            pack=pack, out=out, offline=True, jobs=1, sbt=args.sbt
+            pack=pack, out=out, offline=True, jobs=1, sbt=args.sbt, verifying=True
         )
         try:
             build(again, state)
@@ -854,7 +879,8 @@ def verify(args, state):
             raise
         with open(os.path.join(out, RECEIPT), encoding="utf-8") as handle:
             made = json.load(handle)
-        found = compare_bundles.compare(saved, out)
+        # SAVED's bundles and table, named here: neither is ever left out of the comparison.
+        found = compare_bundles.compare_runs(saved, out)
         found += receipt_differences(receipt, made)
         say(f"verify: SAVED was made at {commit_said(receipt)}")
         say(f"verify: this run was made at {commit_said(made)}")
@@ -892,7 +918,7 @@ def arguments(argv):
         help="make no model call: refuse if a reply is not recorded",
     )
     parser.add_argument(
-        "--jobs", type=int, default=4, help="prompts asked at once (default 4)"
+        "--jobs", type=int, default=None, help="prompts asked at once (default 4)"
     )
     parser.add_argument(
         "--sbt", metavar="CMD", help="the executable to run in place of sbt"
@@ -903,12 +929,16 @@ def arguments(argv):
         help="make the run SAVED holds again, offline, and compare it byte for byte",
     )
     args = parser.parse_args(argv)
-    if args.jobs <= 0:
+    if args.jobs is not None and args.jobs <= 0:
         parser.error("--jobs must be positive")
     if (args.out is None) == (args.verify is None):
         parser.error("name either OUT or --verify SAVED")
     if args.verify is not None and args.offline:
         parser.error("--verify is always offline; --offline is not needed")
+    if args.verify is not None and args.jobs is not None:
+        parser.error("--verify asks for nothing; --jobs does not apply")
+    if args.jobs is None:
+        args.jobs = 4
     return args
 
 

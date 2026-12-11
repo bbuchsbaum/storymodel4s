@@ -136,6 +136,14 @@ class Bundles(Runs):
         self.edit_bundle(self.b, lambda doc: doc.update({MARKER + " x": 1}))
         self.assertEqual(self.lines(), ["session p1_s1: bundle differs: unnamed"])
 
+    def test_a_planted_key_shaped_like_an_identifier_is_not_said(self):
+        self.edit_bundle(self.b, lambda doc: doc.update(PlantedKey=1))
+        self.assertEqual(self.lines(), ["session p1_s1: bundle differs: unnamed"])
+
+    def test_a_planted_unit_key_is_not_said(self):
+        self.edit_bundle(self.b, lambda doc: doc["units"][0].update(PlantedKey=1))
+        self.assertEqual(self.lines(), ["session p1_s1 unit 1: unit differs: unnamed"])
+
     def test_the_command_exits_1_with_one_line_per_difference(self):
         self.edit_bundle(self.b, lambda doc: doc["units"].pop())
         expected = "session p1_s1 unit 6: unit only in A\ndifferences: 1\n"
@@ -189,6 +197,11 @@ class NothingQuoted(Runs):
 
 
 class Refusals(Runs):
+    def test_a_run_and_a_directory_of_bundles_are_refused(self):
+        code, out, err = self.command(b=self.b / "bundles")
+        expected = "refused: one of A and B is a run's output and the other is not\n"
+        self.assertEqual((code, out, err), (2, "", expected))
+
     def test_a_side_that_is_not_a_directory_is_refused(self):
         code, out, err = self.command(b=self.root / "absent")
         expected = (2, "", "refused: A and B must both be directories\n")

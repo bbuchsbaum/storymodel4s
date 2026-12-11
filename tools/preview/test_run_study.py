@@ -1894,12 +1894,46 @@ class AlteredSavedRuns(Verifying):
         expected = ["difference: session other_trial: bundle only in SAVED"]
         self.assertEqual((done.returncode, self.differences(done)), (1, expected))
 
-    def test_a_missing_saved_table_is_a_difference(self):
+    def test_an_extra_session_in_the_saved_receipt_is_a_difference(self):
         self.save()
-        os.remove(self.saved / "units.tsv")
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["sessions"].append(receipt["sessions"][0])
+        write_json(self.saved / "receipt.json", receipt)
         done = self.verify()
-        expected = ["difference: session -: table only in the regenerated run"]
+        expected = ["difference: session -: receipt sessions differ in number"]
         self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_a_planted_receipt_field_is_not_named(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["sessions"][0]["plantedField"] = 1
+        receipt["plantedField"] = 1
+        write_json(self.saved / "receipt.json", receipt)
+        done = self.verify()
+        expected = [
+            "difference: session -: receipt field unnamed differs",
+            f"difference: session {SESSION}: receipt session differs: unnamed",
+        ]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_a_saved_run_with_findings_is_reproduced_with_exit_0(self):
+        text = stand_in_bundle(self.ws.export, condition="another-condition")
+        self.ws.sbt_plan["bundles"] = {BUNDLE: text}
+        self.assertEqual(self.ws.run("--offline", out=self.saved).returncode, 1)
+        done = self.verify()
+        findings = [
+            line for line in done.stderr.splitlines() if line.startswith("finding:")
+        ]
+        self.assertEqual((done.returncode, len(findings)), (0, 1))
+
+    def test_the_regenerated_runs_done_line_is_not_printed(self):
+        self.save()
+        said = [
+            line
+            for line in self.verify().stdout.splitlines()
+            if line.startswith("done:")
+        ]
+        self.assertEqual(said, [])
 
     def test_an_altered_receipt_count_is_a_difference(self):
         self.save()
@@ -2007,6 +2041,71 @@ class VerifyRefusals(Verifying):
         (self.ws.checkout / ".git").write_text("gitdir: /elsewhere/.git/worktrees/x\n")
         done = self.verify(sbt=False)
         self.assertEqual((done.returncode, len(self.ws.sbt_starts())), (2, 1))
+
+    def test_a_saved_run_with_no_table_is_refused(self):
+        self.save()
+        os.remove(self.saved / "units.tsv")
+        self.assertVerifyRefused(
+            self.verify(), "SAVED holds no units.tsv: it is not a completed run"
+        )
+
+    def test_a_saved_run_whose_bundles_are_not_in_bundles_is_refused(self):
+        """The bundles moved up into SAVED, and no table: never compared as identical."""
+        self.save()
+        os.rename(self.saved / "bundles" / BUNDLE, self.saved / BUNDLE)
+        os.rmdir(self.saved / "bundles")
+        os.remove(self.saved / "units.tsv")
+        self.assertVerifyRefused(
+            self.verify(), "SAVED holds no bundles directory: it is not a completed run"
+        )
+
+    def test_a_receipt_of_another_provider_is_refused(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["provider"] = "another-provider"
+        write_json(self.saved / "receipt.json", receipt)
+        self.assertVerifyRefused(
+            self.verify(),
+            "the pack is not the one SAVED's receipt names; these differ from the "
+            "receipt: provider",
+        )
+
+    def test_a_receipt_of_another_condition_is_refused(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["export"]["condition"] = "another-condition"
+        write_json(self.saved / "receipt.json", receipt)
+        self.assertVerifyRefused(
+            self.verify(),
+            "the pack is not the one SAVED's receipt names; these differ from the "
+            "receipt: export condition",
+        )
+
+    def test_a_saved_path_that_holds_a_control_character_is_refused(self):
+        self.save()
+        odd = self.ws.root / "sa\tved"
+        os.rename(self.saved, odd)
+        self.assertVerifyRefused(
+            self.verify(saved=odd), "a path holds a control character"
+        )
+
+    def test_verify_with_offline_is_a_usage_error(self):
+        self.save()
+        done = self.ws.run("--offline", verify=self.saved)
+        said = "--verify is always offline; --offline is not needed"
+        self.assertEqual(
+            (done.returncode, said in done.stderr, len(self.ws.sbt_starts())),
+            (2, True, 1),
+        )
+
+    def test_verify_with_jobs_is_a_usage_error(self):
+        self.save()
+        done = self.ws.run("--jobs", "2", verify=self.saved)
+        said = "--verify asks for nothing; --jobs does not apply"
+        self.assertEqual(
+            (done.returncode, said in done.stderr, len(self.ws.sbt_starts())),
+            (2, True, 1),
+        )
 
     def test_out_and_verify_together_are_refused(self):
         self.save()

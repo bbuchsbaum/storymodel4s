@@ -4,21 +4,25 @@
 Usage:
     compare_bundles.py A B
 
-A and B are each a directory of bundles (`*.bundle.json`, one per participant-session, named
-PARTICIPANT_SESSION.bundle.json) or a run's output directory, as `tools/preview/run_study.py`
-writes one: its `bundles/` is compared, and its `units.tsv` too when both runs have one. A
-bundle file that only one side has is a difference, and so is a table that only one side has.
+A and B are both directories of bundles (`*.bundle.json`, one per participant-session, named
+PARTICIPANT_SESSION.bundle.json), or both a run's output directory, as
+`tools/preview/run_study.py` writes one: then their `bundles/` are compared, and their
+`units.tsv`. One of each is refused. A bundle file that only one side has is a difference, and
+so is a table that only one side has.
 
 Two files are the same only when their bytes are. Where they differ, the difference is said
 by session and, where it is in a unit, by the unit's number `u`, with the names of what
 differs in it: a bundle's top-level fields, or a unit's fields (`narrative`, `referent`,
 `extras`, ...); a table row's columns. Nothing is quoted from either side: no unit, prompt or
-reply text and no value, only the study's own names for its sessions, unit numbers, and field
-and column names. A session or unit name that is not one the study could have given (a file
-name, or a table cell, that is not an identifier) is said as "unnamed".
+reply text and no value, only the study's own names for its sessions, unit numbers, and the
+names of fields and columns. A field is named only when its name is one of the bundle's or
+the table's own (`BUNDLE_FIELDS`, `UNIT_FIELDS`, the table's columns); any other key is said
+as "unnamed", as is a session name that is not one the study could have given (a file name,
+or a table cell, that is not an identifier).
 
 Exit status: 0 when the two are identical; 1 when they differ (one line per difference on
-standard output); 2 for a refusal (A or B is not a directory).
+standard output); 2 for a refusal (A or B is not a directory, or one is a run's output and
+the other is not).
 
 `tools/agentmapping/compare_sherlock.py` compares the predictions of two bundle formats, which
 legitimately differ in bytes; this command asks whether two runs made the same files.
@@ -32,12 +36,23 @@ import re
 import sys
 
 import bundle_table
+import study_bundle
 
 SUFFIX = ".bundle.json"
 BUNDLES, TABLE = "bundles", "units.tsv"
 # The study's names for participants and sessions (bundle_table's NAME), joined by `_`.
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 UNNAMED = "unnamed"
+# The names a difference may give: a v2 bundle's top-level fields, a unit's, a table's columns.
+BUNDLE_FIELDS = frozenset(
+    ("schema", "provenance", "meaning", "interpretations", "units", "source", "recall")
+)
+UNIT_FIELDS = frozenset(study_bundle.RESERVED + ("extras",))
+COLUMNS = frozenset(name for name, _, _ in bundle_table.COLUMNS)
+
+
+class LayoutError(ValueError):
+    """A and B are not both directories of bundles, nor both runs' outputs."""
 
 
 def sha256_file(path):
@@ -98,15 +113,19 @@ def keyed_units(units):
 ABSENT = object()
 
 
-def field_name(key):
-    """A field's or column's name as it may be said: an identifier, or `unnamed`."""
-    return key if isinstance(key, str) and NAME.fullmatch(key) else UNNAMED
+def field_name(key, known):
+    """A field's or column's name as it may be said: one of `known`, or `unnamed`."""
+    return key if isinstance(key, str) and key in known else UNNAMED
 
 
-def changed_keys(a, b):
-    """The names of the keys whose values differ, one that either side lacks included."""
+def changed_keys(a, b, known):
+    """The names of the keys whose values differ, one that either side lacks included.
+
+    A key that is not in `known` is said as `unnamed`: a key is chosen by whoever wrote the
+    file, and could hold text.
+    """
     keys = [k for k in set(a) | set(b) if a.get(k, ABSENT) != b.get(k, ABSENT)]
-    return sorted({field_name(k) for k in keys})
+    return sorted({field_name(k, known) for k in keys})
 
 
 def bundle_differences(session, path_a, path_b):
@@ -119,7 +138,7 @@ def bundle_differences(session, path_a, path_b):
     if a == b:
         return [difference(session, "bundle differs in its bytes only")]
     found = []
-    parts = [k for k in changed_keys(a, b) if k != "units"]
+    parts = [k for k in changed_keys(a, b, BUNDLE_FIELDS) if k != "units"]
     units_a, units_b = keyed_units(a.get("units")), keyed_units(b.get("units"))
     if a.get("units") != b.get("units"):
         if units_a is None or units_b is None:
@@ -132,7 +151,11 @@ def bundle_differences(session, path_a, path_b):
                     found.append(difference(session, "unit only in {B}", u))
                 elif units_a[u] != units_b[u]:
                     left, right = units_a[u], units_b[u]
-                    fields = changed_keys(left, right) if isinstance(left, dict) else []
+                    fields = (
+                        changed_keys(left, right, UNIT_FIELDS)
+                        if isinstance(left, dict) and isinstance(right, dict)
+                        else []
+                    )
                     found.append(difference(session, "unit differs", u, fields))
             # The order of the units both sides have: one that only one side has is said above.
             both = set(units_a) & set(units_b)
@@ -211,7 +234,7 @@ def compare_tables(a, b):
             found.append(difference(session, "table rows differ in number", u))
         else:
             fields = sorted(
-                {k for x, y in zip(left, right) for k in changed_keys(x, y)}
+                {k for x, y in zip(left, right) for k in changed_keys(x, y, COLUMNS)}
             )
             found.append(difference(session, "table row differs", u, fields))
     if not found:
@@ -219,20 +242,24 @@ def compare_tables(a, b):
     return found
 
 
+def compare_runs(a, b):
+    """Every difference between two runs' outputs: their `bundles/` and their `units.tsv`."""
+    found = compare_directories(os.path.join(a, BUNDLES), os.path.join(b, BUNDLES))
+    return found + compare_tables(os.path.join(a, TABLE), os.path.join(b, TABLE))
+
+
 def compare(a, b):
-    """Every difference between two runs' outputs, or two directories of bundles."""
+    """Every difference between two runs' outputs, or between two directories of bundles.
 
-    def layout(directory):
-        inner = os.path.join(directory, BUNDLES)
-        if os.path.isdir(inner):
-            return inner, os.path.join(directory, TABLE)
-        return directory, None
-
-    (bundles_a, table_a), (bundles_b, table_b) = layout(a), layout(b)
-    found = compare_directories(bundles_a, bundles_b)
-    if table_a is not None and table_b is not None:
-        found += compare_tables(table_a, table_b)
-    return found
+    Both must be the one or both the other: a run's output compared as a directory of bundles
+    would leave its table out.
+    """
+    runs = [os.path.isdir(os.path.join(d, BUNDLES)) for d in (a, b)]
+    if runs == [True, True]:
+        return compare_runs(a, b)
+    if runs == [False, False]:
+        return compare_directories(a, b)
+    raise LayoutError("one of A and B is a run's output and the other is not")
 
 
 def main(argv=None):
@@ -250,6 +277,9 @@ def main(argv=None):
             return 2
     try:
         found = compare(args.a, args.b)
+    except LayoutError as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 2
     except OSError as error:
         print(
             f"refused: a file cannot be read ({type(error).__name__})", file=sys.stderr
