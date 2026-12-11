@@ -116,3 +116,8 @@ manifest state is `completed`.
   development is the owner's decision and is not made here.
 - The numbers were read from the run's output, not re-derived. A check that recomputes them
   from the saved accounts would open the sealed rows again and was not done.
+
+## Owner ruling, 2026-12-11
+
+The owner released the six participants for development use. They can no longer serve as
+held-out data for any claim.
