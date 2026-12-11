@@ -40,7 +40,13 @@ import study_bundle  # noqa: E402
 import subscription_cli as client  # noqa: E402
 
 FIXTURE = REPO / "pipeline/src/test/resources/agentmapping/run-export"
-TOOLS = ("run_export", "subscription_cli", "bundle_table", "study_bundle")
+TOOLS = (
+    "run_export",
+    "subscription_cli",
+    "bundle_table",
+    "study_bundle",
+    "compare_bundles",
+)
 MODEL = "synthetic-model"
 SESSION = "synthetic_trial"
 BUNDLE = f"{SESSION}.bundle.json"
@@ -103,8 +109,12 @@ It follows the plan that STUB_SBT_PLAN names: {"log": a file given one line per 
 bundle command's output}, and any of: "fail" ("import" or "bundle": that command ends the
 session with status 1, as a refusal does), "exit" (the status to end with after both
 commands), "skipRecordings" (the import writes nothing), "plantTable" (a file is left where
-the table goes), "makeOut" (OUT is made while the session runs).
+the table goes), "makeOut" (OUT is made while the session runs), "byRecordings" ({digest of
+the imported recordings, as `recordings_digest` makes it: {file name: text}}, the bundles
+written in place of "bundles" when the recordings have that digest, so that a bundle depends
+on the replies as the real command's does).
 """
+import hashlib
 import json
 import os
 import shutil
@@ -180,7 +190,13 @@ for task, main, *arguments in commands:
             print("[error] refused: an input is missing, or the output exists")
             sys.exit(1)
         os.makedirs(output)
-        for file, text in plan["bundles"].items():
+        digest = hashlib.sha256()
+        imported = os.listdir(recordings) if os.path.isdir(recordings) else []
+        for file in sorted(imported):
+            with open(os.path.join(recordings, file), "rb") as handle:
+                digest.update(file.encode() + b"\0" + handle.read() + b"\0")
+        bundles = plan.get("byRecordings", {}).get(digest.hexdigest(), plan["bundles"])
+        for file, text in bundles.items():
             with open(os.path.join(output, file), "w", encoding="utf-8") as handle:
                 handle.write(text)
         stage = os.path.dirname(output)
@@ -193,6 +209,14 @@ for task, main, *arguments in commands:
         sys.exit(1)
 sys.exit(plan.get("exit", 0))
 '''
+
+
+def recordings_digest(cache):
+    """The digest the stubbed sbt gives the recordings it imports from `cache`."""
+    digest = hashlib.sha256()
+    for path in sorted(pathlib.Path(cache).iterdir()):
+        digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()
 
 
 def sha(text):
@@ -424,6 +448,7 @@ class Workspace:
         self.sbt = executable(self.root / "stub-sbt", STUB_SBT)
         self.pack, self.out = self.root / "pack", self.root / "out"
         self.partial = self.root / "out.partial"
+        self.tmp = self.root / "tmp"
         shutil.copytree(FIXTURE / "export", self.pack / "export")
         shutil.copytree(FIXTURE / "cache", self.pack / "cache")
         self.export, self.cache = self.pack / "export", self.pack / "cache"
@@ -481,8 +506,12 @@ class Workspace:
         change(doc)
         write_json(self.export / name, doc)
 
-    def run(self, *extra, sbt=True, out=None, cwd=None):
-        """Run the script as typed, from `cwd`; the stubbed sbt is named unless `sbt` is False."""
+    def run(self, *extra, sbt=True, out=None, cwd=None, verify=None):
+        """Run the script as typed, from `cwd`; the stubbed sbt is named unless `sbt` is False.
+
+        With `verify`, the command checks the saved run there in place of making OUT, and its
+        temporary directory is made under `self.tmp`.
+        """
         write_json(self.root / "sbt-plan.json", self.sbt_plan)
         write_json(self.root / "client-plan.json", self.client_plan)
         env = {k: v for k, v in os.environ.items() if k not in client.ROUTING_VARIABLES}
@@ -493,6 +522,16 @@ class Workspace:
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env.update(self.variables)
         argv = [sys.executable, str(self.script), str(self.pack), str(out or self.out)]
+        if verify is not None:
+            self.tmp.mkdir(exist_ok=True)
+            env["TMPDIR"] = str(self.tmp)
+            argv = [
+                sys.executable,
+                str(self.script),
+                str(self.pack),
+                "--verify",
+                str(verify),
+            ]
         argv += ["--sbt", str(self.sbt)] if sbt else []
         # Something is typed at the command, so a stub that is handed its input would read it.
         return subprocess.run(
@@ -1073,7 +1112,9 @@ class MalformedPacks(Case):
         write_json(self.ws.cache / "stray.json", record)
 
     def refused_stray(self, why):
-        self.refused(f"the cache file stray.json is not a record the import takes: {why}")
+        self.refused(
+            f"the cache file stray.json is not a record the import takes: {why}"
+        )
 
     def test_a_cache_record_that_names_no_model_is_refused(self):
         self.stray(lambda record: record.pop("model"))
@@ -1109,8 +1150,10 @@ class MalformedPacks(Case):
 
     def test_a_cache_record_with_a_number_that_overflows_to_infinity_is_refused(self):
         self.stray(lambda record: record.update(seconds=0))
-        text = (self.ws.cache / "stray.json").read_text().replace(
-            '"seconds": 0', '"seconds": 1e400'
+        text = (
+            (self.ws.cache / "stray.json")
+            .read_text()
+            .replace('"seconds": 0', '"seconds": 1e400')
         )
         (self.ws.cache / "stray.json").write_text(text)
         self.refused_stray("it holds a number that is not finite")
@@ -1663,6 +1706,369 @@ class NothingQuoted(Case):
         text = stand_in_bundle(self.ws.export, answers={**ANSWERS, 3: None})
         self.ws.sbt_plan["bundles"] = {BUNDLE: text}
         self.assertNothingQuoted(self.ws.run(), 1)
+
+
+def tree(path):
+    """{relative path: SHA-256 of the file, or "dir"} of everything under `path`."""
+    root = pathlib.Path(path)
+    return {
+        str(p.relative_to(root)): "dir"
+        if p.is_dir()
+        else hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(root.rglob("*"))
+    }
+
+
+# The unit the altered recording answers otherwise, and the bundle the stubbed sbt makes then.
+ALTERED_UNIT = 2
+ALTERED_ANSWERS = {**ANSWERS, ALTERED_UNIT: 10}
+UNIT_2_REPLIED = '{"u": 2, "narrative": 30, "narrative_film": null, "referent": 30'
+UNIT_2_ALTERED = '{"u": 2, "narrative": 10, "narrative_film": null, "referent": 10'
+
+
+class Verifying(Case):
+    """`--verify SAVED`: the saved run is made again offline and compared byte for byte."""
+
+    def setUp(self):
+        super().setUp()
+        self.saved = self.ws.root / "saved"
+
+    def save(self, offline=True):
+        """Make the saved run: offline, or live when `offline` is False."""
+        done = self.ws.run(*(["--offline"] if offline else []), out=self.saved)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def verify(self, saved=None, sbt=True):
+        return self.ws.run(sbt=sbt, verify=self.saved if saved is None else saved)
+
+    def alter_recording(self):
+        """Change unit 2's answer in the first chunk's recorded reply; the key stays."""
+        path = self.ws.record(0, 0)
+        record = read_json(path)
+        self.assertIn(UNIT_2_REPLIED, record["result"])
+        record["result"] = record["result"].replace(UNIT_2_REPLIED, UNIT_2_ALTERED)
+        write_json(path, record)
+        text = stand_in_bundle(self.ws.export, answers=ALTERED_ANSWERS)
+        digest = recordings_digest(self.ws.cache)
+        self.ws.sbt_plan["byRecordings"] = {digest: {BUNDLE: text}}
+
+    def alter_saved_row(self, u, column, value):
+        rows = bundle_table.read_table(self.saved / "units.tsv")
+        (row,) = [row for row in rows if row["u"] == u]
+        row[column] = value
+        (self.saved / "units.tsv").write_text(
+            bundle_table.to_tsv(rows), encoding="utf-8"
+        )
+
+    def differences(self, done):
+        return [
+            line
+            for line in done.stderr.splitlines()
+            if not line.startswith("verify: SAVED is not reproduced")
+        ]
+
+    def assertVerifyRefused(self, done, why):
+        """Exit 2 with one line; sbt not started again, the client never, no temporary left."""
+        found = (
+            done.returncode,
+            done.stderr,
+            len(self.ws.sbt_starts()),
+            self.ws.client_starts(),
+            list(self.ws.tmp.iterdir()),
+        )
+        self.assertEqual(found, (2, f"refused: {why}\n", 1, [], []))
+
+
+class AnUnalteredSavedRun(Verifying):
+    def test_it_is_reproduced_exit_0_and_nothing_on_standard_error(self):
+        self.save()
+        done = self.verify()
+        last = done.stdout.splitlines()[-1]
+        expected = (
+            "verify: SAVED is reproduced: bundles=1 identical, table identical, rows=3"
+        )
+        self.assertEqual((done.returncode, done.stderr, last), (0, "", expected))
+
+    def test_it_is_made_again_with_sbt_and_never_starts_the_client(self):
+        self.save()
+        self.verify()
+        self.assertEqual((len(self.ws.sbt_starts()), self.ws.client_starts()), (2, []))
+
+    def test_no_client_need_be_on_the_search_path(self):
+        self.save()
+        os.remove(self.ws.bin / "claude")
+        self.assertEqual(self.verify().returncode, 0)
+
+    def test_saved_and_the_pack_are_left_as_they_were_byte_for_byte(self):
+        self.save()
+        before = (tree(self.saved), tree(self.ws.pack))
+        self.verify()
+        self.assertEqual((tree(self.saved), tree(self.ws.pack)), before)
+
+    def test_the_temporary_run_is_removed(self):
+        self.save()
+        self.verify()
+        self.assertEqual(list(self.ws.tmp.iterdir()), [])
+
+    def test_a_saved_run_that_made_a_model_call_is_reproduced_offline(self):
+        sent, reply = self.ws.take_retry()
+        self.ws.client_plan["replies"] = {sha(sent): reply}
+        self.save(offline=False)
+        receipt = read_json(self.saved / "receipt.json")
+        self.assertEqual((receipt["modelCalls"], receipt["offline"]), (1, False))
+        done = self.verify()
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_a_run_checked_from_another_commit_is_reproduced_and_both_are_named(self):
+        self.save()
+        (self.ws.checkout / "COMMIT").write_text("ab" * 20 + "\n")
+        done = self.verify()
+        said = [line for line in done.stdout.splitlines() if "made at" in line]
+        expected = [
+            "verify: SAVED was made at no commit (no-git)",
+            f"verify: this run was made at {'ab' * 20}",
+        ]
+        self.assertEqual((done.returncode, said), (0, expected))
+
+
+class AlteredSavedRuns(Verifying):
+    def test_an_altered_recording_fails_and_names_the_session_and_the_unit(self):
+        self.save()
+        self.alter_recording()
+        done = self.verify()
+        expected = [
+            f"difference: session {SESSION}: bundle differs: interpretations",
+            f"difference: session {SESSION} unit 2: unit differs: narrative, referent",
+            f"difference: session {SESSION} unit 2: table row differs: "
+            "narrative_scene, narrative_scene_label, narrative_stated, referent_scene, "
+            "referent_scene_label, referent_stated",
+            "difference: session -: receipt field table differs",
+            f"difference: session {SESSION}: receipt session differs: bundle",
+        ]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_an_altered_recording_is_counted(self):
+        self.save()
+        self.alter_recording()
+        last = self.verify().stderr.splitlines()[-1]
+        self.assertEqual(last, "verify: SAVED is not reproduced: 5 differences")
+
+    def test_an_altered_saved_row_fails_and_names_the_session_the_unit_and_the_column(
+        self,
+    ):
+        self.save()
+        self.alter_saved_row(3, "narrative_scene", 10)
+        done = self.verify()
+        expected = [
+            f"difference: session {SESSION} unit 3: table row differs: narrative_scene"
+        ]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_an_altered_saved_bundle_fails_and_names_the_unit(self):
+        self.save()
+        text = stand_in_bundle(self.ws.export, answers=ALTERED_ANSWERS)
+        (self.saved / "bundles" / BUNDLE).write_text(text, encoding="utf-8")
+        done = self.verify()
+        expected = [
+            f"difference: session {SESSION}: bundle differs: interpretations",
+            f"difference: session {SESSION} unit 2: unit differs: narrative, referent",
+        ]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_a_missing_saved_bundle_is_a_difference(self):
+        self.save()
+        os.remove(self.saved / "bundles" / BUNDLE)
+        done = self.verify()
+        expected = [
+            f"difference: session {SESSION}: bundle only in the regenerated run",
+        ]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_an_extra_saved_bundle_is_a_difference(self):
+        self.save()
+        shutil.copyfile(
+            self.saved / "bundles" / BUNDLE,
+            self.saved / "bundles/other_trial.bundle.json",
+        )
+        done = self.verify()
+        expected = ["difference: session other_trial: bundle only in SAVED"]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_a_missing_saved_table_is_a_difference(self):
+        self.save()
+        os.remove(self.saved / "units.tsv")
+        done = self.verify()
+        expected = ["difference: session -: table only in the regenerated run"]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_an_altered_receipt_count_is_a_difference(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["exchanges"] = 2
+        write_json(self.saved / "receipt.json", receipt)
+        done = self.verify()
+        expected = ["difference: session -: receipt field exchanges differs"]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_a_difference_leaves_saved_and_the_pack_as_they_were(self):
+        self.save()
+        self.alter_recording()
+        before = (tree(self.saved), tree(self.ws.pack))
+        self.verify()
+        self.assertEqual((tree(self.saved), tree(self.ws.pack)), before)
+
+    def test_a_difference_removes_the_temporary_run(self):
+        self.save()
+        self.alter_recording()
+        self.verify()
+        self.assertEqual(list(self.ws.tmp.iterdir()), [])
+
+
+class VerifyRefusals(Verifying):
+    def test_a_pack_whose_index_differs_from_the_receipt_is_refused(self):
+        self.save()
+        write_json(self.ws.export / "index.json", self.ws.index())
+        self.ws.edit("index.json", lambda index: index.update(note="another export"))
+        self.assertVerifyRefused(
+            self.verify(),
+            "the pack is not the one SAVED's receipt names; these differ from the "
+            "receipt: index.json",
+        )
+
+    def test_a_receipt_whose_source_checksum_differs_from_the_pack_is_refused(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["export"]["sourceSha256"] = "0" * 64
+        write_json(self.saved / "receipt.json", receipt)
+        self.assertVerifyRefused(
+            self.verify(),
+            "the pack is not the one SAVED's receipt names; these differ from the "
+            "receipt: source.csv",
+        )
+
+    def test_a_receipt_whose_parts_checksum_differs_from_the_pack_is_refused(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["export"]["partsSha256"] = "0" * 64
+        write_json(self.saved / "receipt.json", receipt)
+        self.assertVerifyRefused(
+            self.verify(),
+            "the pack is not the one SAVED's receipt names; these differ from the "
+            "receipt: parts.json",
+        )
+
+    def test_a_receipt_of_another_model_is_refused(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["model"] = "another-model"
+        write_json(self.saved / "receipt.json", receipt)
+        self.assertVerifyRefused(
+            self.verify(),
+            "the pack is not the one SAVED's receipt names; these differ from the "
+            "receipt: model",
+        )
+
+    def test_a_missing_recording_is_refused_and_no_client_is_started(self):
+        self.save()
+        self.ws.take_retry()
+        self.assertVerifyRefused(
+            self.verify(),
+            f"prompts with no recorded reply: 1, in 1 of 1 sessions ({SESSION}); a saved "
+            "run cannot be checked offline without them",
+        )
+
+    def test_a_saved_directory_with_no_receipt_is_refused(self):
+        self.save()
+        os.remove(self.saved / "receipt.json")
+        self.assertVerifyRefused(
+            self.verify(),
+            "SAVED holds no readable receipt.json: it is not a completed run",
+        )
+
+    def test_a_receipt_of_another_schema_is_refused(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["schema"] = "another/v1"
+        write_json(self.saved / "receipt.json", receipt)
+        self.assertVerifyRefused(
+            self.verify(),
+            "SAVED's receipt.json is not a storymodel4s.preview.run-study-receipt/v1 receipt",
+        )
+
+    def test_a_saved_path_that_is_not_a_directory_is_refused(self):
+        self.save()
+        self.assertVerifyRefused(
+            self.verify(saved=self.ws.root / "absent"), "SAVED is not a directory"
+        )
+
+    def test_a_linked_worktree_is_refused_without_a_named_sbt(self):
+        self.save()
+        executable(self.ws.bin / "sbt", STUB_SBT)
+        (self.ws.checkout / ".git").write_text("gitdir: /elsewhere/.git/worktrees/x\n")
+        done = self.verify(sbt=False)
+        self.assertEqual((done.returncode, len(self.ws.sbt_starts())), (2, 1))
+
+    def test_out_and_verify_together_are_refused(self):
+        self.save()
+        done = self.ws.run("--verify", str(self.saved))
+        self.assertEqual((done.returncode, len(self.ws.sbt_starts())), (2, 1))
+
+    def test_a_failure_part_way_keeps_the_temporary_run_and_names_it(self):
+        self.save()
+        self.ws.sbt_plan["fail"] = "bundle"
+        done = self.verify()
+        (kept,) = list(self.ws.tmp.iterdir())
+        partial = kept / "run.partial"
+        said = done.stderr.splitlines()[-1]
+        self.assertEqual(
+            (done.returncode, said.endswith(f"what was built is in {partial}")),
+            (3, True),
+        )
+
+
+class VerifyQuotesNothing(Verifying):
+    """Verify prints no prompt, reply or unit text, whatever it finds."""
+
+    def setUp(self):
+        super().setUp()
+        marked_pack(self.ws.pack)
+        self.ws.sbt_plan["bundles"] = {BUNDLE: stand_in_bundle(self.ws.export)}
+
+    def assertNothingQuoted(self, done, status):
+        said = done.stdout + done.stderr
+        self.assertEqual((done.returncode, MARKED in said), (status, False))
+
+    def test_the_markers_are_in_the_saved_bundles_and_table(self):
+        self.save()
+        held = [
+            UNIT_MARKER in (self.saved / "bundles" / BUNDLE).read_text(),
+            UNIT_MARKER in (self.saved / "units.tsv").read_text(),
+        ]
+        self.assertEqual(held, [True, True])
+
+    def test_a_saved_run_that_is_reproduced(self):
+        self.save()
+        self.assertNothingQuoted(self.verify(), 0)
+
+    def test_an_altered_recording(self):
+        self.save()
+        self.alter_recording()
+        self.assertNothingQuoted(self.verify(), 1)
+
+    def test_an_altered_saved_row(self):
+        self.save()
+        self.alter_saved_row(1, "text", UNIT_MARKER + " altered")
+        self.assertNothingQuoted(self.verify(), 1)
+
+    def test_a_missing_recording(self):
+        self.save()
+        self.ws.take_retry()
+        self.assertNothingQuoted(self.verify(), 2)
+
+    def test_a_failure_part_way(self):
+        self.save()
+        self.ws.sbt_plan["fail"] = "bundle"
+        self.assertNothingQuoted(self.verify(), 3)
 
 
 class CommandLine(Case):
