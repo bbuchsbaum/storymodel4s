@@ -1,0 +1,81 @@
+{
+ "schema": "storymodel4s.accuracy.cohort/v1",
+ "dataset": "sherlock",
+ "name": "sherlock-development",
+ "description": [
+  "Sherlock development partition (partition.json, development).",
+  "The six reserved participants are never part of a cohort."
+ ],
+ "participants": [
+  "NN03",
+  "NN04",
+  "NN05",
+  "NN06",
+  "NN07",
+  "NN08",
+  "NN11",
+  "NN13",
+  "NN15",
+  "NN16",
+  "NN17"
+ ],
+ "unscored": {
+  "NN05": "no-gold-source in the scene coding rule"
+ },
+ "sessions": {
+  "NN03": [
+   "recall"
+  ],
+  "NN04": [
+   "recall"
+  ],
+  "NN06": [
+   "recall"
+  ],
+  "NN07": [
+   "recall"
+  ],
+  "NN08": [
+   "recall"
+  ],
+  "NN11": [
+   "recall"
+  ],
+  "NN13": [
+   "recall"
+  ],
+  "NN15": [
+   "recall"
+  ],
+  "NN16": [
+   "recall"
+  ],
+  "NN17": [
+   "recall"
+  ]
+ },
+ "split": {
+  "rule": [
+   "rank(id) = sha256(utf8(salt + ':' + id)) as lowercase hex",
+   "scored participants sorted by rank; the first floor(n/2) are the checking side",
+   "the remaining scored participants are the tuning side",
+   "participants that cannot be scored are put on the tuning side"
+  ],
+  "salt": "storymodel4s-accuracy-split-20261211",
+  "checking": [
+   "NN04",
+   "NN08",
+   "NN11",
+   "NN15",
+   "NN17"
+  ],
+  "tuning": [
+   "NN03",
+   "NN05",
+   "NN06",
+   "NN07",
+   "NN13",
+   "NN16"
+  ]
+ }
+}

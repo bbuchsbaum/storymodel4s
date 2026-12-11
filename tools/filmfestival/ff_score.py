@@ -55,8 +55,35 @@ landed on 2026-11-09 predate the fields); for those the model check alone applie
 FIELD is `referent` or `narrative`. PREDICTIONS_DIR must hold one <participant>_<session>.json
 for every participant-session of the reference, each
 {"participant", "session", "units": [{"row": <gold_row>, "<FIELD>": <prediction>}, ...]}.
+
+Accuracy over a declared cohort (docs/plans/2026-12-11-mapping-accuracy-plan.md, step 1). The
+measures, the exactly-once rule, coverage and its tie rule, and the comparison are defined in
+tools/agentmapping/accuracy.py; the cohort and its tuning/checking split are in
+tools/agentmapping/cohorts/filmfestival-development.json. Scene answers only (an `annotation`
+condition). The scored units are the scene-specific utterances; the exact and span targets are
+the utterance's reference scene set, so span-aware equals exact here.
+
+    ff_score.py accuracy --cohort COHORT [--side all|tuning|checking] [--session run-01]
+        [--field referent] [--rank-by alternative-probability|confidence]
+        --gold GOLD --codes CODES --annotation ANNOTATION --manifest MANIFEST
+        --output NEW.json PREDICTIONS_DIR
+    ff_score.py compare-accuracy --cohort COHORT [same options]
+        --incumbent-manifest MANIFEST --challenger-manifest MANIFEST
+        --output NEW.json INCUMBENT_DIR CHALLENGER_DIR
+
+For example, the 2026-11-09 Opus transfer arm, first sessions, referent field (the 86.9%
+baseline), with D the data root and A=$D/study/filmfestival/llm-transfer-arms-20261109/opus:
+
+    python3 tools/filmfestival/ff_score.py accuracy \
+        --cohort tools/agentmapping/cohorts/filmfestival-development.json --session run-01 \
+        --gold $D/filmfestival/derived/gold-scenematched.tsv --codes $A/scene-codes.tsv \
+        --annotation $D/filmfestival/derived/annotation-JL.tsv --manifest $A/manifest.json \
+        --output report.json $A/replies
+
+The report (JSON, ids and numbers only) is written to a new path; refusals exit 2.
 """
 
+import argparse
 import hashlib
 import json
 import os
@@ -68,6 +95,7 @@ sys.path.insert(
     1, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agentmapping")
 )
 
+import accuracy  # noqa: E402
 import ff_gold  # noqa: E402
 import ff_time  # noqa: E402
 import study_bundle  # noqa: E402
@@ -602,7 +630,171 @@ def check_inputs(manifest_path, gold_path, codes_path, annotation_path):
     return manifest
 
 
+# --- accuracy over a declared cohort (accuracy, compare-accuracy) -----------------------------
+
+
+def accuracy_records(gold, film_of, valid, docs, field, expected, ranking):
+    """Scored unit records for the shared accuracy measures, and the run's row report.
+
+    `expected` maps each participant to its sessions. Every reference utterance of those
+    sessions must have exactly one prediction row; other sessions' files are listed and not read.
+    The scored units are the scene-specific utterances; the other classes are counted as
+    exclusions. The exact and span targets are both the utterance's reference scene set.
+    """
+    if field not in FIELDS:
+        raise ScoreError(f"field must be one of {FIELDS}")
+    keep = {(p, s) for p, sessions in expected.items() for s in sessions}
+    files = {"read": [], "outside_declared_sessions": []}
+    seen, observed, answers = [], [], {}
+    for name, doc in sorted(docs.items()):
+        session = (doc["participant"], doc["session"])
+        if session not in keep:
+            files["outside_declared_sessions"].append(f"{session[0]} {session[1]}")
+            continue
+        seen.append(session)
+        files["read"].append(name)
+        for unit in doc["units"]:
+            key = (doc["participant"], doc["session"], unit["row"])
+            observed.append(key)
+            if field not in unit:
+                raise ScoreError(f"no {field} prediction for {key}")
+            answers[key] = unit
+    accuracy.require_complete(accuracy.reconcile(keep, seen), "participant-session files")
+    wanted = [u for u in gold if (u["participant"], u["session"]) in keep]
+    uncoded = sorted(keep - {(u["participant"], u["session"]) for u in wanted})
+    if uncoded:
+        raise ScoreError(f"the reference does not code the declared session {uncoded[0]}")
+    rows = accuracy.reconcile([(u["participant"], u["session"], u["row"]) for u in wanted],
+                              observed)
+    accuracy.require_complete(rows, "utterance rows")
+    adjacent = neighbours(film_of, valid)
+    records, exclusions = [], {}
+    for u in wanted:
+        key = (u["participant"], u["session"], u["row"])
+        if u["cls"] not in ff_gold.SCENE_CLASSES:
+            per = exclusions.setdefault(u["participant"], {})
+            per[u["cls"]] = per.get(u["cls"], 0) + 1
+            continue
+        raw = answers[key][field]
+        checked = normalise(raw, film_of, valid)
+        within(raw, checked, film_of, valid, False)
+        scene = checked["scene"] if checked["kind"] == "scene" else None
+        records.append(
+            accuracy.unit(
+                u["participant"],
+                u["session"],
+                u["row"],
+                () if scene is None else (scene,),
+                u["scenes"],
+                u["scenes"],
+                checked["kind"],
+                accuracy.ranking_score(
+                    ranking, scene, answers[key].get("alts"), answers[key].get("conf")
+                ),
+                reason=checked.get("reason"),
+                neighbours=adjacent.get(scene, ()),
+            )
+        )
+    report = {
+        "files": files,
+        "rows": {k: v for k, v in rows.items() if k != "complete"},
+        "exclusions": {p: dict(sorted(v.items())) for p, v in sorted(exclusions.items())},
+        "scene_specific_units": len(records),
+    }
+    return records, report
+
+
+def accuracy_run(args, manifest_path, directory, expected, film_of, valid, gold):
+    manifest = check_inputs(manifest_path, args.gold, args.codes, args.annotation)
+    if manifest.get("condition", ANNOTATION) != ANNOTATION:
+        raise ScoreError("accuracy mode scores scene answers; this manifest answers with times")
+    check_replies(directory, manifest, file_sha(manifest_path))
+    check_bundle_judgements(directory, film_of, valid)
+    records, report = accuracy_records(
+        gold, film_of, valid, reply_documents(directory), args.field, expected, args.rank_by
+    )
+    report["model"] = manifest.get("model")
+    report["manifestSha256"] = file_sha(manifest_path)
+    return records, report
+
+
+def accuracy_parser(command):
+    parser = argparse.ArgumentParser(prog=f"ff_score.py {command}")
+    parser.add_argument("--cohort", required=True)
+    parser.add_argument("--side", choices=accuracy.SIDES, default="all")
+    parser.add_argument("--session", help="score only this session, e.g. run-01")
+    parser.add_argument("--field", choices=FIELDS, default="referent")
+    parser.add_argument("--rank-by", choices=accuracy.RANKINGS, default=accuracy.RANKINGS[0])
+    parser.add_argument("--gold", required=True)
+    parser.add_argument("--codes", required=True)
+    parser.add_argument("--annotation", required=True)
+    parser.add_argument("--output", required=True, help="new JSON report path")
+    if command == "accuracy":
+        parser.add_argument("--manifest", required=True)
+        parser.add_argument("predictions")
+    else:
+        parser.add_argument("--incumbent-manifest", required=True)
+        parser.add_argument("--challenger-manifest", required=True)
+        parser.add_argument("incumbent")
+        parser.add_argument("challenger")
+    return parser
+
+
+def accuracy_main(command, argv):
+    args = accuracy_parser(command).parse_args(argv)
+    try:
+        if os.path.exists(args.output):
+            raise ScoreError("output exists")
+        cohort = accuracy.load_cohort(args.cohort)
+        if cohort.get("dataset") != "filmfestival":
+            raise ScoreError("the cohort is not a FilmFestival cohort")
+        expected = accuracy.expected_sessions(cohort, args.side, args.session)
+        gold = ff_gold.load_gold(args.gold, args.codes)
+        film_of, valid = ff_gold.load_dictionary(args.annotation)
+        ff_gold.check_join(gold, film_of)
+        receipt = {
+            "dataset": "filmfestival",
+            "cohort": accuracy.cohort_receipt(
+                cohort, args.side, args.session, file_sha(args.cohort)
+            ),
+            "field": args.field,
+            "span_aware_rule": "the reference is the utterance's scene set, so span-aware "
+            "equals exact",
+        }
+        if command == "accuracy":
+            records, rows = accuracy_run(
+                args, args.manifest, args.predictions, expected, film_of, valid, gold
+            )
+            summary = accuracy.summarise(records, args.rank_by)
+            report = {"schema": accuracy.REPORT_SCHEMA, **receipt, "run": rows, **summary}
+            lines = accuracy.headline(summary)
+        else:
+            inc = accuracy_run(
+                args, args.incumbent_manifest, args.incumbent, expected, film_of, valid, gold
+            )
+            chal = accuracy_run(
+                args, args.challenger_manifest, args.challenger, expected, film_of, valid, gold
+            )
+            comparison = accuracy.compare(inc[0], chal[0], args.rank_by)
+            report = {
+                "schema": accuracy.COMPARISON_SCHEMA,
+                **receipt,
+                "runs": {"incumbent": inc[1], "challenger": chal[1]},
+                **comparison,
+            }
+            lines = accuracy.comparison_headline(comparison)
+        accuracy.write_new(args.output, report)
+    except (ScoreError, ff_gold.GoldError, accuracy.AccuracyError, OSError, KeyError,
+            TypeError, ValueError) as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 2
+    print("\n".join(lines))
+    return 0
+
+
 def main(argv):
+    if argv and argv[0] in ("accuracy", "compare-accuracy"):
+        return accuracy_main(argv[0], argv[1:])
     if len(argv) == 4 and argv[0] == "population":
         gold = ff_gold.load_gold(argv[1], argv[2])
         film_of, valid = ff_gold.load_dictionary(argv[3])
