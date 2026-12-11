@@ -10,9 +10,10 @@ The marker convention:
   reader runs them in one terminal: a variable a block sets (`work`) is set for the next. The
   shell runs with `set -eu`; after each block the test records its exit status, and the first
   block that fails ends the run with that status.
-- The block whose text holds `--verify` is the verify step. The run's result is found under the
-  temporary directory the test gives the shell as `TMPDIR`: the guide makes its directory with
-  `mktemp -d`, so exactly one directory there must hold `run/units.tsv`.
+- The block whose text holds `--verify` is the verify step. The guide's first block makes its
+  directory with `work="$(mktemp -d)"`, and after the last block the shell writes `$work` to a
+  file, which is how the test finds the run. `mktemp` on macOS ignores `TMPDIR`, so the
+  directory is not under the test's own; the test removes it when it is done.
 
 Where the commands run: in a temporary copy of the repository, never in the checkout itself.
 From a git checkout the copy holds the files git tracks or would add (`git ls-files --cached
@@ -112,6 +113,7 @@ def shell_script(blocks, status):
         lines.append(f"__block={i}")
         lines.append(block.rstrip("\n"))
         lines.append(f'printf "%s 0\\n" "$__block" >> "{status}"')
+    lines.append(f'printf "%s" "${{work-}}" > "{status}.work"')
     return "\n".join(lines) + "\n"
 
 
@@ -276,11 +278,18 @@ class QuickstartRun(unittest.TestCase):
             for line in cls.status.read_text(encoding="ascii").splitlines():
                 block, code = line.split()
                 cls.statuses[int(block)] = int(code)
-        runs = [p.parent for p in cls.tmp.glob("*/run/units.tsv")]
-        cls.work = runs[0].parent if len(runs) == 1 else None
+        found = pathlib.Path(f"{cls.status}.work")
+        named = found.read_text(encoding="utf-8") if found.exists() else ""
+        cls.work = pathlib.Path(named) if named else None
+        if cls.work is not None and not (cls.work / "run/units.tsv").is_file():
+            cls.work = None
 
     @classmethod
     def tearDownClass(cls):
+        # The guide's own directory: made by `mktemp -d`, holding only the pack and the runs.
+        work = getattr(cls, "work", None)
+        if work is not None and set(os.listdir(work)) <= {"pack", "run", "edited-pack"}:
+            shutil.rmtree(work, ignore_errors=True)
         if hasattr(cls, "scratch"):
             cls.scratch.cleanup()
 
