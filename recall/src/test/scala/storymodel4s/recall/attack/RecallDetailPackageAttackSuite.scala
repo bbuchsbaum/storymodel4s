@@ -28,13 +28,13 @@ class RecallDetailPackageAttackSuite extends FunSuite:
   test("a detail atom has no package-private construction door") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; new RecallDetailAtom(??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content)"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; new RecallDetailAtom(??? : DetailId, ??? : SegmentationId, ??? : RecallUnitId, DetailContentKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content)"""
       ),
       "cannot be accessed"
     )
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => a.copy(kind = DetailKind.Discourse)"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => a.copy(kind = DetailContentKind.Discourse)"""
       ),
       "copy is not a member"
     )
@@ -49,7 +49,7 @@ class RecallDetailPackageAttackSuite extends FunSuite:
   test("a detail inventory has no package-private construction door") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; new DetailInventory(??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]])"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; new DetailInventory(??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]])"""
       ),
       "cannot be accessed"
     )

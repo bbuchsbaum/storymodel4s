@@ -24,7 +24,11 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   private def set(spans: TextSpan*): SpanSet = SpanSet.unsafe(spans.map(SpanRef(_))*)
 
   /** A checked recall inventory over `text` whose unit `u<i>` has the extent `extents(i)`. */
-  private def recall(extents: Vector[SpanSet], artifact: String): RecallInventory =
+  private def recall(
+      extents: Vector[SpanSet],
+      artifact: String,
+      wordSpans: Vector[TextSpan] = words
+  ): RecallInventory =
     val source = StorySource.fromText(text).toOption.get
     val units = extents.zipWithIndex.map { case (extent, i) =>
       val hull = extent.minSpan
@@ -44,7 +48,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
       .toOption
       .get
     RecallInventory
-      .of(graph, words, WordIdPolicy.inputArtifact(Checksum.ofText(artifact)))
+      .of(graph, wordSpans, WordIdPolicy.inputArtifact(Checksum.ofText(artifact)))
       .toOption
       .get
 
@@ -64,6 +68,13 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   // Recall order against text order: u0 is said first and stands later in the text than u1.
   private val reordered =
     recall(Vector(set(span(28, 43)), set(span(12, 27))), "exact parsed artifact")
+  // Two units that share text: u0 is "three" and u1 is "three four five". A recall inventory
+  // admits this when no word lies in both units, so the shared word is left out of the word list.
+  private val sharing = recall(
+    Vector(set(span(12, 17)), set(span(12, 27))),
+    "exact parsed artifact",
+    words.filterNot(_.overlaps(span(12, 17)))
+  )
 
   private val three = set(span(12, 17))
   private val four = set(span(18, 22))
@@ -81,7 +92,8 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     MemoryAddress.GeneralKnowledge,
     MemoryAddress.Unresolved
   )
-  private val contentKinds = DetailKind.values.toVector.filterNot(_ == DetailKind.Discourse)
+  private val contentKinds =
+    DetailContentKind.values.toVector.filterNot(_ == DetailContentKind.Discourse)
   private val functions = Vector(
     InterviewDiscourseFunction.Metacognitive,
     InterviewDiscourseFunction.Editorial,
@@ -96,7 +108,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
 
   private def content(
       unit: RecallUnitId,
-      kind: DetailKind,
+      kind: DetailContentKind,
       support: SpanSet,
       address: MemoryAddress = episode,
       discourse: DetailDiscourse = DetailDiscourse.Content,
@@ -173,13 +185,13 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("positive control: the checked factories and the readers compile") {
     assertEquals(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; (i: RecallInventory, u: RecallUnitId, s: SpanSet) => (RecallDetailAtom.content(i, u, DetailKind.Event, s, MemoryAddress.Unresolved, DetailDiscourse.Content), RecallDetailAtom.discourse(i, u, s, DetailDiscourse.Function(InterviewDiscourseFunction.Editorial)))"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; (i: RecallInventory, u: RecallUnitId, s: SpanSet) => (RecallDetailAtom.content(i, u, DetailContentKind.Event, s, MemoryAddress.Unresolved, DetailDiscourse.Content), RecallDetailAtom.discourse(i, u, s, DetailDiscourse.Function(InterviewDiscourseFunction.Editorial)))"""
       ),
       Nil
     )
     assertEquals(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => (a.id, a.recallInventory, a.unit, a.kind, a.support, a.address, a.discourse, a.start, a.repeats)"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => (a.id, a.segmentation, a.unit, a.kind, a.support, a.address, a.discourse, a.start, a.repeats)"""
       ),
       Nil
     )
@@ -191,7 +203,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     )
     assertEquals(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; (d: DetailInventory, a: RecallDetailAtom) => (d.recallInventory, d.segmentation, d.units, d.inventoried, d.details(a.unit), d.atoms, d.atom(a.id), d.size, d.repeatedBy(a))"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; (d: DetailInventory, a: RecallDetailAtom) => (i: RecallInventory) => (d.segmentation, d.describes(i), d.units, d.inventoried, d.details(a.unit), d.atoms, d.atom(a.id), d.size, d.repeatedBy(a))"""
       ),
       Nil
     )
@@ -200,7 +212,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail atom cannot be built with new") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; new RecallDetailAtom(??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content)"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; new RecallDetailAtom(??? : DetailId, ??? : SegmentationId, ??? : RecallUnitId, DetailContentKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content)"""
       ),
       "cannot be accessed"
     )
@@ -209,7 +221,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail atom has no apply") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; RecallDetailAtom(??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content)"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; RecallDetailAtom(??? : DetailId, ??? : SegmentationId, ??? : RecallUnitId, DetailContentKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content)"""
       ),
       "does not take parameters"
     )
@@ -218,7 +230,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail atom has no copy") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => a.copy(kind = DetailKind.Discourse)"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; (a: RecallDetailAtom) => a.copy(kind = DetailContentKind.Discourse)"""
       ),
       "copy is not a member"
     )
@@ -227,7 +239,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail atom has no fromProduct") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; RecallDetailAtom.fromProduct((??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content))"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; RecallDetailAtom.fromProduct((??? : DetailId, ??? : SegmentationId, ??? : RecallUnitId, DetailContentKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content))"""
       ),
       "fromProduct is not a member"
     )
@@ -263,7 +275,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail atom cannot be subclassed") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; new RecallDetailAtom(??? : DetailId, ??? : Checksum, ??? : RecallUnitId, DetailKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content) {}"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; new RecallDetailAtom(??? : DetailId, ??? : SegmentationId, ??? : RecallUnitId, DetailContentKind.Event, ??? : SpanSet, MemoryAddress.Unresolved, DetailDiscourse.Content) {}"""
       ),
       "final"
     )
@@ -272,7 +284,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail inventory cannot be built with new") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; new DetailInventory(??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]])"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; new DetailInventory(??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]])"""
       ),
       "cannot be accessed"
     )
@@ -281,7 +293,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail inventory has no apply") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; DetailInventory(??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]])"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; DetailInventory(??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]])"""
       ),
       "does not take parameters"
     )
@@ -299,7 +311,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail inventory has no fromProduct") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; DetailInventory.fromProduct((??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]]))"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; DetailInventory.fromProduct((??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]]))"""
       ),
       "fromProduct is not a member"
     )
@@ -317,7 +329,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail inventory cannot be taken apart by a pattern") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; (d: DetailInventory) => d match { case DetailInventory(_, _, units, _) => units }"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; (d: DetailInventory) => d match { case DetailInventory(_, units, _) => units }"""
       ),
       "extractor"
     )
@@ -344,7 +356,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a detail inventory cannot be subclassed") {
     refused(
       typeCheckErrors(
-        """import storymodel4s.recall.*; import storymodel4s.core.*; new DetailInventory(??? : Checksum, ??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]]) {}"""
+        """import storymodel4s.recall.*; import storymodel4s.core.*; new DetailInventory(??? : SegmentationId, Vector.empty[RecallUnitId], Map.empty[RecallUnitId, Vector[RecallDetailAtom]]) {}"""
       ),
       "final"
     )
@@ -356,25 +368,25 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     val atom = admitted(
       content(
         u1,
-        DetailKind.Spatial,
+        DetailContentKind.Spatial,
         three,
         MemoryAddress.GeneralKnowledge,
         DetailDiscourse.Function(InterviewDiscourseFunction.Inference)
       )
     )
     assertEquals(atom.unit, u1)
-    assertEquals(atom.kind, DetailKind.Spatial)
+    assertEquals(atom.kind, DetailContentKind.Spatial)
     assertEquals(atom.support, three)
     assertEquals(atom.start, 12)
     assertEquals(atom.address, MemoryAddress.GeneralKnowledge)
     assertEquals(atom.discourse, DetailDiscourse.Function(InterviewDiscourseFunction.Inference))
     assertEquals(atom.repeats, None)
-    assertEquals(atom.recallInventory, inventory.digest)
+    assertEquals(atom.segmentation, inventory.segmentation)
   }
 
   test("two kinds on one span are both admitted and get different identifiers") {
-    val event = admitted(content(u1, DetailKind.Event, three))
-    val attribute = admitted(content(u1, DetailKind.Attribute, three))
+    val event = admitted(content(u1, DetailContentKind.Event, three))
+    val attribute = admitted(content(u1, DetailContentKind.Attribute, three))
     assertEquals(event.support, attribute.support)
     assertNotEquals(event.id, attribute.id)
     val both = admitted(DetailInventory.of(inventory, Set(u1), Vector(event, attribute)))
@@ -382,7 +394,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   }
 
   test("an identifier is derived from the segmentation, the unit, the kind and the support") {
-    val atom = admitted(content(u1, DetailKind.Event, three))
+    val atom = admitted(content(u1, DetailContentKind.Event, three))
     // Pinned so that JVM, Scala.js and Native are held to one derivation.
     assertEquals(
       atom.id.value,
@@ -392,36 +404,37 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     val elsewhere = admitted(
       content(
         u1,
-        DetailKind.Event,
+        DetailContentKind.Event,
         three,
         MemoryAddress.Unresolved,
         DetailDiscourse.Function(InterviewDiscourseFunction.Editorial)
       )
     )
     assertEquals(elsewhere.id, atom.id)
-    assertEquals(admitted(content(u1, DetailKind.Event, three, in = reparsed)).id, atom.id)
+    assertEquals(admitted(content(u1, DetailContentKind.Event, three, in = reparsed)).id, atom.id)
     // From each of the four parts.
-    assertNotEquals(admitted(content(u1, DetailKind.Event, four)).id, atom.id)
-    assertNotEquals(admitted(content(u1, DetailKind.Temporal, three)).id, atom.id)
+    assertNotEquals(admitted(content(u1, DetailContentKind.Event, four)).id, atom.id)
+    assertNotEquals(admitted(content(u1, DetailContentKind.Temporal, three)).id, atom.id)
     val one = set(span(0, 3))
     assertNotEquals(
-      admitted(content(u0, DetailKind.Event, one, in = resegmented)).id,
-      admitted(content(u0, DetailKind.Event, one)).id
+      admitted(content(u0, DetailContentKind.Event, one, in = resegmented)).id,
+      admitted(content(u0, DetailContentKind.Event, one)).id
     )
     assertNotEquals(
-      admitted(content(u1, DetailKind.Event, three, in = resegmented)).id,
+      admitted(content(u1, DetailContentKind.Event, three, in = resegmented)).id,
       atom.id
     )
   }
 
   test("a support is held as the code units it covers") {
-    val whole = admitted(content(u1, DetailKind.Event, set(span(12, 22))))
-    val abutting = admitted(content(u1, DetailKind.Event, set(span(12, 17), span(17, 22))))
-    val overlapping = admitted(content(u1, DetailKind.Event, set(span(12, 20), span(15, 22))))
+    val whole = admitted(content(u1, DetailContentKind.Event, set(span(12, 22))))
+    val abutting = admitted(content(u1, DetailContentKind.Event, set(span(12, 17), span(17, 22))))
+    val overlapping =
+      admitted(content(u1, DetailContentKind.Event, set(span(12, 20), span(15, 22))))
     val anchored = admitted(
       content(
         u1,
-        DetailKind.Event,
+        DetailContentKind.Event,
         SpanSet.unsafe(SpanRef(Some(SurfaceUnitId.unsafe("s0")), span(12, 22)))
       )
     )
@@ -431,14 +444,14 @@ class RecallDetailUnforgeableSuite extends FunSuite:
       assertEquals(other.hashCode, whole.hashCode)
     }
     // Runs that neither touch nor overlap stay apart.
-    val apart = admitted(content(u1, DetailKind.Event, set(span(12, 17), span(18, 22))))
+    val apart = admitted(content(u1, DetailContentKind.Event, set(span(12, 17), span(18, 22))))
     assertEquals(apart.support, set(span(12, 17), span(18, 22)))
     assertNotEquals(apart.id, whole.id)
   }
 
   test("a unit the recall inventory lacks is refused") {
     assertEquals(
-      refusals(content(u9, DetailKind.Event, three)),
+      refusals(content(u9, DetailContentKind.Event, three)),
       List(DetailRefusal.UnknownUnit(u9))
     )
     assertEquals(
@@ -450,11 +463,11 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("an empty support span is refused") {
     // Both empty spans lie inside u1, so only emptiness can refuse them.
     assertEquals(
-      refusals(content(u1, DetailKind.Event, set(span(13, 13)))),
+      refusals(content(u1, DetailContentKind.Event, set(span(13, 13)))),
       List(DetailRefusal.EmptySupport(u1))
     )
     assertEquals(
-      refusals(content(u1, DetailKind.Event, set(span(12, 17), span(20, 20)))),
+      refusals(content(u1, DetailContentKind.Event, set(span(12, 17), span(20, 20)))),
       List(DetailRefusal.EmptySupport(u1))
     )
     assertEquals(
@@ -466,7 +479,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a support outside its unit's own spans is refused") {
     def outside(unit: RecallUnitId, support: SpanSet, run: TextSpan): Unit =
       assertEquals(
-        refusals(content(unit, DetailKind.Event, support)),
+        refusals(content(unit, DetailContentKind.Event, support)),
         List(DetailRefusal.SupportOutsideUnit(unit, run))
       )
     // Inside the hull of u0 and in none of its pieces: the word between them.
@@ -487,9 +500,9 @@ class RecallDetailUnforgeableSuite extends FunSuite:
       List(DetailRefusal.SupportOutsideUnit(u0, span(4, 7)))
     )
     // Controls: a whole unit, both pieces of a discontiguous unit, and one last code unit.
-    assertEquals(admitted(content(u1, DetailKind.Event, pieces(1))).support, pieces(1))
-    assertEquals(admitted(content(u0, DetailKind.Event, pieces(0))).support, pieces(0))
-    assertEquals(admitted(content(u1, DetailKind.Event, set(span(26, 27)))).start, 26)
+    assertEquals(admitted(content(u1, DetailContentKind.Event, pieces(1))).support, pieces(1))
+    assertEquals(admitted(content(u0, DetailContentKind.Event, pieces(0))).support, pieces(0))
+    assertEquals(admitted(content(u1, DetailContentKind.Event, set(span(26, 27)))).start, 26)
   }
 
   test("a discourse address on a content atom is refused") {
@@ -520,7 +533,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a discourse-kind atom takes its address from its discourse function") {
     functions.foreach { function =>
       val atom = admitted(telling(u1, three, DetailDiscourse.Function(function)))
-      assertEquals(atom.kind, DetailKind.Discourse)
+      assertEquals(atom.kind, DetailContentKind.Discourse)
       assertEquals(atom.address, MemoryAddress.Discourse(function))
       assertEquals(atom.discourse, DetailDiscourse.Function(function))
     }
@@ -536,7 +549,10 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a repetition on a discourse-kind atom is refused") {
     // The target is lawful for a content atom, so only the kind can refuse it.
     val earlier = repeating(u0, set(span(0, 3)))
-    assertEquals(admitted(content(u1, DetailKind.Event, three, discourse = earlier)).unit, u1)
+    assertEquals(
+      admitted(content(u1, DetailContentKind.Event, three, discourse = earlier)).unit,
+      u1
+    )
     assertEquals(
       refusals(telling(u1, three, earlier)),
       List(DetailRefusal.RepetitionOnDiscourseKind(u1))
@@ -547,7 +563,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     val function = InterviewDiscourseFunction.Editorial
     assertEquals(
       refusals(
-        content(u1, DetailKind.Discourse, three, episode, DetailDiscourse.Function(function))
+        content(u1, DetailContentKind.Discourse, three, episode, DetailDiscourse.Function(function))
       ),
       List(DetailRefusal.AddressStatedForDiscourseKind(episode))
     )
@@ -555,7 +571,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     val derived = MemoryAddress.Discourse(function)
     assertEquals(
       refusals(
-        content(u1, DetailKind.Discourse, three, derived, DetailDiscourse.Function(function))
+        content(u1, DetailContentKind.Discourse, three, derived, DetailDiscourse.Function(function))
       ),
       List(DetailRefusal.AddressStatedForDiscourseKind(derived))
     )
@@ -563,7 +579,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
 
   test("a repetition stated by a DetailId is refused on a content atom") {
     assertEquals(
-      refusals(content(u1, DetailKind.Event, three, discourse = byId)),
+      refusals(content(u1, DetailContentKind.Event, three, discourse = byId)),
       List(DetailRefusal.RepetitionAssertedById(DetailId.unsafe("detail:1")))
     )
   }
@@ -578,30 +594,41 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a repetition of strictly earlier words is admitted and held like a support") {
     // An earlier unit.
     val acrossUnits =
-      admitted(content(u1, DetailKind.Event, three, discourse = repeating(u0, set(span(0, 3)))))
+      admitted(
+        content(u1, DetailContentKind.Event, three, discourse = repeating(u0, set(span(0, 3))))
+      )
     assertEquals(acrossUnits.repeats, Some(RepetitionTarget(u0, set(span(0, 3)))))
-    // The same unit, beginning at a smaller offset.
-    val withinUnit = admitted(content(u1, DetailKind.Event, five, discourse = repeating(u1, three)))
+    // The same unit, wholly before the atom.
+    val withinUnit =
+      admitted(content(u1, DetailContentKind.Event, five, discourse = repeating(u1, three)))
     assertEquals(withinUnit.discourse, repeating(u1, three))
-    // A smaller offset decides even when the target runs into the atom's own words.
-    val running = admitted(
-      content(u1, DetailKind.Event, set(span(18, 27)), discourse = repeating(u1, set(span(12, 22))))
+    // The same unit, in two pieces that both end before the atom begins.
+    val twoPieces = set(span(12, 17), span(18, 22))
+    assertEquals(
+      admitted(
+        content(u1, DetailContentKind.Event, five, discourse = repeating(u1, twoPieces))
+      ).repeats,
+      Some(RepetitionTarget(u1, twoPieces))
     )
-    assertEquals(running.repeats, Some(RepetitionTarget(u1, set(span(12, 22)))))
+    // The same unit, ending exactly where the atom begins: the last admitted position.
+    val abutting = admitted(
+      content(u1, DetailContentKind.Event, set(span(17, 22)), discourse = repeating(u1, three))
+    )
+    assertEquals(abutting.repeats, Some(RepetitionTarget(u1, three)))
     // The target is held as the code units it covers, without anchors.
     val split = SpanSet.unsafe(
       SpanRef(Some(SurfaceUnitId.unsafe("s0")), span(12, 15)),
       SpanRef(span(15, 17))
     )
     assertEquals(
-      admitted(content(u1, DetailKind.Event, five, discourse = repeating(u1, split))),
+      admitted(content(u1, DetailContentKind.Event, five, discourse = repeating(u1, split))),
       withinUnit
     )
     // Unit order decides before offsets: in `reordered`, u0 is earlier and stands later.
     val earlierUnit = admitted(
       content(
         u1,
-        DetailKind.Event,
+        DetailContentKind.Event,
         three,
         discourse = repeating(u0, six),
         in = reordered
@@ -612,7 +639,9 @@ class RecallDetailUnforgeableSuite extends FunSuite:
 
   test("a repetition target in a unit the recall inventory lacks is refused") {
     assertEquals(
-      refusals(content(u1, DetailKind.Event, three, discourse = repeating(u9, set(span(0, 3))))),
+      refusals(
+        content(u1, DetailContentKind.Event, three, discourse = repeating(u9, set(span(0, 3))))
+      ),
       List(DetailRefusal.RepetitionTargetUnknownUnit(u9))
     )
   }
@@ -620,7 +649,9 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("an empty repetition target span is refused") {
     // The empty span lies inside u0, so only emptiness can refuse it.
     assertEquals(
-      refusals(content(u1, DetailKind.Event, three, discourse = repeating(u0, set(span(1, 1))))),
+      refusals(
+        content(u1, DetailContentKind.Event, three, discourse = repeating(u0, set(span(1, 1))))
+      ),
       List(DetailRefusal.EmptyRepetitionTarget(u0))
     )
   }
@@ -628,7 +659,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
   test("a repetition target outside its unit's own spans is refused") {
     def outside(target: SpanSet, run: TextSpan): Unit =
       assertEquals(
-        refusals(content(u1, DetailKind.Event, three, discourse = repeating(u0, target))),
+        refusals(content(u1, DetailContentKind.Event, three, discourse = repeating(u0, target))),
         List(DetailRefusal.RepetitionTargetOutsideUnit(u0, run))
       )
     // The word between the pieces of u0, the hull of u0, and words of another unit.
@@ -639,52 +670,130 @@ class RecallDetailUnforgeableSuite extends FunSuite:
 
   test("a repetition of the atom's own support is refused") {
     assertEquals(
-      refusals(content(u1, DetailKind.Event, three, discourse = repeating(u1, three))),
-      List(DetailRefusal.RepetitionOfOwnSupport(u1))
+      refusals(content(u1, DetailContentKind.Event, three, discourse = repeating(u1, three))),
+      List(DetailRefusal.RepetitionOfOwnSupport(u1, u1))
     )
     // The same code units, stated in two pieces.
     assertEquals(
       refusals(
         content(
           u1,
-          DetailKind.Event,
+          DetailContentKind.Event,
           three,
           discourse = repeating(u1, set(span(12, 14), span(14, 17)))
         )
       ),
-      List(DetailRefusal.RepetitionOfOwnSupport(u1))
+      List(DetailRefusal.RepetitionOfOwnSupport(u1, u1))
     )
   }
 
-  test("a repetition target that is not strictly earlier is refused") {
-    def late(
-        unit: RecallUnitId,
-        support: SpanSet,
-        targetUnit: RecallUnitId,
-        target: SpanSet,
-        in: RecallInventory = inventory
-    ): Unit =
-      val stated = repeating(targetUnit, target)
+  test("a repetition target that shares a code unit with the atom's support is refused") {
+    def own(support: SpanSet, target: SpanSet): Unit =
       assertEquals(
-        refusals(content(unit, DetailKind.Event, support, discourse = stated, in = in)),
-        List(DetailRefusal.RepetitionTargetNotEarlier(unit, targetUnit))
+        refusals(
+          content(u1, DetailContentKind.Event, support, discourse = repeating(u1, target))
+        ),
+        List(DetailRefusal.RepetitionOfOwnSupport(u1, u1)),
+        clue((support, target))
       )
-    // The same unit and the same first offset, with a shorter and with a longer target.
-    late(u1, set(span(12, 22)), u1, three)
-    late(u1, three, u1, set(span(12, 22)))
-    // The same unit, beginning later.
-    late(u1, three, u1, four)
-    // A later unit.
-    late(u1, three, u2, six)
-    // A later unit that stands earlier in the text: in `reordered`, u1 follows u0.
-    late(u0, six, u1, three, reordered)
+    // The same first offset, with a shorter and with a longer target.
+    own(set(span(12, 22)), three)
+    own(three, set(span(12, 22)))
+    // A target that begins earlier and runs into the atom's words: by many code units, up to the
+    // atom's end, and by one code unit.
+    own(set(span(18, 27)), set(span(12, 22)))
+    own(four, set(span(17, 22)))
+    own(four, set(span(12, 19)))
+    // A target that begins inside the atom's words and runs past them.
+    own(four, set(span(21, 27)))
+    // One piece wholly earlier and one piece inside the atom's words.
+    own(four, set(span(12, 17), span(20, 21)))
+    // Control: one code unit less than `span(12, 19)`, so the target ends where the atom begins.
+    val before = set(span(12, 18))
+    assertEquals(
+      admitted(
+        content(u1, DetailContentKind.Event, four, discourse = repeating(u1, before))
+      ).repeats,
+      Some(RepetitionTarget(u1, before))
+    )
   }
 
-  test("every refusal that applies to an atom is returned") {
+  test("a repetition target that shares a code unit with the support is refused across units") {
+    def stated(unit: RecallUnitId, support: SpanSet, targetUnit: RecallUnitId, target: SpanSet) =
+      content(
+        unit,
+        DetailContentKind.Event,
+        support,
+        discourse = repeating(targetUnit, target),
+        in = sharing
+      )
+    def own(support: SpanSet, target: SpanSet): Unit =
+      assertEquals(
+        refusals(stated(u1, support, u0, target)),
+        List(DetailRefusal.RepetitionOfOwnSupport(u1, u0)),
+        clue((support, target))
+      )
+    // In `sharing`, u0 is an earlier unit than u1 and both hold "three". Unit order admits a
+    // target in u0, so only the shared code units can refuse these.
+    own(three, three)
+    own(set(span(12, 22)), set(span(14, 17)))
+    own(set(span(16, 22)), three)
+    // From the earlier unit towards the later one, the shared code units are what is reported.
+    assertEquals(
+      refusals(stated(u0, three, u1, three)),
+      List(DetailRefusal.RepetitionOfOwnSupport(u0, u1))
+    )
+    // Control: the same earlier unit and target, and an atom that shares none of its code units.
+    assertEquals(
+      admitted(stated(u1, four, u0, three)).repeats,
+      Some(RepetitionTarget(u0, three))
+    )
+  }
+
+  private def notEarlier(
+      unit: RecallUnitId,
+      support: SpanSet,
+      targetUnit: RecallUnitId,
+      target: SpanSet,
+      in: RecallInventory = inventory
+  ): Unit =
+    val stated = repeating(targetUnit, target)
+    assertEquals(
+      refusals(content(unit, DetailContentKind.Event, support, discourse = stated, in = in)),
+      List(DetailRefusal.RepetitionTargetNotEarlier(unit, targetUnit)),
+      clue((unit, support, targetUnit, target))
+    )
+
+  test("a repetition target that is not strictly earlier is refused") {
+    // The same unit, beginning exactly where the atom ends, and beginning later.
+    notEarlier(u1, three, u1, set(span(17, 22)))
+    notEarlier(u1, three, u1, four)
+    // A later unit.
+    notEarlier(u1, three, u2, six)
+    // A later unit that stands earlier in the text: in `reordered`, u1 follows u0.
+    notEarlier(u0, six, u1, three, reordered)
+  }
+
+  test("a repetition target that stands on both sides of the atom is refused") {
+    val around = set(span(12, 17), span(23, 27))
+    // The target begins before the atom and shares no code unit with it, yet part of it follows.
+    notEarlier(u1, four, u1, around)
+    // The atom stands on both sides of the target.
+    notEarlier(u1, around, u1, four)
+    // Control: the earlier piece alone is admitted.
+    assertEquals(
+      admitted(
+        content(u1, DetailContentKind.Event, four, discourse = repeating(u1, three))
+      ).repeats,
+      Some(RepetitionTarget(u1, three))
+    )
+  }
+
+  test("independent refusals of an atom are returned together") {
     val all = refusals(
       content(
         u9,
-        DetailKind.Event,
+        DetailContentKind.Event,
         set(span(13, 13)),
         MemoryAddress.Discourse(functions.head),
         byId
@@ -696,26 +805,86 @@ class RecallDetailUnforgeableSuite extends FunSuite:
       Set[DetailRefusal](
         DetailRefusal.UnknownUnit(u9),
         DetailRefusal.EmptySupport(u9),
-        DetailRefusal.DiscourseAddressOnContent(DetailKind.Event, functions.head),
+        DetailRefusal.DiscourseAddressOnContent(DetailContentKind.Event, functions.head),
         DetailRefusal.RepetitionAssertedById(DetailId.unsafe("detail:1"))
       )
+    )
+    // The discourse door: the support and the function each report.
+    val telling9 = refusals(telling(u9, set(span(13, 13)), DetailDiscourse.Content))
+    assertEquals(telling9.size, 3)
+    assertEquals(
+      telling9.toSet,
+      Set[DetailRefusal](
+        DetailRefusal.UnknownUnit(u9),
+        DetailRefusal.EmptySupport(u9),
+        DetailRefusal.DiscourseKindWithoutFunction(u9)
+      )
+    )
+    // Inside a repetition target, an unknown unit and an empty span are both reported.
+    val target9 = refusals(
+      content(u1, DetailContentKind.Event, three, discourse = repeating(u9, set(span(1, 1))))
+    )
+    assertEquals(target9.size, 2)
+    assertEquals(
+      target9.toSet,
+      Set[DetailRefusal](
+        DetailRefusal.RepetitionTargetUnknownUnit(u9),
+        DetailRefusal.EmptyRepetitionTarget(u9)
+      )
+    )
+  }
+
+  test("a dependent check reports only when the checks it depends on pass") {
+    val event = DetailContentKind.Event
+    // Containment waits for non-empty spans: an empty run hides a run outside the unit.
+    assertEquals(
+      refusals(content(u1, event, set(span(13, 13), span(28, 31)))),
+      List(DetailRefusal.EmptySupport(u1))
+    )
+    assertEquals(
+      refusals(content(u1, event, set(span(28, 31)))),
+      List(DetailRefusal.SupportOutsideUnit(u1, span(28, 31)))
+    )
+    // The same inside a repetition target.
+    assertEquals(
+      refusals(content(u1, event, three, discourse = repeating(u0, set(span(1, 1), span(4, 7))))),
+      List(DetailRefusal.EmptyRepetitionTarget(u0))
+    )
+    assertEquals(
+      refusals(content(u1, event, three, discourse = repeating(u0, set(span(4, 7))))),
+      List(DetailRefusal.RepetitionTargetOutsideUnit(u0, span(4, 7)))
+    )
+    // The order checks wait for the address: a discourse address hides a target in a later unit.
+    val later = repeating(u2, six)
+    assertEquals(
+      refusals(content(u1, event, three, MemoryAddress.Discourse(functions.head), later)),
+      List(DetailRefusal.DiscourseAddressOnContent(event, functions.head))
+    )
+    assertEquals(
+      refusals(content(u1, event, three, episode, later)),
+      List(DetailRefusal.RepetitionTargetNotEarlier(u1, u2))
+    )
+    // Shared code units are reported alone, although this target does not end before the atom.
+    assertEquals(
+      refusals(content(u1, event, three, discourse = repeating(u1, set(span(14, 22))))),
+      List(DetailRefusal.RepetitionOfOwnSupport(u1, u1))
     )
   }
 
   // ---- The inventory ----
 
-  private val eventThree = admitted(content(u1, DetailKind.Event, three))
-  private val attributeThree = admitted(content(u1, DetailKind.Attribute, three))
-  private val eventFour = admitted(content(u1, DetailKind.Event, four))
+  private val eventThree = admitted(content(u1, DetailContentKind.Event, three))
+  private val attributeThree = admitted(content(u1, DetailContentKind.Attribute, three))
+  private val eventFour = admitted(content(u1, DetailContentKind.Event, four))
 
   test("an inventory holds its atoms in discourse order whatever order they arrive in") {
     val tellingOne =
       admitted(telling(u0, set(span(0, 3)), DetailDiscourse.Function(functions.head)))
-    val eventPieces = admitted(content(u0, DetailKind.Event, pieces(0)))
-    val eventTwo = admitted(content(u0, DetailKind.Event, set(span(8, 11))))
-    val eventThreeFour = admitted(content(u1, DetailKind.Event, set(span(12, 22))))
-    val eventSix = admitted(content(u2, DetailKind.Event, six))
-    // Unit ordinal; then support, first offset first; then kind as DetailKind declares it.
+    val eventPieces = admitted(content(u0, DetailContentKind.Event, pieces(0)))
+    val eventTwo = admitted(content(u0, DetailContentKind.Event, set(span(8, 11))))
+    val eventThreeFour = admitted(content(u1, DetailContentKind.Event, set(span(12, 22))))
+    val eventSix = admitted(content(u2, DetailContentKind.Event, six))
+    // Unit ordinal; then support, first offset first; then kind as DetailContentKind declares it.
     val ordered = Vector(
       tellingOne,
       eventPieces,
@@ -770,7 +939,7 @@ class RecallDetailUnforgeableSuite extends FunSuite:
       List(DetailRefusal.DuplicateAtom(eventThree.id))
     )
     // The same unit, kind and support with another address is the same atom stated twice.
-    val elsewhere = admitted(content(u1, DetailKind.Event, three, MemoryAddress.Unresolved))
+    val elsewhere = admitted(content(u1, DetailContentKind.Event, three, MemoryAddress.Unresolved))
     assertNotEquals(elsewhere, eventThree)
     assertEquals(
       refusals(DetailInventory.of(inventory, Set(u1), Vector(eventThree, elsewhere))),
@@ -778,23 +947,39 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     )
   }
 
-  test("an atom checked against another recall inventory is refused") {
-    // The same statement against the same unitization read with another word artifact.
-    val twin = admitted(content(u1, DetailKind.Event, three, in = reparsed))
-    assertEquals(twin.id, eventThree.id)
-    assertEquals(
-      refusals(DetailInventory.of(inventory, Set(u1), Vector(twin))),
-      List(DetailRefusal.ForeignAtom(twin.id))
-    )
-    // Against another unitization, whose u1 also contains these words.
-    val stranger = admitted(content(u1, DetailKind.Event, three, in = resegmented))
+  test("an atom checked against another segmentation is refused") {
+    // Another unitization of the same text, whose u1 also contains these words.
+    val stranger = admitted(content(u1, DetailContentKind.Event, three, in = resegmented))
+    assertNotEquals(stranger.segmentation, inventory.segmentation)
     assertEquals(
       refusals(DetailInventory.of(inventory, Set(u1), Vector(stranger))),
       List(DetailRefusal.ForeignAtom(stranger.id))
     )
+    // Control: the same statement checked against this segmentation.
     assertEquals(
       admitted(DetailInventory.of(inventory, Set(u1), Vector(eventThree))).atoms,
       Vector(eventThree)
+    )
+  }
+
+  test("atoms checked against two word parsings of one segmentation are the same atoms") {
+    // `reparsed` reads the same unitization with another word artifact: another recall inventory.
+    assertEquals(reparsed.segmentation, inventory.segmentation)
+    assertNotEquals(reparsed.digest, inventory.digest)
+    val twin = admitted(content(u1, DetailContentKind.Event, three, in = reparsed))
+    assertEquals(twin, eventThree)
+    assertEquals(twin.hashCode, eventThree.hashCode)
+    // They file into one detail inventory, whichever recall inventory it is built against.
+    val fourAgain = admitted(content(u1, DetailContentKind.Event, four, in = reparsed))
+    val mixed = admitted(DetailInventory.of(inventory, Set(u1), Vector(twin, eventFour)))
+    assertEquals(mixed.atoms, Vector(eventThree, eventFour))
+    val other = admitted(DetailInventory.of(reparsed, Set(u1), Vector(eventThree, fourAgain)))
+    assertEquals(other, mixed)
+    assertEquals(other.hashCode, mixed.hashCode)
+    // The same atom from both parsings is one atom stated twice.
+    assertEquals(
+      refusals(DetailInventory.of(inventory, Set(u1), Vector(eventThree, twin))),
+      List(DetailRefusal.DuplicateAtom(eventThree.id))
     )
   }
 
@@ -812,45 +997,58 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     )
   }
 
-  test("every refusal that applies to an inventory is returned") {
-    val twin = admitted(content(u1, DetailKind.Attribute, three, in = reparsed))
-    val eventSix = admitted(content(u2, DetailKind.Event, six))
+  test("independent refusals of an inventory are returned together") {
+    val stranger = admitted(content(u1, DetailContentKind.Attribute, three, in = resegmented))
+    val eventSix = admitted(content(u2, DetailContentKind.Event, six))
     val all = refusals(
-      DetailInventory.of(inventory, Set(u1, u9), Vector(eventThree, twin, eventSix, eventThree))
+      DetailInventory.of(
+        inventory,
+        Set(u1, u9),
+        Vector(eventThree, stranger, eventSix, eventThree)
+      )
     )
     assertEquals(all.size, 4)
     assertEquals(
       all.toSet,
       Set[DetailRefusal](
         DetailRefusal.UnknownUnit(u9),
-        DetailRefusal.ForeignAtom(twin.id),
+        DetailRefusal.ForeignAtom(stranger.id),
         DetailRefusal.UnitNotInventoried(eventSix.id, u2),
         DetailRefusal.DuplicateAtom(eventThree.id)
       )
     )
+    // An atom of another segmentation is reported only as foreign: its unit was not declared
+    // either, and it is stated twice.
+    assertEquals(
+      refusals(DetailInventory.of(inventory, Set(u0), Vector(stranger, stranger))),
+      List(DetailRefusal.ForeignAtom(stranger.id), DetailRefusal.ForeignAtom(stranger.id))
+    )
   }
 
-  test("an inventory describes exactly the recall inventory it was built against") {
+  test("an inventory describes every recall inventory that reads its segmentation") {
     val held = admitted(DetailInventory.of(inventory, Set(u1), Vector(eventThree)))
-    assertEquals(held.recallInventory, inventory.digest)
     assertEquals(held.segmentation, inventory.segmentation)
     assert(held.describes(inventory))
-    assert(!held.describes(reparsed))
+    assert(held.describes(reparsed))
     assert(!held.describes(resegmented))
   }
 
   // ---- The derived join from a repetition to the atoms that carry its words ----
 
-  private def repetition(support: SpanSet, kind: DetailKind, target: SpanSet): RecallDetailAtom =
+  private def repetition(
+      support: SpanSet,
+      kind: DetailContentKind,
+      target: SpanSet
+  ): RecallDetailAtom =
     admitted(content(u2, kind, support, discourse = repeating(u1, target)))
 
   test("repeatedBy joins none, one and several atoms on the repeated words") {
-    val several = repetition(six, DetailKind.Event, three)
-    val one = repetition(seven, DetailKind.Event, four)
-    val none = repetition(eight, DetailKind.Event, five)
+    val several = repetition(six, DetailContentKind.Event, three)
+    val one = repetition(seven, DetailContentKind.Event, four)
+    val none = repetition(eight, DetailContentKind.Event, five)
     // The space between "three" and "four" touches both atoms and shares no code unit with them.
-    val touching = repetition(six, DetailKind.Attribute, set(span(17, 18)))
-    val wide = repetition(seven, DetailKind.Attribute, set(span(12, 22)))
+    val touching = repetition(six, DetailContentKind.Attribute, set(span(17, 18)))
+    val wide = repetition(seven, DetailContentKind.Attribute, set(span(12, 22)))
     val held = admitted(
       DetailInventory.of(
         inventory,
@@ -868,28 +1066,37 @@ class RecallDetailUnforgeableSuite extends FunSuite:
     )
   }
 
-  test("repeatedBy does not join an atom to itself") {
-    // The target begins earlier in u1 and runs into the atom's own words.
-    val running = admitted(
-      content(u1, DetailKind.Event, set(span(18, 27)), discourse = repeating(u1, set(span(12, 22))))
+  test("repeatedBy joins atoms of the atom's own unit that stand before it") {
+    // The target is in u1, like the atom, and ends before the atom begins. The atom is filed in
+    // the unit that is searched and is not among the atoms found.
+    val within = admitted(
+      content(u1, DetailContentKind.Event, five, discourse = repeating(u1, set(span(12, 22))))
     )
     val held =
-      admitted(DetailInventory.of(inventory, Set(u1), Vector(eventThree, eventFour, running)))
-    assertEquals(held.repeatedBy(running), RepeatedAtoms.Joined(Vector(eventThree, eventFour)))
+      admitted(DetailInventory.of(inventory, Set(u1), Vector(eventThree, eventFour, within)))
+    assertEquals(held.repeatedBy(within), RepeatedAtoms.Joined(Vector(eventThree, eventFour)))
   }
 
   test("repeatedBy keeps not inventoried, not a repetition and not held apart") {
-    val repeated = repetition(six, DetailKind.Event, three)
-    val plain = admitted(content(u2, DetailKind.Event, seven))
+    val repeated = repetition(six, DetailContentKind.Event, three)
+    val plain = admitted(content(u2, DetailContentKind.Event, seven))
     // u1, where the repeated words are, was not inventoried: nothing is known, not nothing found.
     val partial = admitted(DetailInventory.of(inventory, Set(u2), Vector(repeated, plain)))
     assertEquals(partial.repeatedBy(repeated), RepeatedAtoms.TargetNotInventoried(u1))
     assertEquals(partial.repeatedBy(plain), RepeatedAtoms.NotARepetition)
-    // An atom this inventory does not hold, and a twin of a held atom from another inventory.
-    val absent = repetition(eight, DetailKind.Event, three)
+    // An atom this inventory does not hold.
+    val absent = repetition(eight, DetailContentKind.Event, three)
     assertEquals(partial.repeatedBy(absent), RepeatedAtoms.NotHeld)
-    val twin =
-      admitted(content(u2, DetailKind.Event, six, discourse = repeating(u1, three), in = reparsed))
-    assertEquals(twin.id, repeated.id)
-    assertEquals(partial.repeatedBy(twin), RepeatedAtoms.NotHeld)
+    // The identifier of a held atom with another address is another atom, and it is not held.
+    val elsewhere = admitted(
+      content(u2, DetailContentKind.Event, six, MemoryAddress.Unresolved, repeating(u1, three))
+    )
+    assertEquals(elsewhere.id, repeated.id)
+    assertEquals(partial.repeatedBy(elsewhere), RepeatedAtoms.NotHeld)
+    // A twin checked against another word parsing of the segmentation is the held atom itself.
+    val twin = admitted(
+      content(u2, DetailContentKind.Event, six, discourse = repeating(u1, three), in = reparsed)
+    )
+    assertEquals(twin, repeated)
+    assertEquals(partial.repeatedBy(twin), RepeatedAtoms.TargetNotInventoried(u1))
   }
