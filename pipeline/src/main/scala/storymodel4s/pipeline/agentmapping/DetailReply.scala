@@ -176,8 +176,8 @@ object DetailReply:
     * Why: a caller must tell apart the ways a whole reply breaks the contract, and count each.
     */
   enum ChunkRefusal:
-    /** The reply holds no JSON value whole, nor one JSON object with text around it (for example
-      * an `r12` label in place of a number).
+    /** The reply holds no JSON value whole, nor one JSON object with text around it (for example an
+      * `r12` label in place of a number).
       */
     case NotJson
 
@@ -200,9 +200,9 @@ object DetailReply:
     * refused chunk's reason must be countable.
     */
   enum ChunkOutcome:
-    /** Every try was refused. `reason` is try `attempt`'s (0-based), which is always the first:
-      * the first try answers the prompt as rendered, without the retry suffix, so its reason is
-      * the protocol's own failure and does not depend on how many retries were allowed.
+    /** Every try was refused. `reason` is try `attempt`'s (0-based), which is always the first: the
+      * first try answers the prompt as rendered, without the retry suffix, so its reason is the
+      * protocol's own failure and does not depend on how many retries were allowed.
       */
     case Refused(attempt: Int, reason: ChunkRefusal)
 
