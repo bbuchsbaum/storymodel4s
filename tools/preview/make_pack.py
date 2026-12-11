@@ -171,14 +171,10 @@ def inside(name):
     return plain and not os.path.isabs(name) and name.casefold() not in FIXED
 
 
-def same_file(name):
-    """A file name as it is compared: two spellings of one path, or of one case, are one."""
-    return os.path.normpath(name).casefold()
-
-
 def resolved(export, name):
-    """Where a session file's name leads once symbolic links are followed, as compared.
+    """A session file's name as it is compared: where it leads, with symbolic links followed.
 
+    Two spellings of one path, or of one case, or a link and the file it leads to, are one.
     Following a link reads the link, never the file it leads to, so an excluded session's
     file is not opened by this.
     """
@@ -196,10 +192,8 @@ def decide(export, entries, excluded):
         )
     # A file an excluded session names is not opened, whoever else names it, by any
     # spelling or through a symbolic link.
-    barred = {same_file(entry["file"]) for entry in dropped}
-    barred |= {resolved(export, entry["file"]) for entry in dropped}
-    names = [(same_file(e["file"]), resolved(export, e["file"])) for e in kept]
-    if any(name in barred or real in barred for name, real in names):
+    barred = {resolved(export, entry["file"]) for entry in dropped}
+    if any(resolved(export, entry["file"]) in barred for entry in kept):
         raise Refusal("a kept session and an excluded one name the same file")
     counts = {
         ident: sum(1 for entry in dropped if entry["participant"] == ident)
