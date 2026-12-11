@@ -186,8 +186,10 @@ live path is tested only with a stub client. Expect to be among its first users.
   this command.
 - **Run time, offline.** Measured on the example on one machine (macOS, Apple silicon, JDK 25),
   with the library already compiled: `make_pack.py` under a second, `run_study.py --offline`
-  about 12 s, `--verify` about 13 s, almost all of it sbt. The first run in a fresh clone also
-  compiles the library: measured at about MEASURED in `tools/test_preview_quickstart.py`.
+  about 12 s, `--verify` about 13 s, almost all of it sbt. In a fresh copy of the repository,
+  where the first sbt start also compiles the library, the four marked commands together took
+  66 s (`tools/test_preview_quickstart.py`), with the build's dependencies already downloaded
+  on that machine. Downloading them the first time adds what your network takes.
 - **Run time, live.** Not measured through this command. Each call may take up to the client
   timeout of 30 minutes before it counts as failed.
 
