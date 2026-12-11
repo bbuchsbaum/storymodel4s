@@ -350,6 +350,48 @@ class Script(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("/d1" + DIED, output)
 
+    def test_exit_0_at_shutdown_does_not_hide_a_failure(self):
+        # The hook runs after the record is written and makes the exit status 0, so only the
+        # record says that a test failed.
+        hides = """
+            import atexit
+            import os
+            import unittest
+
+            atexit.register(os._exit, 0)
+
+
+            class Fails(unittest.TestCase):
+                def test_fails(self):
+                    self.fail("this failure must be seen")
+        """
+        code, output = self.run_on({"test_hides.py": hides})
+        self.assertEqual(code, 1, output)
+        totals = (
+            "/d1: ran 1, failures 1, errors 0, skipped 0: FAILED (not successful)\n"
+        )
+        self.assertIn(totals, output)
+
+    def test_a_nonzero_exit_after_every_test_passed_is_not_a_pass(self):
+        # The record says the run was successful, so only the exit status says otherwise.
+        breaks = """
+            import atexit
+            import os
+            import unittest
+
+            atexit.register(os._exit, 7)
+
+
+            class Passes(unittest.TestCase):
+                def test_passes(self):
+                    pass
+        """
+        code, output = self.run_on({"test_breaks.py": breaks})
+        self.assertEqual(code, 1, output)
+        self.assertIn(
+            "/d1: ran 1, failures 0, errors 0, skipped 0: FAILED (exit 7)\n", output
+        )
+
     def test_a_directory_that_fails_before_one_that_passes_exits_1_and_shows_both(self):
         code, output = self.run_on({"test_fails.py": FAILS}, {"test_passes.py": PASSES})
         self.assertEqual(code, 1, output)

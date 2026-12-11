@@ -4,10 +4,10 @@ python-tool-tests.sh runs this once for each directory:
 
     python tools/ci/unittest_dir.py DIRECTORY RESULT_FILE
 
-A directory passes or fails by unittest's result object, never by what the run printed or by
-how the process ended. A test can print a summary of its own, and it can end the process with
-any status, so neither is evidence. unittest runs here with exit=False: an exit that reaches
-this file came from a test or a fixture, and it is a failure.
+A directory passes on what unittest's result object says, never on what the run printed or on
+an exit status of 0 alone. A test can print a summary of its own, and it can end the process
+with status 0, so neither is evidence of a pass. unittest runs here with exit=False: an exit
+that reaches this file came from a test or a fixture, and it is a failure.
 
 The numbers are written to RESULT_FILE as the last act. A process that dies first, as with
 os._exit in a test, leaves the file as the script made it, empty, and the script reports "no
