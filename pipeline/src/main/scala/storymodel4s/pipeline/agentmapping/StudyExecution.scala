@@ -33,6 +33,7 @@ object StudyExecution:
   private final class Prepared(
       val view: TimedSourceView,
       val index: StudyExport.Index,
+      val protocol: StudyReplay.ReplyProtocol.Scene,
       val clock: Option[(SceneIntervals, String)],
       val sessions: Vector[(StudyExport.Entry, StudyExport.Session, PreparedRecall)],
       val inputs: Json
@@ -52,6 +53,9 @@ object StudyExecution:
     val index = required(
       io.circe.jawn.parseByteArray(indexBytes).left.map(_.message).flatMap(StudyExport.parseIndex)
     )
+    // A bundle holds scene judgements. An export whose replies hold none is refused here, before
+    // any session is read, any run descriptor is written and any live client is opened.
+    val protocol = required(StudyExport.sceneProtocol(index).left.map(_.message))
     StudyBundle.Fields.foreach { field =>
       required(
         scala.util
@@ -98,7 +102,7 @@ object StudyExecution:
         Json.obj("file" -> str(entry.file), "sha256" -> str(Checksum.ofBytes(raw).hex))
       })
     )
-    val p = new Prepared(view, index, clock, sessions, inputs)
+    val p = new Prepared(view, index, protocol, clock, sessions, inputs)
     sessions.foreach { (_, s, _) =>
       required(StudyReplay.validate(s.units, s.chunks, p.line, p.asks))
       required(
@@ -126,7 +130,7 @@ object StudyExecution:
         StudyReplay.session(
           s.units,
           s.chunks,
-          p.index.protocol,
+          p.protocol,
           p.index.attempts,
           p.suffix,
           p.line,
@@ -144,7 +148,7 @@ object StudyExecution:
         Some(p.index.condition)
       )
       val rows = replies.zip(recall.unitIds).map { case ((u, r), id) =>
-        StudyBundle.row(p.view, p.index.protocol, u, id.value, r, p.index.extras, intervals)
+        StudyBundle.row(p.view, p.protocol, u, id.value, r, p.index.extras, intervals)
       }
       val records = required(
         StudyBundle.records(

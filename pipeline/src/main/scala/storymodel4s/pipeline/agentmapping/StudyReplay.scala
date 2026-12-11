@@ -15,6 +15,12 @@ import storymodel4s.provider.agent.{ExchangeFailure, ModelReply}
   * study with other judgements would need those named in its export. It refuses a prompt that does
   * not show every unit of the session, because otherwise "the model saw this unit" would rest on
   * whoever exported the prompts.
+  *
+  * A detail inventory is exported and validated like any other study, but nothing here reads its
+  * replies. `session` reads a reply as the scene harnesses did, which rewrites a row label such as
+  * `r12` to its number wherever it stands, and that would alter a quoted word of a recall. So
+  * `session`, like every function that reads a judgement, takes `ReplyProtocol.Scene` and cannot be
+  * given a detail inventory.
   */
 object StudyReplay:
 
@@ -24,28 +30,59 @@ object StudyReplay:
       * outside the chunk asked about is accepted and may overwrite; a key that cannot be read
       * refuses the session; a judgement is its scene field alone.
       */
-    case CoercingOpen
+    case CoercingOpen extends ReplyProtocol with ReplyProtocol.SceneJudgements
 
     /** The second harness: a unit key must be an integer literal; an item that is not for a unit of
       * the chunk asked about is dropped and counted; a judgement needs both its scene field and its
       * film field.
       */
-    case StrictChunked
+    case StrictChunked extends ReplyProtocol with ReplyProtocol.SceneJudgements
 
     /** The second harness in a condition that answers with a time: each judgement is a film field
       * and a time field. Chunk rules are those of `StrictChunked`.
       */
-    case StrictChunkedTime
+    case StrictChunkedTime extends ReplyProtocol with ReplyProtocol.SceneJudgements
+
+    /** The detail inventory: each item lists the detail atoms of one recall unit (`DetailWire`) and
+      * holds no scene judgement. Its export validates like any other. Its replies hold quotes, so
+      * they are read whole by their own reader and never by `session`; each scene-mapping path
+      * refuses the protocol through `ReplyProtocol.scene`.
+      */
+    case DetailInventory
+
+    /** The name an export records for this protocol. */
+    def name: String = this match
+      case CoercingOpen      => "coercing-open/v1"
+      case StrictChunked     => "strict-chunked/v1"
+      case StrictChunkedTime => "strict-chunked-time/v1"
+      case DetailInventory   => "detail-inventory/v1"
 
   object ReplyProtocol:
+    /** Marks the protocols whose items are scene judgements. Sealed, so the set is closed here. */
+    sealed trait SceneJudgements
+
+    /** A protocol whose items are scene judgements. Why a type: every function that parses a reply,
+      * reads a judgement, builds a mapping record or writes a mapping bundle takes it, so a
+      * protocol with no judgements cannot reach one by oversight. Only `scene` narrows a protocol
+      * to it.
+      */
+    type Scene = ReplyProtocol & SceneJudgements
+
+    /** Why a scene-mapping path refused an export: its replies hold no scene judgements. */
+    final case class NotSceneMapping(protocol: ReplyProtocol):
+      def message: String =
+        s"reply protocol ${protocol.name} holds no scene judgements; " +
+          "a scene-mapping command cannot read it"
+
+    /** The protocol as one a scene-mapping path may read, or the reason it may not. */
+    def scene(protocol: ReplyProtocol): Either[NotSceneMapping, Scene] = protocol match
+      case judged: SceneJudgements => Right(judged)
+      case DetailInventory         => Left(NotSceneMapping(DetailInventory))
+
     /** A protocol by the name an export records. Names are versioned, so a change of rules is a new
       * name and an old export cannot be read under new rules by accident.
       */
-    def named(name: String): Option[ReplyProtocol] = name match
-      case "coercing-open/v1"       => Some(CoercingOpen)
-      case "strict-chunked/v1"      => Some(StrictChunked)
-      case "strict-chunked-time/v1" => Some(StrictChunkedTime)
-      case _                        => None
+    def named(name: String): Option[ReplyProtocol] = values.find(_.name == name)
 
   /** One recall unit as the study numbers it. `row` is the study's own key, kept verbatim. */
   final case class RecallUnit(u: Int, row: Json, text: String)
@@ -101,7 +138,7 @@ object StudyReplay:
   private[agentmapping] def strictInteger(j: Json): Option[BigInt] =
     j.asNumber.filter(n => IntegerLiteral.matches(n.toString)).flatMap(_.toBigInt)
 
-  private def unitKey(protocol: ReplyProtocol, item: Json): Option[Int] = protocol match
+  private def unitKey(protocol: ReplyProtocol.Scene, item: Json): Option[Int] = protocol match
     case ReplyProtocol.CoercingOpen                                    => AgentReplay.unitKey(item)
     case ReplyProtocol.StrictChunked | ReplyProtocol.StrictChunkedTime =>
       item.asObject
@@ -111,7 +148,7 @@ object StudyReplay:
         .map(_.toInt)
 
   /** Read one judgement, `field`, from a reply item. */
-  def stated(protocol: ReplyProtocol, item: Json, field: String): Stated =
+  def stated(protocol: ReplyProtocol.Scene, item: Json, field: String): Stated =
     val fields = item.asObject
     val scene = fields.flatMap(_(field))
     protocol match
@@ -226,7 +263,7 @@ object StudyReplay:
     * its two failures.
     */
   def unitRow(
-      protocol: ReplyProtocol,
+      protocol: ReplyProtocol.Scene,
       unit: RecallUnit,
       reply: UnitReply,
       extras: Vector[String],
@@ -281,12 +318,13 @@ object StudyReplay:
 
   /** Replay one participant-session. `serve` answers one prompt from recordings and never calls a
     * model; `unitLine` is how a prompt shows one unit, and `chunkLine` how it names the units it
-    * asks about.
+    * asks about. Only a scene protocol's replies are read here: the parser is the scene harnesses'
+    * and rewrites row labels, and a session keeps one item for each unit and drops the rest.
     */
   def session(
       units: Vector[RecallUnit],
       chunks: Vector[Chunk],
-      protocol: ReplyProtocol,
+      protocol: ReplyProtocol.Scene,
       attempts: Int,
       suffix: Int => String,
       unitLine: RecallUnit => String,

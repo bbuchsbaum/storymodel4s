@@ -57,9 +57,9 @@ Scala.js and Native unless its row says JVM-only. Packages follow `storymodel4s.
 | `acquire`   | `storymodel4s.acquire`    | Acquisition protocol: task packets, proposals, critic findings, typed patches, resolution |
 | `story`     | `storymodel4s.story`      | Narrative ontology: entities, situations, contexts, relation layers, hierarchy, validators |
 | `document`  | `storymodel4s.document`   | Mention graph, coreference quotient, referent identity, projection to narrative nodes |
-| `recall`    | `storymodel4s.recall`     | Recall units, inventories, timing, discourse functions, recall relations and graph |
+| `recall`    | `storymodel4s.recall`     | Recall units, inventories, timing, discourse functions, recall relations and graph; the memory-address vocabulary; recall detail atoms and their inventory |
 | `align`     | `storymodel4s.align`      | Local evidence, costs, candidates, graph-HSMM inference, mapping records, readouts |
-| `interview` | `storymodel4s.interview`  | Autobiographical Interview: transcript atlas, detail atoms, episodes, profiles |
+| `interview` | `storymodel4s.interview`  | Autobiographical Interview: transcript atlas, interview detail atoms, episodes, profiles |
 | `embed-core` | `storymodel4s.embed`     | Portable embedding contract: fingerprints, spaces, vectors, baselines, cache |
 | `embed-grakern` | `storymodel4s.embed.grakern` | **JVM-only** WL-kernel channel over charts; grakern by pinned SHA |
 | `embed-onnx` | `storymodel4s.embed.onnx` | **JVM-only** local sentence embeddings with pinned model checksums |
@@ -106,6 +106,7 @@ Scala.js and Native unless its row says JVM-only. Packages follow `storymodel4s.
 - **Scripts.**
   - `tools/reference-scope.sh` gives a gate's modules.
   - `tools/nan-polarity.sh` surveys fail-open numeric guards (rule 7).
+  - `tools/ci/python-tool-tests.sh` is what the hosted check `Python tools / Unit tests` runs.
   - When a rule has caught a real break more than once, write a script for it.
 
 ## Design contract

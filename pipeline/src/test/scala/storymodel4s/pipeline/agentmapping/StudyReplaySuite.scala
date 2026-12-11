@@ -34,7 +34,7 @@ class StudyReplaySuite extends FunSuite:
         .toRight(ExchangeFailure.RecordingMissing(TextExchange.key("p", "m", "s", p)))
 
   private def run(
-      protocol: ReplyProtocol,
+      protocol: ReplyProtocol.Scene,
       table: Map[String, String],
       cs: Vector[Chunk] = chunks,
       us: Vector[RecallUnit] = units
