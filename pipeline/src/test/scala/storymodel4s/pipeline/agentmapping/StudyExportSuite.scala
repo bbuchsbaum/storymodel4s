@@ -137,6 +137,20 @@ class StudyExportSuite extends FunSuite:
       Left("a participant-session is listed twice")
     )
 
+  test("two participant-sessions that join to one output name are refused, not overwritten"):
+    def entryJson(participant: String, session: String) = Json.obj(
+      "participant" -> Json.fromString(participant),
+      "session" -> Json.fromString(session),
+      "file" -> Json.fromString("sessions/x.json"),
+      "promptSha256" -> Json.arr()
+    )
+    assertEquals(
+      StudyExport.parseIndex(
+        indexDoc(sessions = Some(Json.arr(entryJson("a_b", "c"), entryJson("a", "b_c"))))
+      ),
+      Left("two participant-sessions join to the same name")
+    )
+
   test("a session file is read against its index entry"):
     val read = StudyExport.parseSession(sessionDoc(), entry).toOption.get
     assertEquals(
