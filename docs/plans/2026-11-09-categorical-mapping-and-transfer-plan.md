@@ -259,6 +259,8 @@ What exists and is not yet connected:
 6. **Independent usability.**
    - Someone outside the implementation completes a new study and a documented analysis
      without help.
+   - *Revision 2026-12-11:* the project is developed solo, so the owner runs this from the
+     written instructions alone (milestone 1 in [the roadmap](../ROADMAP.md)).
    - That covers installation, a tutorial on shareable data, Python and R readback, cost and
      run time, troubleshooting and methods guidance.
 

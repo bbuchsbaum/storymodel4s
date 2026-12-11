@@ -22,8 +22,9 @@ good be the enemy of progress.
 
 - **Solo development** (owner, 2026-12-11). The owner is the only human developer and the only
   tester. Independent review comes from fresh-context agents or Codex. Where a document asks
-  for someone other than the implementer, the owner or a cold agent fills that role, and the
-  record names which.
+  for a reviewer or checker other than the implementer, the owner or a cold agent fills that
+  role, and the record names which. Requirements for independent human annotation or coding
+  are unchanged and remain owner decisions.
 - **Work from a Mote bead.** Set the actor per call (`--actor` or `MOTE_ACTOR`), and run
   `mote begin` before editing. Close the bead when its exact commit lands. Never run
   `mote actor set` in a shared checkout.

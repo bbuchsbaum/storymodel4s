@@ -17,7 +17,8 @@ that same execution path. Its [engineering receipt](refactor/evidence/transcript
 tracks verification. The [common-coordinate comparison](refactor/evidence/preview-coordinates-20261116/README.md)
 records supplied-versus-automatic boundary disagreement and explicit exclusions on seen development
 material from both corpora (`bd-01M7H69QWE0NKSNB8XWW6MC02H`). It does not assess mapping error.
-Independent usability and prospective measurement qualification remain open.
+Usability (run by the owner; see milestone 1) and prospective measurement qualification remain
+open.
 
 The one current plan, adopted 2026-11-08 (Mote epic `bd-01M6Y7MWZGP29TNDJ90SG36A45`). It
 supersedes the direction in `refactor/PLAN.md`, the best-mapper plan and every dated "next
