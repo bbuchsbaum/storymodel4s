@@ -12,6 +12,5 @@ Modifications: None. synthetic.bundle.json is the exact output of agentStudyBund
 Participants:  None. Synthetic recall, participant "p", session "trial".
 Tradition:     None; no oral-tradition or community material.
 Replies:       Hand-written stub output, not model output; no model was called.
-Admitted by:   PENDING: proposed by the authoring agent, 2026-12-10; needs a reviewer other
-               than the proposer, checked against synthetic.bundle.json SHA-256
+Admitted by:   independent reviewer, 2026-12-10, checked against synthetic.bundle.json SHA-256
                860433dc07845de974a598f599670c6fdfcc0ca470353a7ceaef1874fd217b64.

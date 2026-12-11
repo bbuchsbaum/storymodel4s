@@ -1,5 +1,6 @@
 package storymodel4s.pipeline.agentmapping
 
+import cats.data.NonEmptyChain
 import io.circe.{ACursor, Json}
 import io.circe.jawn.parse
 import java.nio.charset.StandardCharsets.UTF_8
@@ -9,7 +10,7 @@ import scala.compiletime.constValueTuple
 import scala.deriving.Mirror
 import scala.jdk.CollectionConverters.*
 import storymodel4s.codec.TimedSourceArtifactCodec
-import storymodel4s.core.{Checksum, DetailId, TextSpan}
+import storymodel4s.core.{Checksum, DetailId, SpanSet, TextSpan}
 import storymodel4s.provider.agent.{
   ModelReply,
   ModelStopReason,
@@ -19,10 +20,14 @@ import storymodel4s.provider.agent.{
 }
 import storymodel4s.recall.{
   DetailContentKind,
+  DetailDiscourse,
   DetailRefusal,
+  EpisodeScope,
   InterviewDiscourseFunction,
   MemoryAddress,
-  RecallUnitId
+  RecallDetailAtom,
+  RecallUnitId,
+  RepetitionTarget
 }
 
 /** The detail block of a study bundle (DL1-5), on one recorded synthetic study.
@@ -702,3 +707,140 @@ class DetailBundleSuite extends FunSuite:
     assertEquals(reader.detail(unknown), Left(Invalid.UnknownReason(12, "not-a-reason")))
     val state = edited(_.downN(6))(set("reason", str("chunk:unheard-of")))
     assertEquals(reader.detail(state), Left(Invalid.UnknownReason(17, "chunk:unheard-of")))
+
+  // The reader's own admission rules, applied again on read.
+
+  /** The identifier the recall factory mints for a target-episode atom of unit `unitIndex`. */
+  private def mint(
+      unitIndex: Int,
+      kind: DetailContentKind,
+      from: Int,
+      to: Int,
+      discourse: DetailDiscourse
+  ): String =
+    val inventory = reader.recall.inventory
+    val target =
+      DetailReply.targetEpisode("p", "trial", StudyExport.unitsChecksum(reader.units).hex)
+    RecallDetailAtom
+      .content(
+        inventory,
+        inventory.units(unitIndex).id,
+        kind,
+        SpanSet.one(TextSpan.unsafe(from, to)),
+        MemoryAddress.Episode(target, EpisodeScope.TargetSpecific),
+        discourse
+      )
+      .fold(r => fail(r.toString), _.id.value)
+
+  private def atomsOf(j: Json): Vector[Json] = j.asArray.getOrElse(fail("not an array"))
+
+  test("an atom given twice in a partial unit refuses the bundle"):
+    val doubled =
+      edited(_.downN(1).downField("atoms"))(j => Json.fromValues(atomsOf(j) :+ atomsOf(j)(2)))
+    assertEquals(
+      reader.detail(doubled),
+      Left(
+        Invalid.WireRefused(12, 2, NonEmptyChain.one(DetailReply.AtomRefusal.DuplicateQuoteAndKind))
+      )
+    )
+
+  test("an atom on words that occur twice in its unit refuses the bundle, though its id is minted"):
+    // The second "the" of unit 11, at 23-26, with the identifier the factory gives it.
+    val id = mint(0, DetailContentKind.Attribute, 23, 26, DetailDiscourse.Content)
+    val the = Json.obj(
+      "id" -> str(id),
+      "start" -> Json.fromInt(23),
+      "endExclusive" -> Json.fromInt(26),
+      "text" -> str("the"),
+      "kind" -> str("attribute"),
+      "address" -> str("target"),
+      "discourse" -> str("content")
+    )
+    val added = edited(_.downN(0).downField("atoms"))(j => Json.fromValues(atomsOf(j) :+ the))
+    assertEquals(
+      reader.detail(added),
+      Left(
+        Invalid.WireRefused(11, 3, NonEmptyChain.one(DetailReply.AtomRefusal.QuoteFoundSeveral(2)))
+      )
+    )
+
+  test("a repetition of earlier words that occur twice refuses the bundle"):
+    val inventory = reader.recall.inventory
+    val earlier = RepetitionTarget(inventory.units(0).id, SpanSet.one(TextSpan.unsafe(23, 26)))
+    val id = mint(1, DetailContentKind.Event, 43, 53, DetailDiscourse.Repetition(earlier))
+    val moved = edited(atomAt(1, 1))(
+      set("id", str(id)).andThen(
+        set(
+          "of",
+          Json.obj(
+            "u" -> Json.fromInt(11),
+            "start" -> Json.fromInt(23),
+            "endExclusive" -> Json.fromInt(26),
+            "text" -> str("the")
+          )
+        )
+      )
+    )
+    assertEquals(
+      reader.detail(moved),
+      Left(
+        Invalid.WireRefused(
+          12,
+          1,
+          NonEmptyChain.one(DetailReply.AtomRefusal.OfQuoteFoundSeveral(2))
+        )
+      )
+    )
+
+  test("a key an omitted unit does not have refuses the bundle"):
+    val padded = edited(_.downN(3))(set("atoms", Json.arr()))
+    assertEquals(reader.detail(padded), Left(Invalid.NotCanonical))
+
+  test("refused positions must rise and lie among the unit's reply atoms"):
+    // Unit 12's reply held four atoms: three admitted, one refused.
+    val beyond = edited(_.downN(1).downField("refused").downN(0))(set("index", Json.fromInt(4)))
+    assertEquals(reader.detail(beyond), Left(Invalid.UnitMalformed(1, "refused")))
+    val twice =
+      edited(_.downN(1).downField("refused"))(j => Json.fromValues(atomsOf(j) ++ atomsOf(j)))
+    assertEquals(reader.detail(twice), Left(Invalid.UnitMalformed(1, "refused")))
+
+  test("a refused atom's reason tokens are distinct, written and read"):
+    val repeated = edited(_.downN(1).downField("refused").downN(0))(
+      set("reasons", Json.arr(str("quote-not-found"), str("quote-not-found")))
+    )
+    assertEquals(reader.detail(repeated), Left(Invalid.UnitMalformed(1, "refused")))
+    // Two reasons of one case, with different parameters, are written as one token.
+    val entry = DetailBundle.refusedEntry(
+      DetailReply.RefusedAtom(
+        0,
+        NonEmptyChain(
+          DetailReply.AtomRefusal.ExtraKey("a"),
+          DetailReply.AtomRefusal.ExtraKey("b"),
+          DetailReply.AtomRefusal.QuoteNotFound
+        )
+      )
+    )
+    assertEquals(entry.reasons.toVector, Vector("extra-key", "quote-not-found"))
+
+  test("a scene session whose recall is another segmentation is refused"):
+    // Not reachable through agentStudyBundle today: a detail export is made only from a
+    // supplied-unit scene export, whose recall the same units determine. The guard binds a
+    // caller of `bind` that holds another recall.
+    withDir { dir =>
+      val f = fixture(dir)
+      val sessions = sceneSessions(f.scene)
+      val other = right(
+        PreparedRecall.supplied(
+          "another-title",
+          texts.map(_ + " again"),
+          Checksum.ofText("another recall")
+        )
+      )
+      val swapped = sessions.map(_.copy(recall = other.inventory))
+      // Positive control: the scene's own recall binds.
+      assert(DetailBundle.bind(f.detail, f.recordings, provider, sessions).isRight)
+      assertEquals(
+        DetailBundle.bind(f.detail, f.recordings, provider, swapped).left.toOption,
+        Some(Unbound.RecallDiffers("p_trial"))
+      )
+    }

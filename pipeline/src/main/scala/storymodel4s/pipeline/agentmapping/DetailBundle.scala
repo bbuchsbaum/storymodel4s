@@ -41,10 +41,15 @@ import storymodel4s.recall.{
   * reason, and the number of code units covered by at least one admitted atom out of the unit's
   * length. An omitted or unparsable unit has no coverage number at all (design contract 7).
   *
-  * Reading a block never trusts what it states: every atom is admitted again through the recall
-  * factories against the unit's text, and the atom it gives must be the atom stated, identifier
-  * included. The coverage numbers are derived again, and the whole block is written again from what
-  * was read and must be what was stored.
+  * Reading a block proves that the block is internally consistent, not that it says what the
+  * replies said. Every stated atom is admitted again, both through the reader's own rules
+  * (`DetailReply.admitUnit`: a quote and a repetition's earlier words occur exactly once in their
+  * unit, no two atoms of a unit share quote and kind) and through the recall factories, and the
+  * atom it gives must be the atom stated, identifier included. The coverage numbers are derived
+  * again, and the whole block is written again from what was read and must be what was stored. What
+  * the block cannot show is checked by no one here: atoms reordered or dropped (with coverage fixed
+  * to match), a partial unit restated as answered with its refusals removed, or changed reason
+  * tokens all still read back. Only the recorded replies can settle those.
   */
 object DetailBundle:
   import DetailReply.{AtomRefusal, ChunkRefusal, SessionReading, UnitOutcome, UnitRefusal}
@@ -432,6 +437,10 @@ object DetailBundle:
       readings
     )
 
+  /** A refused atom as the block holds it: its position and its distinct reason tokens. */
+  private[agentmapping] def refusedEntry(atom: DetailReply.RefusedAtom): RefusedEntry =
+    RefusedEntry(atom.index, atom.reasons.toNonEmptyVector.map(atomReasonToken).distinct)
+
   /** The units of one reading, in the scene export's order, with their spans and texts. */
   private def entries(
       reading: SessionReading,
@@ -450,12 +459,7 @@ object DetailBundle:
           val state = r.outcome match
             case UnitOutcome.Answered(atoms)         => State.Answered(atoms)
             case UnitOutcome.Partial(atoms, refused) =>
-              State.Partial(
-                atoms,
-                refused.map(a =>
-                  RefusedEntry(a.index, a.reasons.toNonEmptyVector.map(atomReasonToken).distinct)
-                )
-              )
+              State.Partial(atoms, refused.map(refusedEntry))
             case UnitOutcome.Omitted         => State.Omitted
             case UnitOutcome.Unparsable(why) => State.Unparsable(unreadableToken(why))
           Either.cond(
@@ -613,6 +617,14 @@ object DetailBundle:
       */
     case AtomDiffers(u: Int, atom: Int, field: String)
     case CoverageDiffers(u: Int, stated: Option[Json], derived: Option[Int])
+
+    /** The unit's atoms, given again as the wire would give them, are refused by the reader's own
+      * rules (`DetailReply.admitUnit`): `atom` is the first refused, with its reasons.
+      */
+    case WireRefused(u: Int, atom: Int, reasons: NonEmptyChain[AtomRefusal])
+
+    /** The reader's own rules admit the unit's atoms as other atoms than those stated. */
+    case WireDiffers(u: Int)
     case InventoryRefused(reasons: NonEmptyChain[DetailRefusal])
 
     /** The block, written again from what was read, is not the block stored. */
@@ -741,8 +753,8 @@ object DetailBundle:
         .toLeft(())
     yield atom
 
-  private def readRefused(u: Int, stated: Json): Either[Invalid, RefusedEntry] =
-    def bad = Invalid.UnitMalformed(u, "refused")
+  private def readRefused(position: Int, u: Int, stated: Json): Either[Invalid, RefusedEntry] =
+    def bad = Invalid.UnitMalformed(position, "refused")
     for
       fields <- stated.asObject.toRight(bad)
       _ <- Either.cond(fields.keys.toVector == Vector("index", "reasons"), (), bad)
@@ -752,6 +764,41 @@ object DetailBundle:
       _ <- tokens.find(t => !AtomReasonTokens(t)).map(Invalid.UnknownReason(u, _)).toLeft(())
       _ <- Either.cond(tokens.distinct == tokens, (), bad)
     yield RefusedEntry(index, reasons)
+
+  /** The stated atoms of one unit, given again as the wire would give them (quote, tokens and a
+    * repetition's earlier words by unit and quote), and admitted by the reader's own rules. Every
+    * one must be admitted, and as the atom read. The stated atoms were read by `readAtom` first, so
+    * their keys and values are present.
+    */
+  private def readWire(
+      ctx: Context,
+      entry: UnitEntry,
+      stated: Vector[Json],
+      admitted: Vector[RecallDetailAtom]
+  ): Either[Invalid, Unit] =
+    val shown = ctx.entries.map(e => e.u -> DetailReply.Shown(e.u, e.unit, e.text, e.span.start))
+    val wire = stated.map { atom =>
+      val c = atom.hcursor
+      def keep(key: String) = key -> c.downField(key).focus.getOrElse(Json.Null)
+      val of = c.downField(DetailWire.RepetitionKey).focus.map { o =>
+        DetailWire.RepetitionKey -> Json.obj(
+          "u" -> o.hcursor.downField("u").focus.getOrElse(Json.Null),
+          "q" -> o.hcursor.downField("text").focus.getOrElse(Json.Null)
+        )
+      }
+      Json.fromFields(
+        Vector("q" -> c.downField("text").focus.getOrElse(Json.Null)) ++
+          Vector("kind", "address", "discourse").map(keep) ++ of
+      )
+    }
+    val byNumber = shown.toMap
+    val reader = DetailReply.Context(ctx.recall, ctx.target, byNumber)
+    DetailReply.admitUnit(reader, byNumber(entry.u), wire) match
+      case UnitOutcome.Answered(atoms) =>
+        Either.cond(atoms == admitted, (), Invalid.WireDiffers(entry.u))
+      case UnitOutcome.Partial(_, refused) =>
+        Left(Invalid.WireRefused(entry.u, refused.head.index, refused.head.reasons))
+      case _ => Left(Invalid.WireDiffers(entry.u))
 
   /** One stated unit against the session's unit at `position`. */
   private def readUnit(
@@ -796,8 +843,9 @@ object DetailBundle:
             refused <- fields("refused")
               .flatMap(_.asArray)
               .toRight(Invalid.UnitMalformed(position, "refused"))
-              .flatMap(_.traverse(readRefused(u, _)))
+              .flatMap(_.traverse(readRefused(position, u, _)))
             admitted <- atoms.zipWithIndex.traverse((a, k) => readAtom(ctx, entry, k, a))
+            _ <- readWire(ctx, entry, atoms, admitted)
             indices = refused.map(_.index)
             _ <- Either.cond(
               indices == indices.sorted.distinct &&
@@ -824,10 +872,13 @@ object DetailBundle:
     * units as the study gives them, and its recall inventory. `provenance` is the detail export's,
     * regenerated by the caller.
     *
-    * Every stated atom is admitted again through the recall factory; any atom that does not give
-    * itself back, any changed offset, any atom outside its unit and any text that does not slice
-    * from its span refuses the whole block. No stored identifier is trusted. The block is then
-    * written again from what was read and must be the block stored.
+    * Every stated atom is admitted again through the reader's own rules and the recall factory; any
+    * atom that does not give itself back, any changed offset, any atom outside its unit, any text
+    * that does not slice from its span, any quote or earlier words that do not occur exactly once,
+    * and any two atoms of a unit with the same quote and kind refuse the whole block. No stored
+    * identifier is trusted. The block is then written again from what was read and must be the
+    * block stored. This proves the block consistent, not faithful to the replies (see
+    * `DetailBundle`).
     */
   def decode(
       block: Json,
