@@ -182,14 +182,14 @@ Gist-detail coverage credit keeps the initial policy, reported separately with n
 credit, until a severity rule is decided. No human pilot or scientific validation is implied by
 these decisions.
 
-**Proposed by the implementing agent on 2026-12-10; not yet ruled by the owner.**
+**Proposed by the implementing agent on 2026-12-10; accepted by the owner on 2026-12-11.**
 (1) An atom's discourse is always stated: `Content`, `Function(f)` or `Repetition(earlier span)`;
 rejected: an `Option` field, whose `None` could also mean "not assessed". (2) A `Discourse`-kind
 atom's address is derived as `MemoryAddress.Discourse(f)` and no other kind has one; rejected: one
 asserted independently of kind. (3) A repetition names an earlier unit and span, joined to atoms
 on read; rejected: citing a `DetailId`, which no single reply can state.
 
-**Proposed by the implementing agent on 2026-12-11; not yet ruled by the owner.**
+**Proposed by the implementing agent on 2026-12-11; accepted by the owner on 2026-12-11.**
 (4) One total map (`DetailTokens`) turns wire tokens into recall types. Kind `discourse` goes
 with address `telling` only, whose address is derived from the function; an episode address with
 a non-content function keeps the episode, and the atom's `DetailDiscourse` carries the function.

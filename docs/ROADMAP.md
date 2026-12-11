@@ -57,6 +57,11 @@ the detail layer is delivered from Python instead, starting from the case-study 
 `claude/cs2-mapping-object`. DL1 therefore starts beside milestone 1. Its vocabulary is decided
 in [ADR 0030](adr/0030-detail-account-and-derived-analysis.md).
 
+**Owner rulings, 2026-12-11.** The project is developed solo ([AGENTS.md](../AGENTS.md)). The six
+FilmFestival participants sealed for case study 2 are released for development use and can no
+longer serve as held-out data. ADR 0030's proposed implementation decisions are accepted.
+`main` is protected and requires the hosted checks.
+
 **Gates and landing.** Each change runs the JVM tests of its reference scope locally and the
 JS and Native tests in the pull request's hosted checks. The full local gate runs once per
 milestone. An agent may merge a milestone pull request once its hosted checks pass and a cold

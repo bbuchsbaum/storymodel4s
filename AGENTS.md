@@ -171,7 +171,9 @@ Rules 1-14 bind every change. The cases behind them are in
     - (c) War of the Ghosts is a researcher-reviewed narrative fixture, never hand-authored AMR.
     - (d) No story text, recall transcript or excerpt enters the repository before it passes
       `docs/design/story-text-admission-checklist.md`, checked by someone other than the
-      proposer, with the answers in the text file's own header. Participant recall is barred
+      proposer, with the answers in the text file's own header. An agent that finds story or
+      recall text worth committing may admit it on its own judgement through that checklist,
+      with a cold agent as the checker (owner, 2026-12-11). Participant recall is barred
       until the owner records an REB basis; pseudonymization is not consent. Data stays under
       `data/`, which is ignored.
 
@@ -214,7 +216,9 @@ The full text is in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 - **Pull requests.** Milestone work lands through a pull request. An agent may merge one once
   its hosted checks pass and a cold review of the exact commit reports no BLOCK (owner,
   2026-12-10). Read the JS and Native jobs' test totals, not only their status. Any other
-  pull-request merge waits for the owner.
+  pull-request merge waits for the owner. Since 2026-12-11 `main` is protected: the hosted
+  JVM, JS, Native, Python-tools and docs-site checks must pass, for administrators too, and
+  force pushes and deletion are refused.
 - **Ancestry and stale bases.**
   - Nothing unlanded may sit in a candidate's parent chain.
   - For a stacked candidate, gate the union of its commits' reference scopes.
