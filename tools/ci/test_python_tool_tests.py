@@ -80,6 +80,54 @@ LEAVES = """
 # A summary that looks like unittest's own, as a tool under test might print it.
 FAKE_SUMMARY = "Ran 5 tests in 0.001s\\n\\nOK\\n"
 
+# A test whose forked child returns into unittest instead of ending, as a test that forgets
+# os._exit does. The child waits until the next directory's run has started and then finishes
+# its copy of this run; on its way out it marks that it is done. Both live beside d1.
+FORKS = """
+    import atexit
+    import os
+    import pathlib
+    import time
+    import unittest
+
+    ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+    def wait_for(name):
+        deadline = time.monotonic() + 5
+        while not (ROOT / name).exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+
+    class Forks(unittest.TestCase):
+        def test_forks_and_the_child_returns(self):
+            if os.fork() == 0:
+                atexit.register((ROOT / "straggler-done").touch)
+                wait_for("second-started")
+"""
+
+# The next directory: it lets the straggler finish, then ends with status 0 before its failure.
+WAITS_THEN_LEAVES = """
+    import os
+    import pathlib
+    import time
+    import unittest
+
+    ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+    class Leaves(unittest.TestCase):
+        def test_a_waits_for_the_straggler_and_leaves(self):
+            (ROOT / "second-started").touch()
+            deadline = time.monotonic() + 5
+            while not (ROOT / "straggler-done").exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            os._exit(0)
+
+        def test_b_fails(self):
+            self.fail("this failure must be seen")
+"""
+
 FAILED = "FAILED (exit 1, not successful)\n"
 STOPPED = ": ran ?, failures ?, errors ?, skipped ?: FAILED (exit 3, no totals)\n"
 DIED = ": ran ?, failures ?, errors ?, skipped ?: FAILED (no totals)\n"
@@ -89,7 +137,8 @@ class Script(unittest.TestCase):
     def run_on(self, *directories):
         """The script's exit status and output on throwaway directories d1, d2, ...
 
-        Each argument is one directory, as a mapping from file name to text.
+        Each argument is one directory, as a mapping from file name to text. The script's
+        temporary files go to a directory of their own, which must be empty once it ends.
         """
         self.assertTrue(directories, "the script must be given a directory")
         with tempfile.TemporaryDirectory() as root:
@@ -102,12 +151,16 @@ class Script(unittest.TestCase):
                         textwrap.dedent(body), encoding="utf-8"
                     )
                 paths.append(str(directory))
+            scratch = pathlib.Path(root, "tmp")
+            scratch.mkdir()
             done = subprocess.run(
                 ["bash", str(SCRIPT), *paths],
                 capture_output=True,
-                env=dict(os.environ, PYTHON=sys.executable),
+                env=dict(os.environ, PYTHON=sys.executable, TMPDIR=str(scratch)),
                 timeout=120,
             )
+            left = sorted(path.name for path in scratch.iterdir())
+        self.assertEqual(left, [], "the script left temporary files behind")
         return done.returncode, (done.stdout + done.stderr).decode("utf-8", "replace")
 
     def test_a_directory_whose_tests_pass_exits_0_and_shows_its_totals(self):
@@ -199,6 +252,29 @@ class Script(unittest.TestCase):
         code, output = self.run_on({"test_passes.py": passes, "test_skips.py": skips})
         self.assertEqual(code, 0, output)
         self.assertIn("/d1: ran 1, failures 0, errors 0, skipped 1: ok\n", output)
+
+    def test_passing_tests_beside_skipped_subtests_pass(self):
+        # Each skipped subtest is an entry in unittest's skipped list for the one test that
+        # holds it. Taking every entry from the tests that ran would leave none.
+        subtests = """
+            import unittest
+
+
+            class Subtests(unittest.TestCase):
+                def test_a_passes(self):
+                    pass
+
+                def test_b_passes(self):
+                    pass
+
+                def test_c_skips_three_subtests(self):
+                    for case in range(3):
+                        with self.subTest(case=case):
+                            self.skipTest("the subtest's fixture is absent")
+        """
+        code, output = self.run_on({"test_subtests.py": subtests})
+        self.assertEqual(code, 0, output)
+        self.assertIn("/d1: ran 3, failures 0, errors 0, skipped 3: ok\n", output)
 
     def test_a_summary_printed_by_a_test_does_not_hide_a_failure(self):
         prints = f"""
@@ -405,6 +481,19 @@ class Script(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("/d1: ran 2, failures 0, errors 0, skipped 0: ok\n", output)
         self.assertIn("/d2" + DIED, output)
+
+
+    def test_a_forked_straggler_is_not_read_as_the_next_directory(self):
+        # The child of d1's test finishes d1's run while d2's run is under way. Its record must
+        # not reach d2, whose run dies before its failing test, and it must not be written
+        # anywhere else either.
+        code, output = self.run_on(
+            {"test_forks.py": FORKS}, {"test_leaves.py": WAITS_THEN_LEAVES}
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("/d1: ran 1, failures 0, errors 0, skipped 0: ok\n", output)
+        self.assertIn("/d2" + DIED, output)
+        self.assertIn("a forked copy of the run writes no record", output)
 
 
 if __name__ == "__main__":

@@ -11,9 +11,10 @@
 # does not pass.
 #
 # Nothing is decided from what a run prints. tools/ci/unittest_dir.py runs unittest's discovery
-# for one directory and writes the result object's numbers to a file this script gives it; a
-# test can print a summary or end the process, and neither produces that record. A test that
-# writes the record itself is the limit of this, and is not guarded against.
+# for one directory and writes the result object's numbers to a new file this script gives it
+# for that directory alone; a test can print a summary, end the process or fork, and none of
+# these produces that record. A test that writes the record itself is the limit of this, and is
+# not guarded against.
 #
 # The tests use the standard library only and need Python 3.10 or later. A test that needs the
 # data root or ffmpeg skips itself where that is absent, and a hosted runner has no data root.
@@ -35,7 +36,7 @@ fi
 # The one line unittest_dir.py writes. Anything else in the file, or nothing, is "no totals".
 record='^ran=([0-9]+) executed=([0-9]+) failures=([0-9]+) errors=([0-9]+) skipped=([0-9]+)'
 record="$record unexpected=([0-9]+) successful=(yes|no)\$"
-result="$(mktemp)"
+result=""
 trap 'rm -f "$result"' EXIT
 
 version="$("$python" --version)"
@@ -45,8 +46,10 @@ failed=""
 for dir in "${dirs[@]}"; do
   # A run may end without a newline, so each heading starts after a blank line.
   printf '\n== %s\n' "$dir"
-  # Emptied for each directory, so that a run which dies cannot be read as the one before it.
-  : > "$result"
+  # A new, empty file for each directory, removed once read. A run that dies leaves it empty,
+  # and a process left over from an earlier directory holds only that directory's path, so
+  # neither can be read as this directory's record.
+  result="$(mktemp "${TMPDIR:-/tmp}/python-tool-tests.XXXXXX")"
   status=0
   "$python" "$here/unittest_dir.py" "$dir" "$result" 2>&1 || status=$?
   why=""
@@ -76,6 +79,7 @@ for dir in "${dirs[@]}"; do
     line="$line: FAILED ($why)"
     failed="${failed:+$failed }$dir"
   fi
+  rm -f "$result"
   totals="$totals$line"$'\n'
 done
 
