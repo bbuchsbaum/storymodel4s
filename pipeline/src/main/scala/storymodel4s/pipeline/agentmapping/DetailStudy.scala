@@ -141,11 +141,14 @@ object DetailStudy:
   val Attempts: Int = 3
   val RetrySuffix: String = "\n\nReply with the required JSON object only (attempt {attempt})."
 
-  /** Characters that some reader of text takes as the end of a line. A prompt shows one unit on one
-    * line, and a reply's quotes are checked against that unit, so a unit whose text holds one of
-    * these cannot be shown.
+  /** Characters that some reader of text takes as the end of a line: exactly those at which
+    * Python's `str.splitlines` breaks, which include every line terminator Unicode and Java name. A
+    * prompt shows one unit on one line, and a reply's quotes are checked against that unit, so a
+    * unit whose text holds one of these cannot be shown.
     */
-  val LineTerminators: Set[Char] = Set('\n', '\r', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029')
+  val LineTerminators: Set[Char] = Set(
+    '\n', '\r', '\u000B', '\u000C', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029'
+  )
 
   /** The instruction, which states the reply contract: the keys and tokens of `DetailWire`, and
     * rules a program can decide from a reply and the units alone. The example's sentences are
@@ -201,7 +204,7 @@ object DetailStudy:
       |
       |kind is discourse exactly when address is telling. The discourse of such an atom says what the remark does; it is never content and never repetition.
       |
-      |An atom whose discourse is repetition has a fifth field, "of": {"u": <unit number>, "q": "<quote>"}. It points to the earlier words that the atom says again. Its "u" is the number of the unit that holds those words: the atom's own unit or one shown before it. Its "q" is copied exactly from that unit's text and occurs only once in it. The earlier words begin before the atom's own words. No other atom has "of".
+      |An atom whose discourse is repetition has a fifth field, "of": {"u": <unit number>, "q": "<quote>"}. It points to the earlier words that the atom says again. Its "u" is the number of the unit that holds those words: the atom's own unit or one shown before it. Its "q" is copied exactly from that unit's text and occurs only once in it. The earlier words end before the atom's own words begin: within one unit, the two quotes do not overlap. No other atom has "of".
       |
       |Reply with one JSON object and no other text:
       |{"units":[{"u":12,"atoms":[{"q":"...","kind":"event","address":"target","discourse":"content"}]}]}
@@ -246,10 +249,11 @@ object DetailStudy:
       */
     case UnitSpansLines(session: String, unit: Int)
 
-    /** The session's unit numbers do not rise in told order, so chunks of this size would not own
-      * disjoint ranges of numbers.
+    /** Unit `later` is told straight after unit `earlier` and does not have the greater number. The
+      * prompt asks for the units "in order", which has one reading only when the numbers rise as
+      * the units are told; chunks of any size then own disjoint ranges of numbers.
       */
-    case NotChunkable(session: String, chunk: Int, failure: StudyReplay.Failure)
+    case UnitsNotRising(session: String, earlier: Int, later: Int)
 
     /** The export built here did not read back as built. Nothing was written. */
     case Inconsistent(reason: String)
@@ -265,10 +269,11 @@ object DetailStudy:
         s"SCENE_EXPORT is not a scene export: its reply protocol ${why.protocol.name} " +
           "holds no scene judgements"
       case TranscriptExport => "a transcript export cannot yet be the source of a detail export"
-      case UnitSpansLines(name, u)  => s"$name: the text of unit $u holds a line break"
-      case NotChunkable(name, n, f) => s"$name: units cannot be asked about $n at a time ($f)"
-      case Inconsistent(why)        => s"the detail export did not read back: $why"
-      case Io(what)                 => what
+      case UnitSpansLines(name, u)    => s"$name: the text of unit $u holds a line break"
+      case UnitsNotRising(name, a, b) =>
+        s"$name: unit $b is told after unit $a, and unit numbers must rise as the units are told"
+      case Inconsistent(why) => s"the detail export did not read back: $why"
+      case Io(what)          => what
 
   private def str(s: String): Json = Json.fromString(s)
 
@@ -301,7 +306,8 @@ object DetailStudy:
 
   /** Read a scene export and check it as a replay would: index, each session against its index
     * entry, and each session's prompts against its units. Then hold its units to this export's
-    * stricter rule: one unit, one line, by every reading of a line.
+    * stricter rules: numbers that rise as the units are told, and one unit, one line, by every
+    * reading of a line. The reader has already refused a number that repeats.
     */
   private def readScene(dir: Path): Either[Refusal, SceneStudy] =
     def invalid(reason: String): Refusal = Refusal.SceneExportInvalid(reason)
@@ -325,6 +331,12 @@ object DetailStudy:
             .validate(session.units, session.chunks, index.line, asks(index.chunkLine))
             .left
             .map(failure => invalid(s"${entry.name}: $failure"))
+          _ <- session.units
+            .zip(session.units.drop(1))
+            .collectFirst {
+              case (a, b) if b.u <= a.u => Refusal.UnitsNotRising(entry.name, a.u, b.u)
+            }
+            .toLeft(())
           _ <- session.units
             .find(_.text.exists(LineTerminators))
             .map(u => Refusal.UnitSpansLines(entry.name, u.u))
@@ -411,7 +423,8 @@ object DetailStudy:
     val indexText = index.spaces2 + "\n"
     // Read the export back as any replay will, before a byte is written: the reply protocol, every
     // session against its entry, every prompt against its units, and the units against the scene
-    // export's.
+    // export's. Units whose numbers rise always chunk into prompts that validate, so a failure here
+    // is this builder's own.
     for
       checked <- StudyExport.parseIndex(index).left.map(Refusal.Inconsistent(_))
       _ <- Either.cond(
@@ -431,7 +444,9 @@ object DetailStudy:
             _ <- StudyReplay
               .validate(session.units, session.chunks, checked.line, asks(checked.chunkLine))
               .left
-              .map(Refusal.NotChunkable(entry.name, chunk, _))
+              .map(failure =>
+                Refusal.Inconsistent(s"${entry.name}: prompts do not validate ($failure)")
+              )
           yield ()
       }
     yield
@@ -499,8 +514,9 @@ object DetailStudy:
   * `detail-inventory/v1` reply protocol: the same sessions and recall units, a recall-only prompt,
   * `CHUNK` units asked about in each prompt (20 is the usual size), for model `MODEL`. It refuses
   * an `OUT` that exists, a scene export that does not validate, a `SCENE_EXPORT` that is itself a
-  * detail export, and a unit whose text holds a line break of any kind. No provider is invoked. The
-  * export holds recall text; keep it outside the repository.
+  * detail export, a session whose unit numbers do not rise as the units are told, and a unit whose
+  * text holds a line break of any kind. No provider is invoked. The export holds recall text; keep
+  * it outside the repository.
   */
 @main def agentDetailStudyExport(args: String*): Unit =
   DetailStudy.command(args) match

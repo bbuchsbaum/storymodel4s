@@ -412,26 +412,48 @@ class DetailStudySuite extends FunSuite:
       nothingWritten(dir, out)
     }
 
-  test("units whose numbers do not rise in told order are refused when a chunk would split them"):
+  test("units whose numbers do not rise as they are told are refused, whatever the chunk size"):
     withDir { dir =>
+      def numbered(numbers: Vector[Int]): SceneSession = ada.copy(
+        numbers = numbers,
+        rows = numbers.map(n => str(s"row-$n")),
+        texts = ada.texts.take(numbers.size),
+        bounds = Vector((numbers.head, numbers.last))
+      )
+      val out = dir.resolve("detail")
       // One scene chunk owns 3, 9, 5, 12 in that order, which a scene replay accepts: its bounds
       // are its first and last unit, and the others lie between them.
-      val disordered = ada.copy(
-        numbers = Vector(3, 9, 5, 12),
-        rows = Vector(3, 9, 5, 12).map(n => str(s"row-$n")),
-        texts = ada.texts.take(4),
-        bounds = Vector((3, 12))
-      )
-      val scene = sceneExport(dir, Vector(disordered))
-      val out = dir.resolve("detail")
-      // Two at a time, the chunks would be 3-9 and 5-12, and unit 9 would belong to both.
+      val scene = sceneExport(dir, Vector(bo, numbered(Vector(3, 9, 5, 12))))
+      val (index, sessions) = sessionsOf(scene)
+      sessions.foreach { s =>
+        assertEquals(StudyReplay.validate(s.units, s.chunks, index.line, asks(index)), Right(()))
+      }
+      // Two at a time the chunks would be 3-9 and 5-12, and unit 9 would belong to both. Four at a
+      // time the units would stay one chunk, as in the scene export, and "in order" would have two
+      // readings: as shown, or by number. Every size is refused, for the same pair of units.
+      Vector(1, 2, 4, 20).foreach { chunk =>
+        assertEquals(
+          writeDetail(scene, out, chunk),
+          Left(Refusal.UnitsNotRising("ada_trial", 9, 5)),
+          s"CHUNK $chunk"
+        )
+        nothingWritten(dir, out)
+      }
+      // Of two falls, the refusal names the first as the units are told.
       assertEquals(
-        writeDetail(scene, out, 2),
-        Left(Refusal.NotChunkable("ada_trial", 2, StudyReplay.Failure.UnitOutsideChunks(9)))
+        writeDetail(sceneExport(dir, Vector(numbered(Vector(0, 9, 4, 3, 12))), "twice"), out),
+        Left(Refusal.UnitsNotRising("ada_trial", 9, 4))
       )
       nothingWritten(dir, out)
-      // Asked about four at a time they stay one chunk, as in the scene export.
-      assert(writeDetail(scene, out, 4).isRight)
+      // A number that repeats stays the scene reader's own refusal.
+      writeDetail(sceneExport(dir, Vector(numbered(Vector(3, 9, 9, 12))), "repeat"), out) match
+        case Left(Refusal.SceneExportInvalid(why)) => assert(why.contains("repeats"), why)
+        case other                                 => fail(s"expected a refusal, got $other")
+      nothingWritten(dir, out)
+      // Positive control: the same four numbers, rising with their gaps, are written.
+      right(writeDetail(sceneExport(dir, Vector(numbered(Vector(3, 5, 9, 12))), "rising"), out))
+      val (_, written) = sessionsOf(out)
+      assertEquals(written.map(_.chunks.map(c => c.lo -> c.hi)), Vector(Vector(3 -> 5, 9 -> 12)))
     }
 
   test("a unit whose text holds any line terminator is refused, though a scene export may hold it"):
@@ -439,7 +461,10 @@ class DetailStudySuite extends FunSuite:
       val out = dir.resolve("detail")
       def circle(between: String): SceneSession =
         ada.copy(texts = ada.texts.updated(2, s"The circle rested${between}on the line."))
-      Vector('\u000B', '\u000C', '\u0085', '\u2028', '\u2029').zipWithIndex.foreach { (c, i) =>
+      // The eight beyond "\n" and "\r" at which Python's `str.splitlines` breaks.
+      val beyond =
+        Vector('\u000B', '\u000C', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029')
+      beyond.zipWithIndex.foreach { (c, i) =>
         val scene = sceneExport(dir, Vector(bo, circle(c.toString)), s"scene-$i")
         // The scene export reads back and validates as it is: only this export is stricter.
         val (index, sessions) = sessionsOf(scene)
@@ -460,12 +485,12 @@ class DetailStudySuite extends FunSuite:
           case other                                 => fail(s"expected a refusal, got $other")
         nothingWritten(dir, out)
       }
-      assertEquals(
-        DetailStudy.LineTerminators,
-        Set('\n', '\r', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029')
+      assertEquals(DetailStudy.LineTerminators, beyond.toSet ++ Set('\n', '\r'))
+      assertEquals(DetailStudy.LineTerminators.size, 10)
+      // Positive control: a tab, a unit separator and a no-break space are not line terminators.
+      assert(
+        writeDetail(sceneExport(dir, Vector(bo, circle("\t\u001F\u00A0")), "plain"), out).isRight
       )
-      // Positive control: a tab and a no-break space are not line terminators.
-      assert(writeDetail(sceneExport(dir, Vector(bo, circle("\t\u00A0")), "plain"), out).isRight)
     }
 
   test("a session with no units is kept, with no prompt"):
@@ -673,7 +698,13 @@ class DetailStudySuite extends FunSuite:
           s"of: unit $u is not the atom's own or one shown before it"
         )
         start <- once(words, shown(where)._2)
-        _ <- Either.cond(where < position || start < at, (), s"of: '$words' does not begin earlier")
+        // In a unit shown before the atom's, the words end before the atom's begin wherever they
+        // lie. In the atom's own unit they must end at or before the place its quote begins.
+        _ <- Either.cond(
+          where < position || start + words.length <= at,
+          (),
+          s"of: '$words' does not end before the atom's own words begin"
+        )
       yield ()
     def atom(a: Json, position: Int): Either[String, (String, String)] =
       for
@@ -814,7 +845,14 @@ class DetailStudySuite extends FunSuite:
     broken("keys")(at(0, 0)(set("of", of(901, "tall man"))))
     broken("keys")(at(2, 0)(set("of", str("man opened the door"))))
     // `of` names the atom's own unit or one shown before it, its words occur once there, and they
-    // begin before the atom's own.
+    // end before the atom's own begin. The prompt states that rule in these words.
+    assert(
+      DetailStudy.System.contains(
+        " The earlier words end before the atom's own words begin: within one unit, the two " +
+          "quotes do not overlap. "
+      )
+    )
+    assert(!DetailStudy.System.contains("begin before"))
     broken("of")(
       at(0, 0)(a => set("of", of(903, "laughed"))(set("discourse", str("repetition"))(a)))
     )
@@ -822,18 +860,30 @@ class DetailStudySuite extends FunSuite:
     broken("quote")(at(2, 0)(set("of", of(902, "man opened the door"))))
     broken("quote")(at(2, 0)(set("of", of(901, "o"))))
     broken("of")(at(2, 0)(set("of", of(903, "laughed"))))
-    // Within one unit the earlier words must begin first: "laughed" may repeat "He opened", never
-    // the reverse.
+    // Within one unit: `repeating(q, words)` makes the example's "laughed" atom, with `q` as its
+    // quote, a repetition of `words` in its own unit, "He opened the door and laughed, I think."
+    def repeating(q: String, words: String): Json => Json =
+      at(2, 1)(a =>
+        set("of", of(903, words))(set("discourse", str("repetition"))(set("q", str(q))(a)))
+      )
+    // "laughed" may repeat "He opened", and words that end exactly where it begins.
+    assertEquals(obeys(repeating("laughed", "He opened")(example), units, asked), Right(()))
     assertEquals(
-      obeys(
-        at(2, 1)(a => set("of", of(903, "He opened"))(set("discourse", str("repetition"))(a)))(
-          example
-        ),
-        units,
-        asked
-      ),
+      obeys(repeating("laughed", "He opened the door and ")(example), units, asked),
       Right(())
     )
+    // It may not repeat words that begin before it and run into it: one letter in, all of it, past
+    // it, or the whole unit.
+    broken("of")(repeating("laughed", "He opened the door and l"))
+    broken("of")(repeating("laughed", "the door and laughed"))
+    broken("of")(repeating("laughed", "and laughed, I"))
+    broken("of")(repeating("laughed", "He opened the door and laughed, I think."))
+    // Nor its own words, nor words that begin inside it or after it.
+    broken("of")(repeating("laughed", "laughed"))
+    broken("of")(repeating("door and laughed", "and"))
+    broken("of")(repeating("laughed", "I think"))
+    // A quote that begins inside the earlier words overlaps them, though they begin first.
+    broken("of")(repeating("door and laughed", "He opened the door"))
     // Telling: the kind and the address go together, and the discourse says what the remark does.
     broken("telling")(at(2, 2)(set("kind", str("event"))))
     broken("telling")(at(2, 2)(set("address", str("target"))))
@@ -864,7 +914,7 @@ class DetailStudySuite extends FunSuite:
     assertEquals(DetailStudy.PromptRecipe, "recall-detail-inventory/v1")
     assertEquals(
       Checksum.ofText(DetailStudy.System).hex,
-      "c2be9e57e0a0e6da14a46168e390fd7391bce401b815530a7453a9a7933a575e",
+      "3683d2c8957164caf2eaddb7e6ea508a32020ee1f71ac8bac96396dfc160e19d",
       "the instruction changed: recordings made under the old wording no longer match. Name a " +
         "new recipe, then pin the new text."
     )
