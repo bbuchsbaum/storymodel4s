@@ -1,0 +1,230 @@
+{
+  "schema": "storymodel4s.evidence.dl1-sherlock-detail-receipt/v1",
+  "note": "Counts and hashes only; recall text stays in the ignored data directory.",
+  "repositoryCommit": "5448ecea806451b4e313f285a8b7af3374342852",
+  "sceneExport": {
+    "study": "sherlock",
+    "packReceiptSha256": "339889936d92107e156e68be751d56ccb86189d77af785b4ead29b4441114cb3",
+    "indexSha256": "dcc6c7ffc68092910014abdebe7e79ac3aa781bbd90b0e20d24bb630204c9d65"
+  },
+  "detailExport": {
+    "indexSha256": "fa346bff8c7a5065317d919f5f0adb66bff4e26bd8182b9746da40fed4033e6e",
+    "model": "claude-opus-5-5",
+    "replyProtocol": "detail-inventory/v1",
+    "condition": "recall-only",
+    "systemSha256": "3683d2c8957164caf2eaddb7e6ea508a32020ee1f71ac8bac96396dfc160e19d",
+    "chunkUnits": 10,
+    "attempts": 3
+  },
+  "liveRun": {
+    "client": "claude-code-cli on the owner's subscription",
+    "date": "2026-12-11",
+    "chunks": 179,
+    "calls": 179,
+    "acceptedFirstTry": 179,
+    "failedChunks": 0,
+    "seconds": 526,
+    "jobs": 4,
+    "driverReceiptSha256": "87ffda383e1224a988126d460090b2e09f7b733880fe4dba8c1e91457861f1a9"
+  },
+  "offlineReplay": {
+    "builds": 2,
+    "modelCalls": 0,
+    "bundlesIdentical": true,
+    "driverRerunCalls": 0
+  },
+  "totals": {
+    "sessions": 11,
+    "units": 1744,
+    "states": {
+      "answered": 1715,
+      "partial": 10,
+      "omitted": 19,
+      "unparsable": 0
+    },
+    "atoms": 4847,
+    "refusedAtoms": 10,
+    "coveredCodeUnits": 132318,
+    "measuredCodeUnits": 152000,
+    "refusalReasons": {
+      "quote-found-several": 4,
+      "quote-not-found": 1,
+      "unknown-kind": 5
+    },
+    "kinds": {
+      "attribute": 376,
+      "dialogue": 1065,
+      "discourse": 405,
+      "event": 1343,
+      "knowledge": 6,
+      "mental": 439,
+      "participant": 249,
+      "perceptual": 238,
+      "relation": 142,
+      "spatial": 335,
+      "temporal": 249
+    },
+    "addresses": {
+      "autobiographical-fact": 1,
+      "extended": 1,
+      "general": 6,
+      "other": 4,
+      "repeated": 1,
+      "target": 4429,
+      "telling": 405
+    },
+    "discourse": {
+      "content": 4085,
+      "editorial": 43,
+      "evaluation": 13,
+      "inference": 95,
+      "metacognitive": 198,
+      "repair": 216,
+      "repetition": 186,
+      "task-commentary": 11
+    }
+  },
+  "sessions": [
+    {
+      "bundle": "NN03_ANT_202231_final_recall.bundle.json",
+      "sha256": "b18e1fa6e4aa2bf9d752e3d77a5f68688f970cb2ff88006ee7dff76e2de16b3b",
+      "units": 173,
+      "states": {
+        "answered": 172,
+        "partial": 1
+      },
+      "atoms": 400,
+      "refusedAtoms": 1,
+      "coveredCodeUnits": 10717,
+      "measuredCodeUnits": 12068
+    },
+    {
+      "bundle": "NN04_ATE_163931_final_recall.bundle.json",
+      "sha256": "3db65ff80a814779b7b13a8d234aa14423f1a7a2b04ba7077fb56143bfac9421",
+      "units": 96,
+      "states": {
+        "answered": 95,
+        "partial": 1
+      },
+      "atoms": 288,
+      "refusedAtoms": 1,
+      "coveredCodeUnits": 7488,
+      "measuredCodeUnits": 8529
+    },
+    {
+      "bundle": "NN05_MUN_151631_final_recall.bundle.json",
+      "sha256": "cfa34d4ef6682829971e95ec75a03cce13bf65a6f8b6ea30e0e006e6d81b94f6",
+      "units": 68,
+      "states": {
+        "answered": 68
+      },
+      "atoms": 234,
+      "refusedAtoms": 0,
+      "coveredCodeUnits": 6438,
+      "measuredCodeUnits": 7314
+    },
+    {
+      "bundle": "NN06_SQT_213031_final_recall.bundle.json",
+      "sha256": "25b512911a216d6ecb3c8d9bb65ce8e7b769488da83c7b18e1dfdbfcc1c726da",
+      "units": 104,
+      "states": {
+        "answered": 104
+      },
+      "atoms": 361,
+      "refusedAtoms": 0,
+      "coveredCodeUnits": 11025,
+      "measuredCodeUnits": 12269
+    },
+    {
+      "bundle": "NN07_SKS_213031_final_recall.bundle.json",
+      "sha256": "a763c9fde0d7e8ff9032fb239f3d6755986794bef02c5979e89e66dace21234f",
+      "units": 98,
+      "states": {
+        "answered": 94,
+        "partial": 4
+      },
+      "atoms": 312,
+      "refusedAtoms": 4,
+      "coveredCodeUnits": 8659,
+      "measuredCodeUnits": 9884
+    },
+    {
+      "bundle": "NN08_OLZ_224031_final_recall.bundle.json",
+      "sha256": "2fba35e56e121f7ff131df54678ba3322c7066beef963e375350fad351f46074",
+      "units": 181,
+      "states": {
+        "answered": 170,
+        "omitted": 10,
+        "partial": 1
+      },
+      "atoms": 432,
+      "refusedAtoms": 1,
+      "coveredCodeUnits": 13308,
+      "measuredCodeUnits": 15201
+    },
+    {
+      "bundle": "NN11_NMA_233131_final_recall.bundle.json",
+      "sha256": "2152f207638ca3c6de5b853ce02a98a23e81c437b738ecc0765d83f6310eec0f",
+      "units": 148,
+      "states": {
+        "answered": 144,
+        "omitted": 3,
+        "partial": 1
+      },
+      "atoms": 315,
+      "refusedAtoms": 1,
+      "coveredCodeUnits": 8102,
+      "measuredCodeUnits": 9435
+    },
+    {
+      "bundle": "NN13_DII_241731_final_recall.bundle.json",
+      "sha256": "a584d25d6d6c8703ed3897bdae2e0ce6ab581f3476a73a804b36ec88efa494a0",
+      "units": 338,
+      "states": {
+        "answered": 332,
+        "omitted": 6
+      },
+      "atoms": 909,
+      "refusedAtoms": 0,
+      "coveredCodeUnits": 24392,
+      "measuredCodeUnits": 28859
+    },
+    {
+      "bundle": "NN15_DBF_242231_final_recall.bundle.json",
+      "sha256": "7e4d74f2843ab482bff1c238028a4f6a3c651834706ea42cfeb3a00fa87db792",
+      "units": 97,
+      "states": {
+        "answered": 97
+      },
+      "atoms": 347,
+      "refusedAtoms": 0,
+      "coveredCodeUnits": 9578,
+      "measuredCodeUnits": 10556
+    },
+    {
+      "bundle": "NN16_DBN_242731_final_recall.bundle.json",
+      "sha256": "4ab7172f2efc86cf88a363f25a581006d2b56d06f5f4976bb64f2c0c0b070442",
+      "units": 89,
+      "states": {
+        "answered": 89
+      },
+      "atoms": 453,
+      "refusedAtoms": 0,
+      "coveredCodeUnits": 12065,
+      "measuredCodeUnits": 13591
+    },
+    {
+      "bundle": "NN17_DBE_242331_final_recall.bundle.json",
+      "sha256": "7fbd9bb5397b7ca73119bf0fd6befbf48d7625ec73a8cf16954ac36ebba3c855",
+      "units": 352,
+      "states": {
+        "answered": 350,
+        "partial": 2
+      },
+      "atoms": 796,
+      "refusedAtoms": 2,
+      "coveredCodeUnits": 20546,
+      "measuredCodeUnits": 24294
+    }
+  ]
+}
