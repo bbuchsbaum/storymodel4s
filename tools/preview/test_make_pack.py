@@ -115,11 +115,22 @@ def record_name(index, prompt, attempt):
 
 
 def tree(directory):
-    """{a file's path under the directory: its bytes}, and each directory's path with None."""
+    """{a file's path under the directory: its bytes}, and each directory's path with None.
+
+    A file that cannot be read, as a test makes one, is given by its mode and size instead,
+    so a tree that holds one can still be compared before and after a build.
+    """
     found = {}
     for path in sorted(pathlib.Path(directory).rglob("*")):
         name = str(path.relative_to(directory))
-        found[name] = path.read_bytes() if path.is_file() else None
+        if not path.is_file():
+            found[name] = None
+            continue
+        try:
+            found[name] = path.read_bytes()
+        except PermissionError:
+            held = path.stat()
+            found[name] = ("unreadable", held.st_mode, held.st_size)
     return found
 
 
@@ -418,7 +429,11 @@ class FromTheCommittedFixture(Scenario):
         on its first line and the failure of `false` on its last say the pack was taken, its
         receipt at the top included.
         """
-        out = self.ws.root / "out"
+        # OUT is made away from the workspace: run_study.py leaves `OUT.partial` after sbt
+        # fails, and the workspace is compared with what it held before the build.
+        away = tempfile.TemporaryDirectory(prefix="run study ")
+        self.addCleanup(away.cleanup)
+        out = pathlib.Path(away.name) / "out"
         argv = [sys.executable, str(HERE / "run_study.py"), str(self.ws.pack), str(out)]
         argv += ["--offline", "--sbt", shutil.which("false")]
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
@@ -1179,6 +1194,29 @@ class Refusals(Case):
             "--exclude-participant",
             "sealed",
         )
+
+    def kept_file_links_to_the_excluded_file(self):
+        """The kept session's file is made a symbolic link to the excluded session's."""
+        file, _ = self.ws.add_session("sealed", SEALED_MARKER)
+        os.remove(self.ws.export / SESSION_FILE)
+        os.symlink(file, self.ws.export / SESSION_FILE)
+        return file
+
+    def test_a_kept_file_that_links_to_an_excluded_sessions_file_is_refused(self):
+        self.kept_file_links_to_the_excluded_file()
+        self.assertRefused(
+            "a kept session and an excluded one name the same file",
+            "--exclude-participant",
+            "sealed",
+        )
+
+    def test_a_kept_file_that_links_to_an_excluded_sessions_file_has_neither_opened(
+        self,
+    ):
+        file = self.kept_file_links_to_the_excluded_file()
+        self.ws.run("--exclude-participant", "sealed", watch=True)
+        files = [str(self.ws.export / name) for name in (SESSION_FILE, file)]
+        self.assertEqual([path in Watch.opened for path in files], [False, False])
 
     def test_a_kept_entry_that_names_an_excluded_sessions_file_does_not_have_it_opened(
         self,

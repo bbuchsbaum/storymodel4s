@@ -44,8 +44,12 @@ Excluding participants:
   was prepared from. The Scala reader copies it into each bundle's provenance and compares
   it with nothing (`StudyExport.parseIndex`, `StudyExecution.prepare`), and `run_study.py`
   compares it with `manifest.json` only when the pack holds that file. It is kept as
-  recorded, so a kept session's bundle names the same manifest as it would from the whole
-  export.
+  recorded: `bundle_table.py` requires a bundle's manifest hash to be the index's (`SHARED`),
+  and a kept session's bundle names the same manifest as it would from the whole export.
+  Only `agentStudyExecute`'s run descriptor hashes the list of session files
+  (`StudyExecution.run`); `run_study.py` does not use that command.
+- A kept entry may not name an excluded session's file, by another spelling, in another
+  case, or through a symbolic link: such a build is refused. A hard link is not detected.
 
 The cache:
 
@@ -172,7 +176,16 @@ def same_file(name):
     return os.path.normpath(name).casefold()
 
 
-def decide(entries, excluded):
+def resolved(export, name):
+    """Where a session file's name leads once symbolic links are followed, as compared.
+
+    Following a link reads the link, never the file it leads to, so an excluded session's
+    file is not opened by this.
+    """
+    return os.path.realpath(os.path.join(export, name)).casefold()
+
+
+def decide(export, entries, excluded):
     """(the kept entries, {excluded ID: the sessions it excludes}), from the index alone."""
     kept = [entry for entry in entries if entry["participant"] not in excluded]
     dropped = [entry for entry in entries if entry["participant"] in excluded]
@@ -181,9 +194,12 @@ def decide(entries, excluded):
             "the index names a session file that is not a path inside EXPORT, or that has "
             "a name the pack fixes"
         )
-    # A file an excluded session names is not opened, whoever else names it.
+    # A file an excluded session names is not opened, whoever else names it, by any
+    # spelling or through a symbolic link.
     barred = {same_file(entry["file"]) for entry in dropped}
-    if any(same_file(entry["file"]) in barred for entry in kept):
+    barred |= {resolved(export, entry["file"]) for entry in dropped}
+    names = [(same_file(e["file"]), resolved(export, e["file"])) for e in kept]
+    if any(name in barred or real in barred for name, real in names):
         raise Refusal("a kept session and an excluded one name the same file")
     counts = {
         ident: sum(1 for entry in dropped if entry["participant"] == ident)
@@ -300,7 +316,7 @@ def build(args, state):
     if not os.path.isdir(cache):
         raise Refusal("CACHE is not a directory")
     raw, listed, entries = read_index(export)
-    kept, excluded = decide(entries, set(args.exclude_participant))
+    kept, excluded = decide(export, entries, set(args.exclude_participant))
     files = source_files(export, given)
     whole = len(kept) == len(entries)
     manifest = ABSENT
