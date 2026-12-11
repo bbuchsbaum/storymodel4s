@@ -6,11 +6,10 @@
 #
 # The job needs no data, model, secret or cache. A test that reads the FilmFestival data or
 # calls ffmpeg skips itself where that is absent, and a runner has no data root. The script
-# fails a directory in which no test ran.
+# fails a directory in which no test ran, and tools/ci holds the script's own tests.
 #
 # There is no `paths` filter on purpose. A check that does not run cannot gate a merge, and
-# these tests read fixtures outside tools/, under pipeline/src/test/resources/agentmapping and
-# docs/refactor/evidence.
+# these tests read fixtures elsewhere in the repository.
 #
 # Python 3.12 is the line ubuntu-24.04 ships as `python3`, which the other workflows' tool
 # tests already run on. The tests need 3.10 or later.
@@ -42,5 +41,5 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Test tools/agentmapping and tools/filmfestival
+      - name: Run the Python tool tests
         run: bash tools/ci/python-tool-tests.sh
