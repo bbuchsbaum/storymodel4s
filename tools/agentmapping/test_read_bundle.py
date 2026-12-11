@@ -119,6 +119,45 @@ class ReadBundle(unittest.TestCase):
                 self.assertIn("narrative:", output.getvalue())
                 self.assertIn("referent:", output.getvalue())
 
+    def run_main(self, argv):
+        with contextlib.redirect_stdout(io.StringIO()) as out, \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            status = read_bundle.main(argv)
+        return status, out.getvalue(), err.getvalue()
+
+    def test_detail_prints_one_unit_of_the_detail_block(self):
+        detail = FIXTURE.with_name("detail-bundle") / "synthetic.bundle.json"
+        status, out, _ = self.run_main([str(detail), "--detail", "11"])
+        self.assertEqual(status, 0)
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "detail unit 11 (story:a47ce87356da:u0): answered: 3 atoms, 0 refused",
+                "covered 30 of 31 code units",
+                '[0, 12) participant target content "the red kite"',
+                '[4, 7) attribute target content "red"',
+                '[13, 31) event target content "rose over the hill"',
+            ],
+        )
+        status, out, _ = self.run_main([str(detail)])
+        self.assertEqual(status, 0)
+        self.assertNotIn("the red kite", out)
+        self.assertIn("10 atoms, 1 refused", out)
+
+    def test_a_refused_detail_block_names_the_check_and_quotes_nothing(self):
+        detail = FIXTURE.with_name("detail-bundle") / "synthetic.bundle.json"
+        with open(detail, encoding="utf-8") as handle:
+            bundle = json.load(handle)
+        bundle["detail"]["units"][0]["atoms"][0]["text"] = "the red kits"
+        status, out, err = self.run_main([self.write(bundle), "--detail", "11"])
+        self.assertEqual((status, out), (2, ""))
+        self.assertEqual(err, "refused: p_trial detail unit 11 atom 0: text-does-not-slice\n")
+
+    def test_detail_needs_a_detail_block(self):
+        status, _, err = self.run_main([str(FIXTURE), "--detail", "0"])
+        self.assertEqual(status, 2)
+        self.assertIn("no detail block", err)
+
     def test_v2_dispatch_keeps_the_checked_reader(self):
         with open(FIXTURE.with_name("synthetic-study.bundle.json"), encoding="utf-8") as handle:
             bundle = json.load(handle)
