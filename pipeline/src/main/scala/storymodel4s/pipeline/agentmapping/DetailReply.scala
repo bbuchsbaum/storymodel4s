@@ -29,8 +29,8 @@ import storymodel4s.recall.{
   * reachable from some token.
   *
   * An address token says what an atom is about; it is not yet a `MemoryAddress`, because the four
-  * episode tokens name no episode. Admission supplies the episode (see `DetailReply`). A
-  * discourse token is not yet a `DetailDiscourse` either: `repetition` needs the earlier words.
+  * episode tokens name no episode. Admission supplies the episode (see `DetailReply`). A discourse
+  * token is not yet a `DetailDiscourse` either: `repetition` needs the earlier words.
   *
   * Kind `discourse` goes with address `telling` and with nothing else, and the address of such an
   * atom is derived from its discourse function by the recall factory. An atom of any other kind
@@ -104,15 +104,15 @@ object DetailTokens:
   *
   * Which try is read: the try the Python driver and `StudyReplay.session` accept, the first whose
   * text `AgentReplay.parseReply` reads as an object with a `units` array. The driver stops there,
-  * so no later try was recorded. This reader may then refuse that try (for example prose around
-  * the object, which the driver's reader strips): that is the mismatch case, counted as
+  * so no later try was recorded. This reader may then refuse that try (for example prose around the
+  * object, which the driver's reader strips): that is the mismatch case, counted as
   * `ChunkOutcome.Refused`, and its units are unparsable.
   *
   * Refusals are made at the narrowest level that is sound:
   *
-  *   - the export, when it was not written for this build's prompt (protocol, recipe, pinned
-  *     system text, unit and chunk lines, retry suffix, or a prompt this build would not render).
-  *     A reply to another prompt answers another question;
+  *   - the export, when it was not written for this build's prompt (protocol, recipe, pinned system
+  *     text, unit and chunk lines, retry suffix, or a prompt this build would not render). A reply
+  *     to another prompt answers another question;
   *   - the chunk, when the reply as a whole breaks the contract: not one JSON object, text around
   *     the object, a key given twice anywhere, a top-level key other than `units`, or the asked
   *     units out of order. Order is a property of the sequence, so no unit can be singled out, and
@@ -244,10 +244,10 @@ object DetailReply:
     case OfQuoteFoundSeveral(count: Int)
     case OfQuoteSplitsSurrogate
 
-    /** The atom's unit opens with words said again at once ("A A", "A B A B C"), and its `of`
-      * names those words in that unit and fails. Under the contract such a repeat has no lawful
-      * `of`: the earlier words occur twice, or a quote long enough to occur once runs into the
-      * repeat. Counted apart so that a real run measures how often it happens.
+    /** The atom's unit opens with words said again at once ("A A", "A B A B C"), and its `of` names
+      * those words in that unit and fails. Under the contract such a repeat has no lawful `of`: the
+      * earlier words occur twice, or a quote long enough to occur once runs into the repeat.
+      * Counted apart so that a real run measures how often it happens.
       */
     case ImmediateRepeatAtUnitStart
 
@@ -517,8 +517,8 @@ object DetailReply:
   private def explainedByRepeat(reason: AtomRefusal): Boolean = reason match
     case AtomRefusal.OfQuoteFoundSeveral(_) => true
     case AtomRefusal.Admission(
-          DetailRefusal.RepetitionOfOwnSupport(_, _) | DetailRefusal.RepetitionTargetNotEarlier(_,
-            _)
+          DetailRefusal.RepetitionOfOwnSupport(_, _) |
+          DetailRefusal.RepetitionTargetNotEarlier(_, _)
         ) =>
       true
     case _ => false
@@ -539,8 +539,8 @@ object DetailReply:
           raw.of.fold(AtomRefusal.RepetitionWithoutOf.invalidNec)(
             earlier(ctx, _).map(DetailDiscourse.Repetition(_))
           )
-        case _ if raw.of.isDefined   => AtomRefusal.OfWithoutRepetition.invalidNec
-        case WireDiscourse.Content   => DetailDiscourse.Content.validNec
+        case _ if raw.of.isDefined     => AtomRefusal.OfWithoutRepetition.invalidNec
+        case WireDiscourse.Content     => DetailDiscourse.Content.validNec
         case WireDiscourse.Function(f) => DetailDiscourse.Function(f).validNec
       }
     // Kind `discourse` exactly when address `telling`, and then a function that is a function.
@@ -565,7 +565,8 @@ object DetailReply:
         def content(memory: MemoryAddress) =
           RecallDetailAtom.content(ctx.recall, unit.id, kind, support, memory, stated)
         val built = address match
-          case WireAddress.Telling => RecallDetailAtom.discourse(ctx.recall, unit.id, support, stated)
+          case WireAddress.Telling =>
+            RecallDetailAtom.discourse(ctx.recall, unit.id, support, stated)
           case WireAddress.Episode(EpisodeScope.TargetSpecific) =>
             content(MemoryAddress.Episode(ctx.target, EpisodeScope.TargetSpecific))
           case WireAddress.Episode(scope) =>
@@ -582,9 +583,11 @@ object DetailReply:
         case Some(quote)
             if reasons.exists(explainedByRepeat) && opensWithRepeat(unit.text, quote) =>
           val rest = reasons.filterNot(explainedByRepeat)
-          NonEmptyChain.fromChain(rest).fold(NonEmptyChain.one(AtomRefusal.ImmediateRepeatAtUnitStart))(
-            _ :+ AtomRefusal.ImmediateRepeatAtUnitStart
-          )
+          NonEmptyChain
+            .fromChain(rest)
+            .fold(NonEmptyChain.one(AtomRefusal.ImmediateRepeatAtUnitStart))(
+              _ :+ AtomRefusal.ImmediateRepeatAtUnitStart
+            )
         case _ => reasons
     }
 
@@ -628,21 +631,23 @@ object DetailReply:
           case None         => Left(StrayItem.NotAnObject)
           case Some(fields) =>
             fields("u").flatMap(StudyReplay.strictInteger).filter(_.isValidInt).map(_.toInt) match
-              case None                         => Left(StrayItem.UnitKeyInvalid)
+              case None                            => Left(StrayItem.UnitKeyInvalid)
               case Some(u) if position.contains(u) => Right(u -> fields)
-              case Some(u)                      => Left(StrayItem.NotAsked(u))
+              case Some(u)                         => Left(StrayItem.NotAsked(u))
       }
       named = sorted.collect { case Right(pair) => pair }
       order = named.map(_._1).distinct
       _ <- order
         .zip(order.drop(1))
-        .collectFirst { case (a, b) if position(b) < position(a) => ChunkRefusal.UnitsOutOfOrder(b, a) }
+        .collectFirst {
+          case (a, b) if position(b) < position(a) => ChunkRefusal.UnitsOutOfOrder(b, a)
+        }
         .toLeft(())
     yield
       val byUnit = named.groupMap(_._1)(_._2)
       val outcomes = asked.map { unit =>
         val outcome = byUnit.get(unit.u) match
-          case None                                  => UnitOutcome.Omitted
+          case None                                => UnitOutcome.Omitted
           case Some(several) if several.sizeIs > 1 =>
             UnitOutcome.Unparsable(Unreadable.Unit(UnitRefusal.GivenTwice(several.size)))
           case Some(one) =>
@@ -741,7 +746,14 @@ object DetailReply:
           accepted match
             case None =>
               (
-                ChunkReading(ci, c.lo, c.hi, tries, ChunkOutcome.NoAcceptedTry(tries), Vector.empty),
+                ChunkReading(
+                  ci,
+                  c.lo,
+                  c.hi,
+                  tries,
+                  ChunkOutcome.NoAcceptedTry(tries),
+                  Vector.empty
+                ),
                 all(Unreadable.NoAcceptedTry)
               )
             case Some(text) =>
@@ -759,7 +771,10 @@ object DetailReply:
                     all(Unreadable.Chunk(reason))
                   )
                 case Right((outcomes, stray)) =>
-                  (ChunkReading(ci, c.lo, c.hi, tries, ChunkOutcome.Read(tries - 1), stray), outcomes)
+                  (
+                    ChunkReading(ci, c.lo, c.hi, tries, ChunkOutcome.Read(tries - 1), stray),
+                    outcomes
+                  )
         }
       }
       units = chunks.flatMap(_._2).map((s, o) => UnitReading(s.u, s.id, o))
@@ -781,8 +796,8 @@ object DetailReply:
       inventory
     )
 
-  /** Read every session of the detail export at `exportDir` from the recordings at `recordings`,
-    * as `provider` recorded them. Nothing is written and no model is called.
+  /** Read every session of the detail export at `exportDir` from the recordings at `recordings`, as
+    * `provider` recorded them. Nothing is written and no model is called.
     */
   def read(
       exportDir: Path,

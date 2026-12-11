@@ -90,7 +90,8 @@ class DetailReplySuite extends FunSuite:
   ): String =
     s"""{"q":${q(quote)},"kind":"$kind","address":"$address","discourse":"$discourse"$more}"""
   private def of(u: Int, quote: String): String = s""","of":{"u":$u,"q":${q(quote)}}"""
-  private def unit(u: Int, atoms: String*): String = s"""{"u":$u,"atoms":[${atoms.mkString(",")}]}"""
+  private def unit(u: Int, atoms: String*): String =
+    s"""{"u":$u,"atoms":[${atoms.mkString(",")}]}"""
   private def reply(units: String*): String = s"""{"units":[${units.mkString(",")}]}"""
 
   private val chunk0 = reply(
@@ -201,8 +202,8 @@ class DetailReplySuite extends FunSuite:
     Vector("""{"units":[{"u":125},{"u":126,"atoms":{}}]}""")
   )
 
-  /** A scene study export of the invented recall, then its detail export with two units per
-    * chunk, then the recorded replies. Returns the detail export and the recordings.
+  /** A scene study export of the invented recall, then its detail export with two units per chunk,
+    * then the recorded replies. Returns the detail export and the recordings.
     */
   private def build(dir: Path): (Path, Path) =
     val scene = Files.createDirectory(dir.resolve("scene"))
@@ -336,10 +337,13 @@ class DetailReplySuite extends FunSuite:
 
   test("quotes resolve to exact UTF-16 spans in the transcript"):
     val one = admitted(101)
-    assertEquals(one.map(a => (a.kind, a.support.spans.toVector)), Vector(
-      DetailContentKind.Event -> Vector(span(101, 9, 18)),
-      DetailContentKind.Participant -> Vector(span(101, 0, 8))
-    ))
+    assertEquals(
+      one.map(a => (a.kind, a.support.spans.toVector)),
+      Vector(
+        DetailContentKind.Event -> Vector(span(101, 9, 18)),
+        DetailContentKind.Participant -> Vector(span(101, 0, 8))
+      )
+    )
     // Unit 102 starts after unit 101 and its line break: offset 19.
     assertEquals(startOf(102), 19)
     assertEquals(outcome(101), UnitOutcome.Answered(one))
@@ -358,7 +362,9 @@ class DetailReplySuite extends FunSuite:
     val star = admitted(104).find(_.kind == DetailContentKind.Perceptual).getOrElse(fail("star"))
     assertEquals(star.support.spans.toVector, Vector(span(104, 4, 11)))
 
-  test("an episode address with a non-content function keeps the episode; the atom has the function"):
+  test(
+    "an episode address with a non-content function keeps the episode; the atom has the function"
+  ):
     val said = admitted(102).find(_.kind == DetailContentKind.Dialogue).getOrElse(fail("said"))
     assertEquals(said.address, MemoryAddress.Episode(reading.target, EpisodeScope.TargetSpecific))
     assertEquals(said.discourse, DetailDiscourse.Function(InterviewDiscourseFunction.Inference))
@@ -375,7 +381,9 @@ class DetailReplySuite extends FunSuite:
         "synthetic",
         "trial",
         StudyExport
-          .unitsChecksum(numbers.zip(texts).map((n, t) => StudyReplay.RecallUnit(n, str(s"row-$n"), t)))
+          .unitsChecksum(
+            numbers.zip(texts).map((n, t) => StudyReplay.RecallUnit(n, str(s"row-$n"), t))
+          )
           .hex
       )
     )
@@ -517,7 +525,10 @@ class DetailReplySuite extends FunSuite:
     assert(DetailReply.driverAccepts(chunk5))
     assertEquals(chunk(5).outcome, ChunkOutcome.Refused(0, ChunkRefusal.SurroundingText))
     Vector(111, 112).foreach { u =>
-      assertEquals(outcome(u), UnitOutcome.Unparsable(Unreadable.Chunk(ChunkRefusal.SurroundingText)))
+      assertEquals(
+        outcome(u),
+        UnitOutcome.Unparsable(Unreadable.Chunk(ChunkRefusal.SurroundingText))
+      )
     }
 
   test("units out of the asked order refuse the chunk"):
@@ -542,8 +553,9 @@ class DetailReplySuite extends FunSuite:
     // The driver's reader would have read the quote as "cart 5 left", which is not in the unit.
     val rewritten = AgentReplay
       .parseReply(chunk9)
-      .flatMap(_.hcursor.downField("units").downN(0).downField("atoms").downN(0).get[String]("q")
-        .toOption)
+      .flatMap(
+        _.hcursor.downField("units").downN(0).downField("atoms").downN(0).get[String]("q").toOption
+      )
     assertEquals(rewritten, Some("cart 5 left"))
 
   test("a reply only the driver's reader can read is a counted mismatch, not a crash"):
@@ -562,9 +574,15 @@ class DetailReplySuite extends FunSuite:
     assertEquals(counts.get("DuplicateQuoteAndKind"), Some(2))
     assertEquals(counts.get("ImmediateRepeatAtUnitStart"), Some(1))
     assertEquals(counts.get("Admission.RepetitionOfOwnSupport"), Some(1))
-    assertEquals(counts.values.sum, reading.units.map(_.outcome).collect {
-      case UnitOutcome.Partial(_, r) => r.size
-    }.sum)
+    assertEquals(
+      counts.values.sum,
+      reading.units
+        .map(_.outcome)
+        .collect { case UnitOutcome.Partial(_, r) =>
+          r.length
+        }
+        .sum
+    )
     assertEquals(
       reading.outcomes,
       Map("answered" -> 5, "partial" -> 4, "omitted" -> 1, "unparsable" -> 16)
@@ -613,6 +631,10 @@ class DetailReplySuite extends FunSuite:
       ),
       Left(ExportRefusal.SystemDiffers(Checksum.ofText(other).hex))
     )
+    assertEquals(
+      refusedWith(_.mapObject(_.add("chunkLine", str("Units {lo} to {hi}.")))),
+      Left(ExportRefusal.ParameterDiffers("chunkLine"))
+    )
 
   test("a recorded prompt this build would not render is refused"):
     val result = withExport { (detail, recordings) =>
@@ -623,7 +645,10 @@ class DetailReplySuite extends FunSuite:
       val chunks = right(doc.hcursor.get[Vector[Json]]("chunks"))
       val prompt = right(chunks.head.hcursor.get[String]("prompt")) + "\nAlso be brief."
       val edited = chunks.updated(0, chunks.head.mapObject(_.add("prompt", str(prompt))))
-      Files.writeString(path, doc.mapObject(_.add("chunks", Json.fromValues(edited))).noSpaces): Unit
+      Files.writeString(
+        path,
+        doc.mapObject(_.add("chunks", Json.fromValues(edited))).noSpaces
+      ): Unit
       rewriteIndex(detail)(
         _.hcursor
           .downField("sessions")
@@ -644,8 +669,10 @@ class DetailReplySuite extends FunSuite:
       val c = right(StudyExport.session(detail, index.sessions.head)).chunks(4)
       val key = TextExchange.key(provider, model, DetailStudy.System, c.prompt)
       val files = Files.list(recordings)
-      try files.iterator.asScala.filter(_.getFileName.toString.contains(key.checksum.hex)).foreach { p =>
-          Files.delete(p)
+      try
+        files.iterator.asScala.filter(_.getFileName.toString.contains(key.checksum.hex)).foreach {
+          p =>
+            Files.delete(p)
         }
       finally files.close()
       DetailReply.read(detail, recordings, provider)
