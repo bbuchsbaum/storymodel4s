@@ -1,0 +1,114 @@
+{
+  "participant" : "demo03",
+  "session" : "recall",
+  "transcript" : {
+    "rawText" : "The bell rang at the dock. Then the ferry set off with three people on it. The pears ended up wet but the boy got them. My grandfather had a boat like that.\n",
+    "recipe" : "recall-segmenter/v1",
+    "rawSha256" : "5e7546bd5de9a3e947ed170d3a8d773dcdc1595fd17ff37ea924ed8d9f902577",
+    "canonicalSha256" : "bcf025cdd153333f8081081ec372cd86934221616efd4b96d6fc24fde81adc20",
+    "canonicalization" : "story-source/v1",
+    "offsetUnit" : "utf-16-code-units",
+    "canonicalText" : "The bell rang at the dock. Then the ferry set off with three people on it. The pears ended up wet but the boy got them. My grandfather had a boat like that.",
+    "units" : [
+      {
+        "u" : 1,
+        "unit" : "story:d8a592dbb474:u0",
+        "text" : "The bell rang at the dock.",
+        "spans" : [
+          {
+            "start" : 0,
+            "endExclusive" : 26
+          }
+        ]
+      },
+      {
+        "u" : 2,
+        "unit" : "story:d8a592dbb474:u1",
+        "text" : "Then the ferry set off with three people on it.",
+        "spans" : [
+          {
+            "start" : 27,
+            "endExclusive" : 74
+          }
+        ]
+      },
+      {
+        "u" : 3,
+        "unit" : "story:d8a592dbb474:u2",
+        "text" : "The pears ended up wet",
+        "spans" : [
+          {
+            "start" : 75,
+            "endExclusive" : 97
+          }
+        ]
+      },
+      {
+        "u" : 4,
+        "unit" : "story:d8a592dbb474:u3",
+        "text" : "but the boy got them.",
+        "spans" : [
+          {
+            "start" : 98,
+            "endExclusive" : 119
+          }
+        ]
+      },
+      {
+        "u" : 5,
+        "unit" : "story:d8a592dbb474:u4",
+        "text" : "My grandfather had a boat like that.",
+        "spans" : [
+          {
+            "start" : 120,
+            "endExclusive" : 156
+          }
+        ]
+      }
+    ]
+  },
+  "units" : [
+    {
+      "u" : 1,
+      "row" : 1,
+      "text" : "The bell rang at the dock."
+    },
+    {
+      "u" : 2,
+      "row" : 2,
+      "text" : "Then the ferry set off with three people on it."
+    },
+    {
+      "u" : 3,
+      "row" : 3,
+      "text" : "The pears ended up wet"
+    },
+    {
+      "u" : 4,
+      "row" : 4,
+      "text" : "but the boy got them."
+    },
+    {
+      "u" : 5,
+      "row" : 5,
+      "text" : "My grandfather had a boat like that."
+    }
+  ],
+  "chunks" : [
+    {
+      "lo" : 1,
+      "hi" : 2,
+      "prompt" : "Source dictionary (JSON):\n{\"artifact\":\"b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da\",\"representation\":\"bbbfc3cf77edaa65269c9f61dd8eae3c3e962bc28b8e7c1cd23e96225c5259a0\",\"collections\":[],\"scenes\":[{\"scene\":1,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:1\",\"label\":\"departure\",\"isTarget\":true},{\"scene\":2,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:2\",\"label\":\"the crate\",\"isTarget\":true},{\"scene\":3,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:3\",\"label\":\"arrival\",\"isTarget\":true}],\"rows\":[{\"row\":1,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":0,\"endTick\":10,\"text\":\"A ferry worker named Ilse rings a brass bell at the dock.\"},{\"row\":2,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":10,\"endTick\":20,\"text\":\"The ferry pulls away with three passengers and a crate of pears.\"},{\"row\":3,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":20,\"endTick\":30,\"text\":\"Halfway across, a wave tips the crate into the water.\"},{\"row\":4,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":30,\"endTick\":40,\"text\":\"A passenger named Tomas hooks the floating crate with his umbrella.\"},{\"row\":5,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":40,\"endTick\":50,\"text\":\"At the far dock, a boy waits for the pears.\"},{\"row\":6,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":50,\"endTick\":60,\"text\":\"Ilse hands the wet crate to the boy, and he laughs.\"}]}\nRecall units (JSON string text):\n[1] \"The bell rang at the dock.\"\n[2] \"Then the ferry set off with three people on it.\"\n[3] \"The pears ended up wet\"\n[4] \"but the boy got them.\"\n[5] \"My grandfather had a boat like that.\"\nMap units 1-2."
+    },
+    {
+      "lo" : 3,
+      "hi" : 4,
+      "prompt" : "Source dictionary (JSON):\n{\"artifact\":\"b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da\",\"representation\":\"bbbfc3cf77edaa65269c9f61dd8eae3c3e962bc28b8e7c1cd23e96225c5259a0\",\"collections\":[],\"scenes\":[{\"scene\":1,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:1\",\"label\":\"departure\",\"isTarget\":true},{\"scene\":2,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:2\",\"label\":\"the crate\",\"isTarget\":true},{\"scene\":3,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:3\",\"label\":\"arrival\",\"isTarget\":true}],\"rows\":[{\"row\":1,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":0,\"endTick\":10,\"text\":\"A ferry worker named Ilse rings a brass bell at the dock.\"},{\"row\":2,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":10,\"endTick\":20,\"text\":\"The ferry pulls away with three passengers and a crate of pears.\"},{\"row\":3,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":20,\"endTick\":30,\"text\":\"Halfway across, a wave tips the crate into the water.\"},{\"row\":4,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":30,\"endTick\":40,\"text\":\"A passenger named Tomas hooks the floating crate with his umbrella.\"},{\"row\":5,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":40,\"endTick\":50,\"text\":\"At the far dock, a boy waits for the pears.\"},{\"row\":6,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":50,\"endTick\":60,\"text\":\"Ilse hands the wet crate to the boy, and he laughs.\"}]}\nRecall units (JSON string text):\n[1] \"The bell rang at the dock.\"\n[2] \"Then the ferry set off with three people on it.\"\n[3] \"The pears ended up wet\"\n[4] \"but the boy got them.\"\n[5] \"My grandfather had a boat like that.\"\nMap units 3-4."
+    },
+    {
+      "lo" : 5,
+      "hi" : 5,
+      "prompt" : "Source dictionary (JSON):\n{\"artifact\":\"b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da\",\"representation\":\"bbbfc3cf77edaa65269c9f61dd8eae3c3e962bc28b8e7c1cd23e96225c5259a0\",\"collections\":[],\"scenes\":[{\"scene\":1,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:1\",\"label\":\"departure\",\"isTarget\":true},{\"scene\":2,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:2\",\"label\":\"the crate\",\"isTarget\":true},{\"scene\":3,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:3\",\"label\":\"arrival\",\"isTarget\":true}],\"rows\":[{\"row\":1,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":0,\"endTick\":10,\"text\":\"A ferry worker named Ilse rings a brass bell at the dock.\"},{\"row\":2,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":10,\"endTick\":20,\"text\":\"The ferry pulls away with three passengers and a crate of pears.\"},{\"row\":3,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":20,\"endTick\":30,\"text\":\"Halfway across, a wave tips the crate into the water.\"},{\"row\":4,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":30,\"endTick\":40,\"text\":\"A passenger named Tomas hooks the floating crate with his umbrella.\"},{\"row\":5,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":40,\"endTick\":50,\"text\":\"At the far dock, a boy waits for the pears.\"},{\"row\":6,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":50,\"endTick\":60,\"text\":\"Ilse hands the wet crate to the boy, and he laughs.\"}]}\nRecall units (JSON string text):\n[1] \"The bell rang at the dock.\"\n[2] \"Then the ferry set off with three people on it.\"\n[3] \"The pears ended up wet\"\n[4] \"but the boy got them.\"\n[5] \"My grandfather had a boat like that.\"\nMap units 5-5."
+    }
+  ]
+}
