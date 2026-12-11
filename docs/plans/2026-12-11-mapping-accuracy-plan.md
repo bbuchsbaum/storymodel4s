@@ -27,18 +27,21 @@ What the 279 development errors look like:
 - Scene 31: 48 gold occurrences across seven people, 35 missed (20 to scene 30, 14 to 33, one
   to 32). The mapper chose 31 only 14 times, 13 correctly. A blanket shift toward earlier
   scenes would move the largest group the wrong way; this warrants a source and timing audit.
-- Raw confidence ranks correctness with AUROC 0.728; the reported weight for the chosen scene,
-  0.751. 415 of 448 predictions at confidence 0.9 or more are correct (29.9% of units).
+- Raw confidence ranks correctness with AUROC 0.728; the probability the mapper gives its
+  chosen scene among its alternatives ranks it with AUROC 0.751.
+  415 of 448 predictions at confidence 0.9 or more are correct (29.9% of units).
 - Below confidence 0.8 there are 431 units, 159 of them wrong; gold is in the mapper's own top
   three for 97 of those errors, so a perfect top-three reranker there caps at +6.47 pooled
   points.
 
 FilmFestival first-session referent agreement in the full transfer run is 86.9%
-(2,029/2,335, 15 people); the preview pack's first sessions give 87.8% (1,318/1,501).
+(2,029/2,335, 15 people). The outside review rescored the preview pack's first sessions at
+87.8% (1,318/1,501); that figure is the review's and has not been re-derived here.
 
 Tried before and not repeated here: an order prior lowered participant-average exact agreement
-(`docs/plans/2026-11-08-sherlock-mapper-plan.md`), and an offline majority over three historical
-outputs corrected 10 assignments and broke 6.
+(`docs/plans/2026-11-08-sherlock-mapper-plan.md`). The outside review reports that an offline
+majority over three historical outputs corrected 10 assignments and broke 6 (not re-derived
+here).
 
 ## Data and their roles
 
@@ -46,9 +49,12 @@ outputs corrected 10 assignments and broke 6.
   and FilmFestival (all 20 participants since the owner's release of 2026-12-11; scene gold
   exists for 19 sessions).
 - **Checking side:** each dataset's participants are split once by a hash recorded in the
-  harness, keeping each person's sessions together. Prompt edits, error reading and any owner
-  review use the tuning side only. The checking side is opened once, to compare one frozen
-  challenger with the incumbent.
+  harness, keeping each person's sessions together. The incumbent prompt and the error
+  figures above were made on all development participants, so the checking side is not
+  unseen: step 6 is a guard against selecting on noise, not a held-out test. From here on,
+  prompt edits, further error reading, step 2's comparison and any owner review use the tuning
+  side only, and the checking side is scored once, for one frozen challenger and the
+  incumbent.
 - **Not used:** the six reserved Sherlock participants (see the exposure note) and the Friends
   test side, which stays sealed for the roadmap's joint evaluation. If that evaluation is to
   show improvement, both the incumbent and the challenger are frozen and scored in the same
@@ -60,10 +66,13 @@ The six participants reserved in `data/study/recall-to-video/partition.json` (NN
 12, 14) were mapped in November, and five with usable gold were scored once under
 `docs/plans/2026-11-08-untouched-read-protocol.md`. That result stands for its frozen mapper.
 
-On 2026-12-11, a scratch analysis requested for this plan also computed, on those five
-participants' saved outputs and gold: per-scene error counts, error direction, distance to
-gold boundaries, alternative coverage, confidence performance, participant summaries and a
-positional baseline. No recall text was shown. For any revised mapper these participants are
+On 2026-12-11, a scratch analysis requested for this plan read those five participants'
+saved outputs, gold and frozen unit timings, and computed: re-scored exact agreement; error
+distance classes and direction; span-aware and multi-scene agreement; narrative-versus-referent
+and referent agreement; accuracy on short gold intervals; per-scene confusion pairs; ceilings
+(either field, span-aware, within one); distance to gold boundaries; alternative coverage;
+confidence ranking and selective accuracy; participant summaries; and a positional baseline by
+film time and scene index. No recall text was shown. For any revised mapper these participants are
 therefore previously evaluated and subsequently inspected. Their figures are not used for any
 development decision, and they cannot support a held-out claim about a revised mapper.
 
@@ -97,8 +106,11 @@ development decision, and they cannot support a held-out claim about a revised m
    scene before showing candidates, and allow "both", "neither" and "unclear".
 6. **Freeze and compare once.** Build one challenger from what helped on the tuning side.
    Score it against the incumbent on the checking side with fresh caches and matched runs of
-   both, on Sherlock and FilmFestival. Adopt it only if it improves participant-average exact
-   agreement on both datasets without worse accuracy at fixed coverage.
+   both, on Sherlock and FilmFestival. Adopt it only if, on both datasets, participant-average
+   exact agreement rises by at least one point and a paired bootstrap over participants (units
+   resampled within each person) gives a 95% interval above zero, and accuracy at 50% and 80%
+   coverage is no worse. Coverage ranks units by the chosen scene's probability, ties broken
+   by recall order.
 7. **Ship.** If adopted, rerun Sherlock and all 20 FilmFestival participants live with the
    challenger, rebuild milestone 1's packs from it, and write an evidence record with counts
    and hashes only. If not, milestone 1 ships the incumbent and the record says why.
@@ -106,5 +118,5 @@ development decision, and they cannot support a held-out claim about a revised m
 ## Limits
 
 Every figure above is development evidence on data the mapper's prompt was written against.
-No step here makes a held-out accuracy claim. Run times, call counts beyond the recorded 34
-prompts for Sherlock development, and the size of any gain are planning assumptions.
+No step here makes a held-out accuracy claim. The Sherlock preview receipt records 34 prompts
+for the development run; run times and the size of any gain are planning assumptions.

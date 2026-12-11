@@ -340,8 +340,10 @@ This finish permits explicitly experimental use and does not claim scientific ac
 
 **Scientific qualification:** preview measurement qualification, E5 and the DL1/DL3/DL4/DL6
 criteria are evaluated in one joint held-out read after every included implementation is frozen.
-The untouched Sherlock remainder is not used twice. Unfamiliar-film generalization needs an
-eligible unfamiliar film; previously used FilmFestival participants cannot supply that claim.
+The untouched Sherlock remainder is not used twice; it was inspected on 2026-12-11 (see the
+[accuracy plan](plans/2026-12-11-mapping-accuracy-plan.md)) and supports no claim about a revised
+mapper. Unfamiliar-film generalization needs an eligible unfamiliar film; previously used
+FilmFestival participants cannot supply that claim.
 Every required scientific criterion must actually pass for the corresponding qualified finish.
 A negative or inconclusive report completes the study work but leaves that qualification unmet.
 Usability remains a separate executed requirement of the preview; under solo development the
