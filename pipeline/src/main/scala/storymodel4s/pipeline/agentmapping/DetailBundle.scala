@@ -257,10 +257,11 @@ object DetailBundle:
     "duplicate-atom"
   ).map("admission:" + _)
 
-  /** The stable token of why a unit has no read answer: its level and its case. */
+  /** The stable token of why a unit has no read answer: its level and its case. A chunk with no
+    * readable try gives its first try's refusal (`DetailReply.ChunkOutcome.Refused`).
+    */
   def unreadableToken(why: DetailReply.Unreadable): String = why match
-    case DetailReply.Unreadable.NoAcceptedTry => "no-accepted-try"
-    case DetailReply.Unreadable.Chunk(r)      =>
+    case DetailReply.Unreadable.Chunk(r) =>
       "chunk:" + (r match
         case ChunkRefusal.NotJson               => "not-json"
         case ChunkRefusal.SurroundingText       => "surrounding-text"
@@ -279,7 +280,6 @@ object DetailBundle:
 
   /** Every token `unreadableToken` gives. A reader admits no other. */
   val UnreadableTokens: Set[String] = Set(
-    "no-accepted-try",
     "chunk:not-json",
     "chunk:surrounding-text",
     "chunk:duplicate-key",

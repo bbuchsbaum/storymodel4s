@@ -148,6 +148,14 @@ class DetailBundleSuite extends FunSuite:
     s"""{"u":$u,"atoms":[${atoms.mkString(",")}]}"""
   private def reply(units: String*): String = s"""{"units":[${units.mkString(",")}]}"""
 
+  private val aunt = reply(
+    unit(
+      13,
+      atom("my aunt", "participant", "other", "content"),
+      atom("flew kites on Sundays", "event", "habit-or-routine", "content")
+    )
+  )
+
   /** The tries recorded for each detail chunk of two units, in order. */
   private val tries: Vector[Vector[String]] = Vector(
     Vector(
@@ -168,15 +176,9 @@ class DetailBundleSuite extends FunSuite:
         )
       )
     ),
-    Vector(
-      reply(
-        unit(
-          13,
-          atom("my aunt", "participant", "other", "content"),
-          atom("flew kites on Sundays", "event", "habit-or-routine", "content")
-        )
-      )
-    ),
+    // The first try has text before the object, which the chunk reading refuses; the retry is
+    // the same object alone, and it is the one read.
+    Vector("Here are the atoms:\n" + aunt, aunt),
     Vector(
       reply(
         unit(15),
@@ -444,8 +446,13 @@ class DetailBundleSuite extends FunSuite:
     )
     assertEquals(
       doc.hcursor.downField("detail").downField("units").downN(6).get[String]("reason"),
-      Right("no-accepted-try")
+      Right("chunk:not-json")
     )
+
+  test("a chunk whose first try is refused is written from its lawful retry"):
+    val aunt = doc.hcursor.downField("detail").downField("units").downN(2)
+    assertEquals(aunt.get[Int]("u"), Right(13))
+    assertEquals(aunt.get[String]("state"), Right("answered"))
 
   test("coverage counts distinct covered code units; omitted and unparsable have none"):
     val rows = right(doc.hcursor.downField("detail").get[Vector[Json]]("units"))
@@ -693,9 +700,8 @@ class DetailBundleSuite extends FunSuite:
     )
     assertEquals(chunks.map(_.productPrefix).toSet, labels[ChunkRefusal])
     assertEquals(units.map(_.productPrefix).toSet, labels[UnitRefusal])
-    assertEquals(labels[Unreadable], Set("NoAcceptedTry", "Chunk", "Unit"))
-    val all = Unreadable.NoAcceptedTry +: (chunks.map(Unreadable.Chunk(_)) ++
-      units.map(Unreadable.Unit(_)))
+    assertEquals(labels[Unreadable], Set("Chunk", "Unit"))
+    val all = chunks.map(Unreadable.Chunk(_)) ++ units.map(Unreadable.Unit(_))
     val tokens = all.map(DetailBundle.unreadableToken)
     assertEquals(tokens.distinct.size, all.size)
     assertEquals(tokens.toSet, DetailBundle.UnreadableTokens)
