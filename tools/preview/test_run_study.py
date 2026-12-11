@@ -1223,6 +1223,12 @@ class Failures(Case):
         found = (done.returncode, list(self.ws.out.iterdir()), self.ws.partial.is_dir())
         self.assertEqual(found, (3, [], True))
 
+    def test_a_run_that_fails_at_its_last_check_leaves_no_receipt(self):
+        self.ws.sbt_plan["makeOut"] = True
+        self.ws.run("--offline")
+        left = sorted(path.name for path in self.ws.partial.iterdir())
+        self.assertEqual(left, ["bundles", "sbt.log", "units.tsv"])
+
     def test_a_driver_that_stops_fails_the_run_and_its_reason_is_passed_on(self):
         self.ws.answer_as("another-model")
         self.assertFailed(
