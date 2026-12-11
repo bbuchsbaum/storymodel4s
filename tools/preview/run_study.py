@@ -4,6 +4,10 @@
 Usage:
     run_study.py PACK OUT [--offline] [--jobs N] [--sbt CMD]
 
+Status: no live client call has yet been made through this command; its live path is tested
+only with a stub client that calls no model. No real corpus has yet been run through it: it
+has been run with the real sbt only on packs made from the committed synthetic fixture.
+
 A data pack is a directory that holds a study export and the replies recorded for it:
 
     PACK/export/   a study export (`storymodel4s.agentmapping.study-export/v1` or `/v2`):
@@ -26,12 +30,16 @@ What the command does, in order:
    the table's (`bundle_table.read_index`). `source.csv` and `parts.json` must have the hashes
    the index records as `sourceSha256` and `partsSha256`; a `/v1` index records neither, and
    their hashes are then only written to the receipt. A `manifest.json` in the export must
-   have the index's `manifestSha256`. Every `*.json` file in the cache must be a record the
-   import takes (`run_export.import_refusal`).
+   have the index's `manifestSha256`. Every `*.json` file in the cache must be UTF-8 JSON
+   with no `NaN` or `Infinity` and pass `run_export.import_refusal`, which applies each rule
+   of the import's `HarnessCacheImport.record` and is stricter where the readers differ.
+   A pack whose export has no prompt must still have a cache directory, as the import needs.
 2. Counts the export's prompts with and without a recorded reply. The count is the driver's
    own walk over each prompt's tries (`run_export.run_chunk`), run with a client version that
    refuses to be asked: the driver asks for the version only when it is about to make a call,
-   so the walk stops at the first exchange that is not recorded and starts no client. A prompt
+   so the walk stops at the first exchange that is not recorded and starts no client. No
+   process can be started while it walks: a record that vanishes as it is read is not
+   recorded, and the client is not started for it. A prompt
    counts as recorded when every reply the replay will read for it is in the cache, its
    retries included.
 3. With `--offline`, refuses if any reply is missing: it says how many, and in which sessions.
@@ -57,17 +65,29 @@ the model and provider; the export's identity (the SHA-256 of its `index.json`, 
 the run and how many model calls the run made (0 when offline); the exchanges the replay
 reads, and each retried and each failed chunk; per session its bundle's file name and SHA-256;
 the table's row count, its unresolved rows by problem and its SHA-256; and the repository's
-commit. The commit is read from git and never asserted. `repository.state` is `git` when git
-names this checkout's commit, and `repository.dirty` then says whether the working tree
-differs from it. In a checkout with no git metadata, such as a `git archive` export, the
-commit is null and the state is `no-git`; where the metadata is there and git cannot name
-this directory's commit, the commit is null and the state is `git-unreadable`. The receipt
-holds no time of day and no duration, so two runs of one pack in one checkout differ only in
-`offline`, `recordedBefore`, `missingBefore` and `modelCalls`.
+commit, with `repository.state` saying where the commit was read:
+
+    git                     git names this checkout's commit; `dirty` says whether the
+                            working tree differs from it
+    git-unreadable          the metadata is there and git cannot name this directory's
+                            commit; the commit is null
+    commit-file             there is no git metadata, and a `COMMIT` file at the repository
+                            root names a commit (40 to 64 lowercase hexadecimal digits);
+                            `dirty` is null, as nothing says whether the files still match
+    commit-file-unreadable  there is no git metadata, and `COMMIT` names no commit; null
+    no-git                  there is no git metadata and no `COMMIT` file; null
+
+A `git archive` export has no git metadata, so the export step should write the file:
+`git rev-parse HEAD > EXPORT/COMMIT`. The receipt holds no time of day and no duration. Two
+runs of one pack in one unchanged checkout, the second after the first has recorded every
+reply, differ only in `offline`, `recordedBefore`, `missingBefore` (at the top and in each
+session) and `modelCalls`.
 
 Nothing this command prints, and nothing in the receipt, holds prompt, reply or unit text:
 only counts, hashes, file names and the study's own names for its sessions. What sbt prints
-goes to `sbt.log` and is never read. The bundles and the table do hold text.
+goes to `sbt.log` and is never read. The bundles and the table do hold text. `sbt.log` holds
+the paths of the run, any reason the Scala commands give for a refusal and any JVM trace;
+read it before sharing it.
 
 Exit status:
 
@@ -84,10 +104,15 @@ Exit status:
        refused, a bundle is missing, or the table could not be written. OUT is not written.
 
 A run is built in the sibling directory `OUT.partial` and renamed to OUT only when every step
-has succeeded, so an OUT that exists is a complete run. After a failure `OUT.partial` is left
-in place, with `sbt.log` and whatever was built, and the message says so; remove it before the
-next run to the same OUT. Replies the driver recorded before a failure stay in PACK/cache, and
-the next run asks only for the rest.
+has succeeded, so an OUT that exists is a complete run. `OUT.partial` is made only once the
+replies are all recorded, just before sbt is started. A failure before then (the driver
+stopped, or a reply is still not recorded) leaves no `OUT.partial` and nothing else of the
+run, only the replies the driver recorded in PACK/cache; the next run asks only for the rest.
+A failure from then on leaves `OUT.partial` in place with whatever was built, and the message
+says so: `sbt.log`; `work/recordings`, the imported cache, which holds every reply's text,
+once the import has written it (it is removed only before the last check, that OUT has not
+appeared); `table.log` when the table command refused. Neither `work/recordings` nor
+`sbt.log` should be shared as it is. Remove `OUT.partial` before the next run to the same OUT.
 
 sbt:
 
@@ -99,6 +124,8 @@ sbt:
   `NoWorkTreeException`). The command refuses there. Run it from a normal clone or from a
   `git archive` export, or name an sbt that does work with `--sbt`.
 - `--sbt CMD` runs the executable CMD in place of `sbt` and skips the checks of the checkout.
+  CMD is looked up as the shell would, from the directory the command is run in, and run by
+  the absolute path found.
 - The first sbt start in a checkout compiles the library, and it resolves the build's
   dependencies: Maven artifacts, and the pinned grakern revision, which sbt clones unless
   `STORYMODEL4S_GRAKERN_BUILD` names a local checkout (see AGENTS.md, "Overrides"). Once
@@ -218,8 +245,18 @@ def read_source(export, index):
     return hashes
 
 
+def refuse_constant(name):
+    """`NaN` and `Infinity` are not JSON, and the import's reader refuses them."""
+    raise ValueError(f"{name} is not JSON")
+
+
 def check_cache(cache):
-    """Refuse a cache the import would refuse: every `*.json` file in it must be a record."""
+    """Refuse a cache the import would refuse: every `*.json` file in it must be a record.
+
+    The import reads every file whose name ends in `.json`, as UTF-8, and refuses them all if
+    it refuses one. Bytes that are not UTF-8 are refused here; the import would read them with
+    replacement characters.
+    """
     if not os.path.lexists(cache):
         return
     if not os.path.isdir(cache):
@@ -229,14 +266,40 @@ def check_cache(cache):
             continue
         try:
             with open(os.path.join(cache, name), encoding="utf-8") as handle:
-                record = json.load(handle)
-        except (OSError, ValueError):
+                record = json.load(handle, parse_constant=refuse_constant)
+        except (OSError, ValueError, RecursionError):
             raise Refusal(f"the cache file {name} cannot be read as JSON") from None
         why = driver.import_refusal(record)
         if why is not None:
             raise Refusal(
                 f"the cache file {name} is not a record the import takes: {why}"
             )
+
+
+@contextlib.contextmanager
+def no_process():
+    """While it is entered, starting any process raises `Unrecorded`.
+
+    The walk reads only what is recorded. A record that vanishes between the driver's check that
+    it exists and its reading would otherwise send the driver on to start the client; here it
+    is a reply that is not recorded.
+    """
+
+    def refuse(*args, **kwargs):
+        raise Unrecorded
+
+    names = ("system", "posix_spawn", "posix_spawnp", "fork", "forkpty")
+    names += ("execv", "execve", "execvp", "execvpe", "execl", "execle", "execlp")
+    entries = [(subprocess, "Popen")]
+    entries += [(os, name) for name in names if hasattr(os, name)]
+    saved = [(owner, name, getattr(owner, name)) for owner, name in entries]
+    for owner, name, _ in saved:
+        setattr(owner, name, refuse)
+    try:
+        yield
+    finally:
+        for owner, name, value in saved:
+            setattr(owner, name, value)
 
 
 def recorded_chunks(index, sessions, attempts, suffix, cache):
@@ -246,8 +309,13 @@ def recorded_chunks(index, sessions, attempts, suffix, cache):
     chunk's tries, its own keys and its own reading of a record and of a reply, with nothing
     restated here. The driver asks for the client's version only when it is about to make a
     call, so a version that refuses to be asked stops the walk at the first exchange that is
-    not recorded, before any client is started.
+    not recorded, before any client is started. No process can be started during the walk.
     """
+    with no_process():
+        return walk(index, sessions, attempts, suffix, cache)
+
+
+def walk(index, sessions, attempts, suffix, cache):
     turns = driver.Turns()
     found = []
     for _, chunks in sessions:
@@ -291,20 +359,41 @@ def sbt_program(given):
                 "storymodel4s checkout"
             )
     program = "sbt" if given is None else given
-    if shutil.which(program) is None:
+    found = shutil.which(program)
+    if found is None:
         raise Refusal(f"cannot find the executable {program}")
-    return program
+    # sbt is run from the repository root: a path relative to here must not be read from there.
+    return os.path.abspath(found)
+
+
+def commit_file():
+    """The commit a `COMMIT` file at the repository root names, for a checkout with no git.
+
+    The file is written by whoever made the export (`git rev-parse HEAD > EXPORT/COMMIT`); it
+    says which commit the export was made from, not whether the files still match it.
+    """
+    path = os.path.join(ROOT, "COMMIT")
+    if not os.path.lexists(path):
+        return {"commit": None, "dirty": None, "state": "no-git"}
+    try:
+        with open(path, encoding="ascii") as handle:
+            text = handle.read().strip()
+    except (OSError, ValueError):
+        text = ""
+    if not re.fullmatch(r"[0-9a-f]{40,64}", text):
+        return {"commit": None, "dirty": None, "state": "commit-file-unreadable"}
+    return {"commit": text, "dirty": None, "state": "commit-file"}
 
 
 def repository():
-    """The checkout's commit, read from git and never asserted by whoever runs the command.
+    """The checkout's commit: read from git, or else from a `COMMIT` file (`commit_file`).
 
     A checkout with no git metadata of its own is not asked: git would answer for whatever
     repository encloses it. The commit is given only when git names this directory as the
-    top of its working tree.
+    top of its working tree. A `COMMIT` file is read only where there is no git metadata.
     """
     if not os.path.lexists(os.path.join(ROOT, ".git")):
-        return {"commit": None, "dirty": None, "state": "no-git"}
+        return commit_file()
 
     def git(*args):
         try:
@@ -470,6 +559,9 @@ def build(args, state):
         f"pack: sessions={len(sessions)} prompts={prompts} recorded={prompts - missing} "
         f"missing={missing} model={model}"
     )
+    if not missing and not os.path.isdir(cache):
+        # An export with no prompt asks for nothing, and the import refuses a missing cache.
+        raise Refusal("the pack has no cache directory, and the import needs one")
     calls, after = 0, before
     if missing and args.offline:
         names = [name_of(entry) for (entry, _), n in zip(sessions, lacking) if n]

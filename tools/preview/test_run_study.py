@@ -481,8 +481,8 @@ class Workspace:
         change(doc)
         write_json(self.export / name, doc)
 
-    def run(self, *extra, sbt=True, out=None):
-        """Run the script as typed; the stubbed sbt is named unless `sbt` is False."""
+    def run(self, *extra, sbt=True, out=None, cwd=None):
+        """Run the script as typed, from `cwd`; the stubbed sbt is named unless `sbt` is False."""
         write_json(self.root / "sbt-plan.json", self.sbt_plan)
         write_json(self.root / "client-plan.json", self.client_plan)
         env = {k: v for k, v in os.environ.items() if k not in client.ROUTING_VARIABLES}
@@ -499,6 +499,7 @@ class Workspace:
             argv + list(extra),
             env=env,
             input="typed at the command\n",
+            cwd=cwd,
             capture_output=True,
             text=True,
             timeout=300,
@@ -924,6 +925,23 @@ class Refusals(Case):
             (2, "refused: a path holds a control character\n"),
         )
 
+    def test_a_pack_path_that_holds_a_control_character_is_refused(self):
+        odd = self.ws.root / "pa\tck"
+        os.rename(self.ws.pack, odd)
+        self.ws.pack = odd
+        done = self.ws.run("--offline")
+        self.assertEqual(
+            (done.returncode, done.stderr),
+            (2, "refused: a path holds a control character\n"),
+        )
+
+    def test_an_out_that_is_a_dangling_symbolic_link_is_refused(self):
+        self.ws.out.symlink_to(self.ws.root / "nowhere")
+        done = self.ws.run("--offline")
+        found = (done.returncode, done.stderr, self.ws.out.is_symlink())
+        expected = "refused: OUT exists; a run is never written over another\n"
+        self.assertEqual(found, (2, expected, True))
+
     def test_jobs_must_be_positive(self):
         done = self.ws.run("--jobs", "0")
         self.assertEqual((done.returncode, self.ws.out.exists()), (2, False))
@@ -1035,6 +1053,122 @@ class MalformedPacks(Case):
             "no input_tokens count"
         )
 
+    def test_an_export_that_holds_text_that_is_not_unicode_is_refused(self):
+        def change(session):
+            session["chunks"][0]["prompt"] += "\ud800"
+
+        self.ws.edit("session-0.json", change)
+        self.refused("the pack's export holds text that is not valid Unicode")
+
+    def test_a_retry_suffix_that_is_not_unicode_is_refused(self):
+        self.ws.edit(
+            "index.json", lambda index: index.update(retrySuffix="\ud800 {attempt}")
+        )
+        self.refused("the pack's export holds text that is not valid Unicode")
+
+    def stray(self, change):
+        """Add a record of the first exchange as `stray.json`, changed by `change`."""
+        record = read_json(self.ws.record(0, 0))
+        change(record)
+        write_json(self.ws.cache / "stray.json", record)
+
+    def refused_stray(self, why):
+        self.refused(f"the cache file stray.json is not a record the import takes: {why}")
+
+    def test_a_cache_record_that_names_no_model_is_refused(self):
+        self.stray(lambda record: record.pop("model"))
+        self.refused_stray("it names no model")
+
+    def test_a_cache_record_whose_model_is_not_text_is_refused(self):
+        self.stray(lambda record: record.update(model=None))
+        self.refused_stray("it names no model")
+
+    def test_a_cache_record_with_no_system_hash_is_refused(self):
+        self.stray(lambda record: record.pop("systemSha"))
+        self.refused_stray("its systemSha is not 64 lowercase hexadecimal digits")
+
+    def test_a_cache_record_with_an_uppercase_system_hash_is_refused(self):
+        self.stray(lambda record: record.update(systemSha=record["systemSha"].upper()))
+        self.refused_stray("its systemSha is not 64 lowercase hexadecimal digits")
+
+    def test_a_cache_record_with_a_short_prompt_hash_is_refused(self):
+        self.stray(lambda record: record.update(promptSha=record["promptSha"][1:]))
+        self.refused_stray("its promptSha is not 64 lowercase hexadecimal digits")
+
+    def test_a_cache_record_with_a_count_beyond_the_largest_long_is_refused(self):
+        self.stray(lambda record: record["usage"].update(output_tokens=2**63))
+        self.refused_stray("its usage has no output_tokens count")
+
+    def test_a_cache_record_with_the_largest_long_as_a_count_is_taken(self):
+        self.stray(lambda record: record["usage"].update(output_tokens=2**63 - 1))
+        self.assertEqual(self.ws.run("--offline").returncode, 0)
+
+    def test_a_cache_record_with_a_duration_too_large_for_a_double_is_refused(self):
+        self.stray(lambda record: record.update(seconds=10**400))
+        self.refused_stray("it has no duration")
+
+    def test_a_cache_record_with_a_number_that_overflows_to_infinity_is_refused(self):
+        self.stray(lambda record: record.update(seconds=0))
+        text = (self.ws.cache / "stray.json").read_text().replace(
+            '"seconds": 0', '"seconds": 1e400'
+        )
+        (self.ws.cache / "stray.json").write_text(text)
+        self.refused_stray("it holds a number that is not finite")
+
+    def test_a_cache_record_that_holds_nan_anywhere_is_refused(self):
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(constant):
+                text = self.ws.record(0, 0).read_text().rstrip()
+                text = text[:-1] + f', "noted": [{constant}]}}'
+                (self.ws.cache / "stray.json").write_text(text)
+                self.refused("the cache file stray.json cannot be read as JSON")
+
+    def test_a_cache_file_nested_too_deep_to_read_is_refused_and_is_not_a_crash(self):
+        # Python 3.12 cannot read it (RecursionError); 3.14 reads it, and it is no record.
+        depth = 100000
+        (self.ws.cache / "stray.json").write_text("[" * depth + "]" * depth)
+        done = self.ws.run("--offline")
+        said = (
+            "refused: the cache file stray.json cannot be read as JSON\n",
+            "refused: the cache file stray.json is not a record the import takes: it is "
+            "not an object\n",
+        )
+        self.assertEqual((done.returncode, done.stderr in said), (2, True))
+
+    def test_a_pack_with_no_prompt_and_no_cache_is_refused(self):
+        def change(session):
+            session["chunks"] = []
+
+        self.ws.edit("session-0.json", change)
+        self.ws.edit(
+            "index.json", lambda index: index["sessions"][0].update(promptSha256=[])
+        )
+        shutil.rmtree(self.ws.cache)
+        self.refused("the pack has no cache directory, and the import needs one")
+
+    def test_a_cache_record_that_cannot_be_read_during_the_walk_is_refused(self):
+        self.ws.break_tool(
+            "subscription_cli.py",
+            "def call(*arguments, **settings):\n    raise PermissionError('denied')\n",
+        )
+        self.refused("a cache record cannot be read (PermissionError)")
+
+    def test_a_record_that_vanishes_during_the_walk_starts_no_client(self):
+        # Each record vanishes after the driver has seen that it exists, before it is read.
+        self.ws.break_tool(
+            "subscription_cli.py",
+            "_call = call\n\n\n"
+            "def call(model, prompt, system, cache_dir, version, **settings):\n"
+            "    path = os.path.join(cache_dir, cache_key(model, system, prompt) + '.json')\n"
+            "    if version is None and os.path.exists(path):\n"
+            "        os.rename(path, path + '.gone')\n"
+            "    return _call(model, prompt, system, cache_dir, version, **settings)\n",
+        )
+        self.refused(
+            "prompts with no recorded reply: 2 of 2, in 1 of 1 sessions "
+            f"({SESSION}); run without --offline to ask for them"
+        )
+
     def test_a_cache_file_that_records_another_exchange_is_refused(self):
         first, second = self.ws.record(0, 0), self.ws.record(1, 0)
         shutil.copyfile(first, second)
@@ -1099,6 +1233,28 @@ class Checkouts(Case):
             self.ws.run("--offline"), f"cannot find the executable {self.ws.sbt}"
         )
 
+    def test_a_named_sbt_given_relative_to_where_the_command_is_run_is_run(self):
+        done = self.ws.run(
+            "--offline", "--sbt", "./stub-sbt", sbt=False, cwd=self.ws.root
+        )
+        self.assertEqual((done.returncode, len(self.ws.sbt_starts())), (0, 1))
+
+    def test_without_git_metadata_a_commit_file_gives_the_commit_and_says_so(self):
+        (self.ws.checkout / "COMMIT").write_text("ab" * 20 + "\n")
+        self.ws.run("--offline")
+        self.assertEqual(
+            self.ws.receipt()["repository"],
+            {"commit": "ab" * 20, "dirty": None, "state": "commit-file"},
+        )
+
+    def test_a_commit_file_that_names_no_commit_gives_no_commit_and_says_so(self):
+        (self.ws.checkout / "COMMIT").write_text("the tip of main\n")
+        self.ws.run("--offline")
+        self.assertEqual(
+            self.ws.receipt()["repository"],
+            {"commit": None, "dirty": None, "state": "commit-file-unreadable"},
+        )
+
     def test_without_git_metadata_the_receipt_gives_no_commit_and_says_why(self):
         self.ws.run("--offline")
         self.assertEqual(
@@ -1119,6 +1275,15 @@ class Repositories(Case):
         return git(directory, "rev-parse", "HEAD")
 
     def test_the_receipt_gives_the_checkouts_commit(self):
+        commit = self.commit(self.ws.checkout)
+        self.ws.run("--offline")
+        self.assertEqual(
+            self.ws.receipt()["repository"],
+            {"commit": commit, "dirty": False, "state": "git"},
+        )
+
+    def test_a_commit_file_is_not_read_where_git_names_the_commit(self):
+        (self.ws.checkout / "COMMIT").write_text("ab" * 20 + "\n")
         commit = self.commit(self.ws.checkout)
         self.ws.run("--offline")
         self.assertEqual(
@@ -1363,6 +1528,13 @@ class AChunkThatNeverParsed(Scenario):
             (receipt["failedChunks"], receipt["sessions"][0]["failed"]), (1, failed)
         )
 
+    def test_the_receipt_counts_the_failed_chunk_as_retried(self):
+        receipt = self.ws.receipt()
+        retried = [{"chunk": 1, "lo": 3, "hi": 3, "attempts": 3}]
+        self.assertEqual(
+            (receipt["retriedChunks"], receipt["sessions"][0]["retried"]), (1, retried)
+        )
+
     def test_the_table_is_written_and_none_of_its_rows_is_unresolved(self):
         self.assertEqual(self.ws.receipt()["table"]["unresolvedRows"], 0)
 
@@ -1501,6 +1673,15 @@ class CommandLine(Case):
             for word in ("PACK OUT", "PACK/export/", "PACK/cache/", "Exit status:")
         ]
         self.assertEqual((done.returncode, named), (0, [True] * 4))
+
+    def test_help_says_no_live_call_and_no_real_corpus_has_been_run(self):
+        said = " ".join(self.ws.run("--help").stdout.split())
+        named = [
+            "no live client call has yet been made through this command" in said,
+            "tested only with a stub client" in said,
+            "No real corpus has yet been run through it" in said,
+        ]
+        self.assertEqual(named, [True] * 3)
 
 
 if __name__ == "__main__":
