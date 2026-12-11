@@ -5,20 +5,26 @@
 #
 #   bash tools/ci/python-tool-tests.sh
 #
-# It exits nonzero when a directory has a failing test, when no test in a directory ran (a run
-# with no totals did not run), or when a directory's run does not end with its totals.
+# A directory passes when all four hold: its run exits 0, the run leaves a complete result
+# record, unittest's result object says it was successful, and at least one test ran that was
+# not skipped (a run with no totals did not run). The script exits nonzero if any directory
+# does not pass.
+#
+# Nothing is decided from what a run prints. tools/ci/unittest_dir.py runs unittest's discovery
+# for one directory and writes the result object's numbers to a file this script gives it; a
+# test can print a summary or end the process, and neither produces that record. A test that
+# writes the record itself is the limit of this, and is not guarded against.
 #
 # The tests use the standard library only and need Python 3.10 or later. A test that needs the
 # data root or ffmpeg skips itself where that is absent, and a hosted runner has no data root.
-# A skipped test is counted, and it does not count as a test that ran.
 #
 # PYTHON names the interpreter (default python3). Arguments, when given, replace the list of
-# directories. Each directory is run on its own with `python -m unittest discover`.
-# tools/ci/test_python_tool_tests.py tests this script on throwaway directories, and tools/ci
-# is in the list, so the check also checks itself.
+# directories. tools/ci/test_python_tool_tests.py tests this script on throwaway directories,
+# and tools/ci is in the list, so the check also checks itself.
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$here/../.."
 python="${PYTHON:-python3}"
 if [ "$#" -gt 0 ]; then
   dirs=("$@")
@@ -26,50 +32,44 @@ else
   dirs=(tools/ci tools/agentmapping tools/filmfestival)
 fi
 
-# unittest reports on stderr, and a tool under test may print anything on stdout. Both are
-# shown, but only stderr is kept for reading the totals.
-log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
-
-# The count unittest gives for one key of its last line, as in `FAILED (failures=1, skipped=2)`.
-# The key must follow `(` or `, `, so that `failures` does not read `expected failures`.
-# sed runs in the C locale throughout, because BSD sed refuses bytes that are not valid text.
-count() { LC_ALL=C sed -n -E "s/^.*(\\(|, )$1=([0-9]+).*$/\\2/p" <<<"$2"; }
+# The one line unittest_dir.py writes. Anything else in the file, or nothing, is "no totals".
+record='^ran=([0-9]+) executed=([0-9]+) failures=([0-9]+) errors=([0-9]+) skipped=([0-9]+)'
+record="$record unexpected=([0-9]+) successful=(yes|no)\$"
+result="$(mktemp)"
+trap 'rm -f "$result"' EXIT
 
 version="$("$python" --version)"
 echo "$version"
 totals=""
 failed=""
 for dir in "${dirs[@]}"; do
-  echo "== $dir"
+  # A run may end without a newline, so each heading starts after a blank line.
+  printf '\n== %s\n' "$dir"
+  # Emptied for each directory, so that a run which dies cannot be read as the one before it.
+  : > "$result"
   status=0
-  # PYTHON_COLORS=0 keeps the totals plain where FORCE_COLOR would colour them (Python 3.14).
-  { PYTHON_COLORS=0 "$python" -m unittest discover -s "$dir" -p 'test_*.py' 2>&1 1>&3 \
-    | tee "$log"; } 3>&1 || status=$?
-  # The totals are the end of what unittest wrote: the `Ran` line, a blank line, the verdict.
-  # A summary anywhere else came from a test, or from a runner inside one, and a run that
-  # stopped before its own summary (sys.exit or os._exit in a test) has no totals.
-  ran="$(tail -n 3 "$log" | LC_ALL=C sed -n -E '1s/^Ran ([0-9]+) tests? in [0-9.]+s$/\1/p')"
-  verdict="$(tail -n 1 "$log" | LC_ALL=C sed -n -E '/^(OK|FAILED|NO TESTS RAN)( \(.*\))?$/p')"
-  failures="$(count failures "$verdict")"
-  errors="$(count errors "$verdict")"
-  skipped="$(count skipped "$verdict")"
-  if [ -n "$verdict" ]; then
-    # unittest names a key only when its count is not zero.
-    failures="${failures:-0}" errors="${errors:-0}" skipped="${skipped:-0}"
-  fi
+  "$python" "$here/unittest_dir.py" "$dir" "$result" 2>&1 || status=$?
   why=""
   if [ "$status" -ne 0 ]; then
     why="exit $status"
   fi
-  if [ -z "$ran" ] || [ -z "$verdict" ]; then
+  if [[ "$(cat "$result")" =~ $record ]]; then
+    ran="${BASH_REMATCH[1]}" executed="${BASH_REMATCH[2]}" failures="${BASH_REMATCH[3]}"
+    errors="${BASH_REMATCH[4]}" skipped="${BASH_REMATCH[5]}" unexpected="${BASH_REMATCH[6]}"
+    successful="${BASH_REMATCH[7]}"
+    line="$dir: ran $ran, failures $failures, errors $errors, skipped $skipped"
+    if [ "$unexpected" -ne 0 ]; then
+      line="$line, unexpected successes $unexpected"
+    fi
+    if [ "$successful" != yes ]; then
+      why="${why:+$why, }not successful"
+    elif [ "$executed" -le 0 ]; then
+      why="${why:+$why, }no test ran"
+    fi
+  else
+    line="$dir: ran ?, failures ?, errors ?, skipped ?"
     why="${why:+$why, }no totals"
-  elif [ "$((ran - skipped))" -le 0 ]; then
-    why="${why:+$why, }no test ran"
-  elif [ "$status" -eq 0 ] && [ "${verdict%% *}" != OK ]; then
-    why="unittest exited 0 but reported: $verdict"
   fi
-  line="$dir: ran ${ran:-?}, failures ${failures:-?}, errors ${errors:-?}, skipped ${skipped:-?}"
   if [ -z "$why" ]; then
     line="$line: ok"
   else
@@ -79,7 +79,7 @@ for dir in "${dirs[@]}"; do
   totals="$totals$line"$'\n'
 done
 
-echo "== totals ($version)"
+printf '\n== totals (%s)\n' "$version"
 printf '%s' "$totals"
 if [ -n "$failed" ]; then
   echo "Python tool tests FAILED in: $failed"
