@@ -168,6 +168,7 @@ the same leading-number rule (`tools/sherlock_mapper/common.py`, `film_rows`), a
 converts Musz codes with that rule. If the annotation describes segments of scene 30 with
 content gold's coders filed under 31 or 33, two annotation-based readers would agree against
 gold whoever is right. The opening reading is the onset utterance's start scene, which can lag a
-unit that is not the first in its utterance; 9 of the 30 cluster units are such units. Per-participant
+unit that is not the first in its utterance; 9 of the 30 cluster units are such units.
+Per-participant
 results differ (NN16 sides with gold). This is development data on the tuning side, seen before;
 it supports no held-out claim.
