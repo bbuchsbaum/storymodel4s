@@ -122,9 +122,10 @@ object StudyExecution:
       provider: String,
       serve: String => Either[ExchangeFailure, ModelReply],
       calls: () => Int,
-      execution: Option[TextExecution.Profile]
+      execution: Option[TextExecution.Profile],
+      detail: Option[DetailBundle.Bound] = None
   ): Vector[(String, String)] =
-    p.sessions.map { (entry, s, recall) =>
+    p.sessions.zipWithIndex.map { case ((entry, s, recall), i) =>
       val before = calls()
       val (replies, _) = required(
         StudyReplay.session(
@@ -177,7 +178,8 @@ object StudyExecution:
         records,
         rows,
         intervals,
-        recall.transcriptDescriptor
+        recall.transcriptDescriptor,
+        detail.map(d => required(d.json(i, s.units).left.map(_.message)))
       )
       // Accounting belongs to this invocation, while the checked mapping records stay identical.
       val doc = execution.fold(encoded) { descriptor =>
@@ -211,13 +213,15 @@ object StudyExecution:
                 intervals,
                 execution,
                 calls() - before,
-                Some(p.index.condition.recorded)
+                Some(p.index.condition.recorded),
+                detail.map(_.provenance)
               )
             )
           )
       )
-      if StudyBundle.Fields.exists(f => reread.records(f).digest != records(f).digest) then
-        throw Refused("reloaded bundle differs")
+      if StudyBundle.Fields.exists(f => reread.records(f).digest != records(f).digest) ||
+        reread.detail.isDefined != detail.isDefined
+      then throw Refused("reloaded bundle differs")
       s"${entry.name}.bundle.json" -> text
     }
 
@@ -245,24 +249,47 @@ object StudyExecution:
         try walk.iterator.asScala.toVector.reverse.foreach(p => { Files.delete(p); () })
         finally walk.close()
 
-  /** Preserve the original bundle command's v1 exchange identity and flat output directory. */
+  /** Preserve the original bundle command's v1 exchange identity and flat output directory.
+    *
+    * With `detailExport`, each bundle also carries the detail block of the same session (see
+    * `DetailBundle`). The detail export must be a second export of the same study as `exportDir`,
+    * and its replies are read from the same recordings; it is bound and read before anything is
+    * written. Without it, the bundles are byte-identical to those written before the block existed.
+    */
   def legacy(
       source: Path,
       parts: Path,
       exportDir: Path,
       recordingsDir: Path,
       provider: String,
-      out: Path
+      out: Path,
+      detailExport: Option[Path] = None
   ): Either[String, Int] = guard {
     if Files.exists(out) then throw Refused("output directory exists")
     val p = prepare(source, parts, exportDir)
+    val detail = detailExport.map { dir =>
+      required(
+        DetailBundle
+          .bind(
+            dir,
+            recordingsDir,
+            provider,
+            p.sessions.map { (entry, s, recall) =>
+              DetailBundle.SceneSession(entry.participant, entry.session, s.units, recall.inventory)
+            }
+          )
+          .left
+          .map(_.message)
+      )
+    }
     val recordings = required(Recordings.open(recordingsDir))
     val bundles = render(
       p,
       provider,
       prompt => TextExchange.replay(recordings, provider, p.index.model, p.index.system, prompt),
       () => 0,
-      None
+      None,
+      detail
     )
     publish(out, bundles, None)
     bundles.size
