@@ -145,8 +145,12 @@ object StudyExport:
           Left("an extra uses a row's own key, or is listed twice")
         else if !named then Left("a participant or session name is not a plain name")
         else if !Name.matches(condition) then Left("the condition is not a plain name")
-        else if sessions.map(_.name).distinct.size != sessions.size then
+        else if sessions.map(e => (e.participant, e.session)).distinct.size != sessions.size then
           Left("a participant-session is listed twice")
+        else if sessions.map(_.name).distinct.size != sessions.size then
+          // Output files are named by the joined name, so two pairs that join alike are refused
+          // here rather than one bundle overwriting the other.
+          Left("two participant-sessions join to the same name")
         else
           val recorded: Either[String, RecordedCondition] =
             c.downField("producerCondition").focus match

@@ -179,7 +179,9 @@ object StudyExecution:
         rows,
         intervals,
         recall.transcriptDescriptor,
-        detail.map(d => required(d.json(i, s.units).left.map(_.message)))
+        detail.map { d =>
+          required(d.json(i, entry.participant, entry.session, s.units).left.map(_.message))
+        }
       )
       // Accounting belongs to this invocation, while the checked mapping records stay identical.
       val doc = execution.fold(encoded) { descriptor =>

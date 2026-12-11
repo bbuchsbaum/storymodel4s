@@ -306,7 +306,14 @@ object DetailBundle:
       units: Vector[StudyReplay.RecallUnit],
       recall: RecallInventory
   ):
-    def name: String = s"${participant}_$session"
+    /** The participant and session as two fields. Never join them to compare: participant `a_b`
+      * with session `c` and participant `a` with session `b_c` join to the same name.
+      */
+    def key: (String, String) = (participant, session)
+
+  /** A participant-session for a message. `/` is not in a plain name, so the label is unambiguous.
+    */
+  private def label(key: (String, String)): String = s"${key._1}/${key._2}"
 
   /** Why a detail export cannot be put in a bundle.
     *
@@ -318,8 +325,10 @@ object DetailBundle:
     /** The detail export itself was refused by `DetailReply`. */
     case Export(reason: DetailReply.ExportRefusal)
 
-    /** The two exports list other participant-sessions, or the same in another order. */
-    case SessionsDiffer(scene: Vector[String], detail: Vector[String])
+    /** The two exports list other participant-sessions, or the same in another order. Each is a
+      * participant and a session, compared as two fields.
+      */
+    case SessionsDiffer(scene: Vector[(String, String)], detail: Vector[(String, String)])
 
     /** A session's units differ: their counts, and the scene numbers of the units, compared by
       * position, whose number, row key or text differ.
@@ -336,8 +345,8 @@ object DetailBundle:
       case Unreadable(what)     => s"detail export: $what"
       case Export(reason)       => s"detail export refused: $reason"
       case SessionsDiffer(s, d) =>
-        s"the detail export's sessions [${d.mkString(", ")}] are not the scene export's " +
-          s"[${s.mkString(", ")}]"
+        s"the detail export's sessions [${d.map(label).mkString(", ")}] are not the scene " +
+          s"export's [${s.map(label).mkString(", ")}]"
       case UnitsDiffer(s, a, b, d) =>
         s"$s: the detail export's units differ from the scene export's ($a scene units, $b " +
           s"detail units, differing at ${d.mkString(", ")})"
@@ -353,11 +362,26 @@ object DetailBundle:
       val provenance: Provenance,
       val readings: Vector[SessionReading]
   ):
-    /** The block of the scene export's session `i`, whose units are `units`. */
-    def json(i: Int, units: Vector[StudyReplay.RecallUnit]): Either[Unbound, Json] =
+    /** The block of the scene export's session `i`, which is `participant` and `session` and whose
+      * units are `units`. The reading at `i` must be of that participant and session.
+      */
+    def json(
+        i: Int,
+        participant: String,
+        session: String,
+        units: Vector[StudyReplay.RecallUnit]
+    ): Either[Unbound, Json] =
       readings
         .lift(i)
         .toRight(Unbound.Unreadable(s"no reading for session $i"))
+        .flatMap { r =>
+          val read = (r.participant, r.session)
+          Either.cond(
+            read == (participant, session),
+            r,
+            Unbound.SessionsDiffer(Vector((participant, session)), Vector(read))
+          )
+        }
         .flatMap(entries(_, units))
         .flatMap(es => encode(provenance, es))
 
@@ -389,12 +413,8 @@ object DetailBundle:
         .bound(index, doc.hcursor.get[String]("promptRecipe").toOption)
         .left
         .map(Unbound.Export(_))
-      names = index.sessions.map(_.name)
-      _ <- Either.cond(
-        names == scene.map(_.name),
-        (),
-        Unbound.SessionsDiffer(scene.map(_.name), names)
-      )
+      keys = index.sessions.map(e => (e.participant, e.session))
+      _ <- Either.cond(keys == scene.map(_.key), (), Unbound.SessionsDiffer(scene.map(_.key), keys))
       _ <- index.sessions.zip(scene).traverse_ { (entry, s) =>
         StudyExport
           .session(exportDir, entry)
@@ -407,17 +427,19 @@ object DetailBundle:
             Either.cond(
               detail.units.size == s.units.size && differing.isEmpty,
               (),
-              Unbound.UnitsDiffer(s.name, s.units.size, detail.units.size, differing)
+              Unbound.UnitsDiffer(label(s.key), s.units.size, detail.units.size, differing)
             )
           }
       }
       readings <- DetailReply.read(exportDir, recordings, provider).left.map(Unbound.Export(_))
+      read = readings.map(r => (r.participant, r.session))
+      _ <- Either.cond(read == scene.map(_.key), (), Unbound.SessionsDiffer(scene.map(_.key), read))
       _ <- readings.zip(scene).traverse_ { (r, s) =>
         Either.cond(
           r.recall.segmentation == s.recall.segmentation &&
             r.recall.units.map(_.id) == s.recall.units.map(_.id),
           (),
-          Unbound.RecallDiffers(s.name)
+          Unbound.RecallDiffers(label(s.key))
         )
       }
       again <- indexBytes(exportDir)
@@ -446,7 +468,7 @@ object DetailBundle:
       reading: SessionReading,
       units: Vector[StudyReplay.RecallUnit]
   ): Either[Unbound, Vector[UnitEntry]] =
-    val name = s"${reading.participant}_${reading.session}"
+    val name = label((reading.participant, reading.session))
     Either
       .cond(
         reading.units.map(_.u) == units.map(_.u) && reading.recall.units.size == units.size,

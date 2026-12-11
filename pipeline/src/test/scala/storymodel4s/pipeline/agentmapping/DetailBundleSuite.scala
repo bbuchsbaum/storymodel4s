@@ -78,7 +78,8 @@ class DetailBundleSuite extends FunSuite:
       dir: Path,
       name: String,
       session: String = "trial",
-      row: Int => String = n => s"row-$n"
+      row: Int => String = n => s"row-$n",
+      participant: String = "p"
   ): Path =
     val scene = Files.createDirectory(dir.resolve(name))
     def write(file: String, text: String): Unit = Files.writeString(scene.resolve(file), text): Unit
@@ -97,7 +98,7 @@ class DetailBundleSuite extends FunSuite:
       "session.json",
       Json
         .obj(
-          "participant" -> str("p"),
+          "participant" -> str(participant),
           "session" -> str(session),
           "units" -> Json.fromValues(numbers.zip(texts).map { (n, t) =>
             Json.obj("u" -> Json.fromInt(n), "row" -> str(row(n)), "text" -> str(t))
@@ -130,7 +131,7 @@ class DetailBundleSuite extends FunSuite:
           "extras" -> Json.arr(),
           "sessions" -> Json.arr(
             Json.obj(
-              "participant" -> str("p"),
+              "participant" -> str(participant),
               "session" -> str(session),
               "file" -> str("session.json"),
               "promptSha256" -> Json.arr(str(Checksum.ofText(prompt).hex))
@@ -567,7 +568,7 @@ class DetailBundleSuite extends FunSuite:
       val elsewhere = sceneExport(dir, "elsewhere", session = "other")
       val otherDetail = dir.resolve("other-detail")
       right(DetailStudy.exportFrom(elsewhere, detailModel, 2, otherDetail))
-      val why = Unbound.SessionsDiffer(Vector("p_trial"), Vector("p_other"))
+      val why = Unbound.SessionsDiffer(Vector(("p", "trial")), Vector(("p", "other")))
       assertEquals(
         DetailBundle
           .bind(otherDetail, f.recordings, provider, sceneSessions(f.scene))
@@ -582,6 +583,37 @@ class DetailBundleSuite extends FunSuite:
       assert(!Files.exists(dir.resolve("out")))
     }
 
+  test("a detail export of another participant-session that joins to the same name is refused"):
+    // Participant a_b with session c and participant a with session b_c join to one name, a_b_c,
+    // and their recall, units and detail replies are the same. Only the two fields tell them apart.
+    withDir { dir =>
+      val scene = sceneExport(dir, "scene", session = "c", participant = "a_b")
+      val elsewhere = sceneExport(dir, "elsewhere", session = "b_c", participant = "a")
+      val own = dir.resolve("own-detail")
+      val other = dir.resolve("other-detail")
+      right(DetailStudy.exportFrom(scene, detailModel, 2, own))
+      right(DetailStudy.exportFrom(elsewhere, detailModel, 2, other))
+      val recordings = Files.createDirectory(dir.resolve("recordings"))
+      record(scene, Some(other), recordings)
+      assertEquals(
+        right(StudyExport.index(scene)).sessions.map(_.name),
+        right(StudyExport.index(other)).sessions.map(_.name)
+      )
+      // Positive control: the scene's own detail export binds from the same recordings.
+      assert(DetailBundle.bind(own, recordings, provider, sceneSessions(scene)).isRight)
+      val why = Unbound.SessionsDiffer(Vector(("a_b", "c")), Vector(("a", "b_c")))
+      assertEquals(
+        DetailBundle.bind(other, recordings, provider, sceneSessions(scene)).left.toOption,
+        Some(why)
+      )
+      assertEquals(
+        why.message,
+        "the detail export's sessions [a/b_c] are not the scene export's [a_b/c]"
+      )
+      assertEquals(bundle(scene, recordings, dir.resolve("out"), Some(other)), Left(why.message))
+      assert(!Files.exists(dir.resolve("out")))
+    }
+
   test("a detail export whose units differ is refused, naming the units"):
     withDir { dir =>
       val f = fixture(dir)
@@ -593,7 +625,7 @@ class DetailBundleSuite extends FunSuite:
           .bind(otherDetail, f.recordings, provider, sceneSessions(f.scene))
           .left
           .toOption,
-        Some(Unbound.UnitsDiffer("p_trial", 8, 8, Vector(13)))
+        Some(Unbound.UnitsDiffer("p/trial", 8, 8, Vector(13)))
       )
       // Positive control: the fixture's own detail export binds.
       assert(DetailBundle.bind(f.detail, f.recordings, provider, sceneSessions(f.scene)).isRight)
@@ -847,6 +879,6 @@ class DetailBundleSuite extends FunSuite:
       assert(DetailBundle.bind(f.detail, f.recordings, provider, sessions).isRight)
       assertEquals(
         DetailBundle.bind(f.detail, f.recordings, provider, swapped).left.toOption,
-        Some(Unbound.RecallDiffers("p_trial"))
+        Some(Unbound.RecallDiffers("p/trial"))
       )
     }
