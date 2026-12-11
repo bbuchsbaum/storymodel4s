@@ -2,7 +2,8 @@
 
 **Status:** Accepted — owner decisions of 2026-11-16 (direction) and 2026-12-10 (placement of
 the account types, response frequency and producer wire). ADR 0031 decides held level. The
-account's runtime types are not yet implemented.
+account's runtime types are not yet implemented, except the recall detail atom and its
+inventory, which exist in `recall/detail.scala`.
 
 **Tracker:** bd-01M7J5Q5A9GXDK69JMZ2Q0FP7E. The measurement planning contract merged on main at
 cb1a0b97a. The owner accepted the separation of content, fidelity and analysis, distinct-claim
@@ -103,8 +104,9 @@ This ADR left four choices open on 2026-11-16.
 held-level allocation and the placement of reference measures. The owner decided the rest on
 2026-12-10: the placement of the account types, the response frequency and the producer wire.
 They bind the DL1-DL4 and contract implementation. ADR 0031's reference measures and onset
-projection already exist in `align`. The account types below do not exist yet; each lands with
-the slice that implements it.
+projection already exist in `align`. The account types below do not exist yet, except the recall
+detail atom and its inventory (`recall/detail.scala`); each lands with the slice that implements
+it.
 
 ### Type placement (owner, 2026-12-10)
 

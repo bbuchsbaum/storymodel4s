@@ -21,8 +21,8 @@ class MemoryAddressSuite extends FunSuite:
 
   // A compile witness, not a behavioural test. It shows that a repetition address is built and
   // taken apart with `core` and `recall` alone, and that the detail it names is a `core.DetailId`.
-  // The match gives back the value that was put in, so it cannot fail at run time; the one
-  // run-time claim is the last line.
+  // The match gives back the value that was put in, and the first assertion checks exactly that;
+  // the other run-time claim is the last line.
   test("compile witness: a repetition address names a core DetailId without interview"):
     val first = DetailId.unsafe("detail:1")
     val address: MemoryAddress =
@@ -30,7 +30,7 @@ class MemoryAddressSuite extends FunSuite:
     val named: Option[DetailId] = address match
       case MemoryAddress.Discourse(InterviewDiscourseFunction.Repetition(of)) => Some(of)
       case _                                                                  => None
-    assert(named.isDefined)
+    assertEquals(named, Some(first))
     assert(!address.isTargetSpecific)
 
   test("discourseOf sends each of the nine discourse functions to its stated destination"):
