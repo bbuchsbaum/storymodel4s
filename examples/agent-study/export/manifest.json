@@ -1,0 +1,1 @@
+{"schema":"storymodel4s.agentmapping.transcript-study/v1","model":"stub-model-no-calls","condition":"quickstart-example","chunkSize":2,"sessions":[{"participant":"demo01","session":"recall","transcript":"demo01.txt"},{"participant":"demo02","session":"recall","transcript":"demo02.txt"},{"participant":"demo03","session":"recall","transcript":"demo03.txt"}]}

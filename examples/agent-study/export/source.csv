@@ -1,0 +1,7 @@
+ordinal,text,part,onset,end,group,group_label,locations,characters
+1,A ferry worker named Ilse rings a brass bell at the dock.,story,0,10,1,departure,,
+2,The ferry pulls away with three passengers and a crate of pears.,story,10,20,1,departure,,
+3,"Halfway across, a wave tips the crate into the water.",story,20,30,2,the crate,,
+4,A passenger named Tomas hooks the floating crate with his umbrella.,story,30,40,2,the crate,,
+5,"At the far dock, a boy waits for the pears.",story,40,50,3,arrival,,
+6,"Ilse hands the wet crate to the boy, and he laughs.",story,50,60,3,arrival,,

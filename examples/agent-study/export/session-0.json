@@ -1,0 +1,114 @@
+{
+  "participant" : "demo01",
+  "session" : "recall",
+  "transcript" : {
+    "rawText" : "A woman rang a bell and the ferry left with some fruit. A wave knocked the box of pears overboard. Someone fished it out with an umbrella. At the end a kid got the pears.\n",
+    "recipe" : "recall-segmenter/v1",
+    "rawSha256" : "52bc3df714e324be5d9e7cf8b05dbf1082c245710b9698831d3bad48594a9163",
+    "canonicalSha256" : "17760d7e3bd3fe8055871d2ed22c7fa215763a4e85f5a814a5aaa847dfcf3145",
+    "canonicalization" : "story-source/v1",
+    "offsetUnit" : "utf-16-code-units",
+    "canonicalText" : "A woman rang a bell and the ferry left with some fruit. A wave knocked the box of pears overboard. Someone fished it out with an umbrella. At the end a kid got the pears.",
+    "units" : [
+      {
+        "u" : 1,
+        "unit" : "story:91a2615e1dbb:u0",
+        "text" : "A woman rang a bell",
+        "spans" : [
+          {
+            "start" : 0,
+            "endExclusive" : 19
+          }
+        ]
+      },
+      {
+        "u" : 2,
+        "unit" : "story:91a2615e1dbb:u1",
+        "text" : "the ferry left with some fruit.",
+        "spans" : [
+          {
+            "start" : 24,
+            "endExclusive" : 55
+          }
+        ]
+      },
+      {
+        "u" : 3,
+        "unit" : "story:91a2615e1dbb:u2",
+        "text" : "A wave knocked the box of pears overboard.",
+        "spans" : [
+          {
+            "start" : 56,
+            "endExclusive" : 98
+          }
+        ]
+      },
+      {
+        "u" : 4,
+        "unit" : "story:91a2615e1dbb:u3",
+        "text" : "Someone fished it out with an umbrella.",
+        "spans" : [
+          {
+            "start" : 99,
+            "endExclusive" : 138
+          }
+        ]
+      },
+      {
+        "u" : 5,
+        "unit" : "story:91a2615e1dbb:u4",
+        "text" : "At the end a kid got the pears.",
+        "spans" : [
+          {
+            "start" : 139,
+            "endExclusive" : 170
+          }
+        ]
+      }
+    ]
+  },
+  "units" : [
+    {
+      "u" : 1,
+      "row" : 1,
+      "text" : "A woman rang a bell"
+    },
+    {
+      "u" : 2,
+      "row" : 2,
+      "text" : "the ferry left with some fruit."
+    },
+    {
+      "u" : 3,
+      "row" : 3,
+      "text" : "A wave knocked the box of pears overboard."
+    },
+    {
+      "u" : 4,
+      "row" : 4,
+      "text" : "Someone fished it out with an umbrella."
+    },
+    {
+      "u" : 5,
+      "row" : 5,
+      "text" : "At the end a kid got the pears."
+    }
+  ],
+  "chunks" : [
+    {
+      "lo" : 1,
+      "hi" : 2,
+      "prompt" : "Source dictionary (JSON):\n{\"artifact\":\"b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da\",\"representation\":\"bbbfc3cf77edaa65269c9f61dd8eae3c3e962bc28b8e7c1cd23e96225c5259a0\",\"collections\":[],\"scenes\":[{\"scene\":1,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:1\",\"label\":\"departure\",\"isTarget\":true},{\"scene\":2,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:2\",\"label\":\"the crate\",\"isTarget\":true},{\"scene\":3,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:3\",\"label\":\"arrival\",\"isTarget\":true}],\"rows\":[{\"row\":1,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":0,\"endTick\":10,\"text\":\"A ferry worker named Ilse rings a brass bell at the dock.\"},{\"row\":2,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":10,\"endTick\":20,\"text\":\"The ferry pulls away with three passengers and a crate of pears.\"},{\"row\":3,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":20,\"endTick\":30,\"text\":\"Halfway across, a wave tips the crate into the water.\"},{\"row\":4,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":30,\"endTick\":40,\"text\":\"A passenger named Tomas hooks the floating crate with his umbrella.\"},{\"row\":5,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":40,\"endTick\":50,\"text\":\"At the far dock, a boy waits for the pears.\"},{\"row\":6,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":50,\"endTick\":60,\"text\":\"Ilse hands the wet crate to the boy, and he laughs.\"}]}\nRecall units (JSON string text):\n[1] \"A woman rang a bell\"\n[2] \"the ferry left with some fruit.\"\n[3] \"A wave knocked the box of pears overboard.\"\n[4] \"Someone fished it out with an umbrella.\"\n[5] \"At the end a kid got the pears.\"\nMap units 1-2."
+    },
+    {
+      "lo" : 3,
+      "hi" : 4,
+      "prompt" : "Source dictionary (JSON):\n{\"artifact\":\"b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da\",\"representation\":\"bbbfc3cf77edaa65269c9f61dd8eae3c3e962bc28b8e7c1cd23e96225c5259a0\",\"collections\":[],\"scenes\":[{\"scene\":1,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:1\",\"label\":\"departure\",\"isTarget\":true},{\"scene\":2,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:2\",\"label\":\"the crate\",\"isTarget\":true},{\"scene\":3,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:3\",\"label\":\"arrival\",\"isTarget\":true}],\"rows\":[{\"row\":1,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":0,\"endTick\":10,\"text\":\"A ferry worker named Ilse rings a brass bell at the dock.\"},{\"row\":2,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":10,\"endTick\":20,\"text\":\"The ferry pulls away with three passengers and a crate of pears.\"},{\"row\":3,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":20,\"endTick\":30,\"text\":\"Halfway across, a wave tips the crate into the water.\"},{\"row\":4,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":30,\"endTick\":40,\"text\":\"A passenger named Tomas hooks the floating crate with his umbrella.\"},{\"row\":5,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":40,\"endTick\":50,\"text\":\"At the far dock, a boy waits for the pears.\"},{\"row\":6,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":50,\"endTick\":60,\"text\":\"Ilse hands the wet crate to the boy, and he laughs.\"}]}\nRecall units (JSON string text):\n[1] \"A woman rang a bell\"\n[2] \"the ferry left with some fruit.\"\n[3] \"A wave knocked the box of pears overboard.\"\n[4] \"Someone fished it out with an umbrella.\"\n[5] \"At the end a kid got the pears.\"\nMap units 3-4."
+    },
+    {
+      "lo" : 5,
+      "hi" : 5,
+      "prompt" : "Source dictionary (JSON):\n{\"artifact\":\"b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da\",\"representation\":\"bbbfc3cf77edaa65269c9f61dd8eae3c3e962bc28b8e7c1cd23e96225c5259a0\",\"collections\":[],\"scenes\":[{\"scene\":1,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:1\",\"label\":\"departure\",\"isTarget\":true},{\"scene\":2,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:2\",\"label\":\"the crate\",\"isTarget\":true},{\"scene\":3,\"target\":\"seg:timed-group:b97884799eeb1b0f39a8bcb1427cea43cd1e5b1d23648930291d347e8bcf86da:3\",\"label\":\"arrival\",\"isTarget\":true}],\"rows\":[{\"row\":1,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":0,\"endTick\":10,\"text\":\"A ferry worker named Ilse rings a brass bell at the dock.\"},{\"row\":2,\"isTarget\":true,\"scene\":1,\"part\":\"story\",\"startTick\":10,\"endTick\":20,\"text\":\"The ferry pulls away with three passengers and a crate of pears.\"},{\"row\":3,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":20,\"endTick\":30,\"text\":\"Halfway across, a wave tips the crate into the water.\"},{\"row\":4,\"isTarget\":true,\"scene\":2,\"part\":\"story\",\"startTick\":30,\"endTick\":40,\"text\":\"A passenger named Tomas hooks the floating crate with his umbrella.\"},{\"row\":5,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":40,\"endTick\":50,\"text\":\"At the far dock, a boy waits for the pears.\"},{\"row\":6,\"isTarget\":true,\"scene\":3,\"part\":\"story\",\"startTick\":50,\"endTick\":60,\"text\":\"Ilse hands the wet crate to the boy, and he laughs.\"}]}\nRecall units (JSON string text):\n[1] \"A woman rang a bell\"\n[2] \"the ferry left with some fruit.\"\n[3] \"A wave knocked the box of pears overboard.\"\n[4] \"Someone fished it out with an umbrella.\"\n[5] \"At the end a kid got the pears.\"\nMap units 5-5."
+    }
+  ]
+}
