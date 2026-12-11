@@ -86,5 +86,5 @@ Segmentation disagreement and mapping error require separate evaluation. Compari
 and automatic units needs a verified common transcript coordinate system and an explicit
 alignment between their spans. Joining old supplied units with newlines can test the software,
 but does not recover the original transcript. Repeated phrases cannot be aligned safely by
-first text match. Corpus boundary comparisons, independent usability and prospective mapping
+first text match. Corpus boundary comparisons, usability and prospective mapping
 qualification remain separate acceptance work.

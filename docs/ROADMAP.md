@@ -17,7 +17,8 @@ that same execution path. Its [engineering receipt](refactor/evidence/transcript
 tracks verification. The [common-coordinate comparison](refactor/evidence/preview-coordinates-20261116/README.md)
 records supplied-versus-automatic boundary disagreement and explicit exclusions on seen development
 material from both corpora (`bd-01M7H69QWE0NKSNB8XWW6MC02H`). It does not assess mapping error.
-Independent usability and prospective measurement qualification remain open.
+Usability (run by the owner; see milestone 1) and prospective measurement qualification remain
+open.
 
 The one current plan, adopted 2026-11-08 (Mote epic `bd-01M6Y7MWZGP29TNDJ90SG36A45`). It
 supersedes the direction in `refactor/PLAN.md`, the best-mapper plan and every dated "next
@@ -32,9 +33,11 @@ the bundle. Each milestone has one exit test. **For this delivery, "complete" me
 milestone 3.** The durations are estimates made on 2026-12-10, not commitments; only milestone
 4's six weeks is fixed. These are not the earlier M1-M4 under [Milestones](#milestones).
 
-1. **A preview others can run** (about 2 weeks). A person who has not seen the code runs one
-   documented command on Sherlock and on FilmFestival, inspects every assignment and
-   reproduces the saved analysis offline. This is the preview's independent-usability delivery.
+1. **A preview others can run** (about 2 weeks). The owner, working only from the written
+   instructions in a fresh checkout, runs one documented command on Sherlock and on
+   FilmFestival, inspects every assignment and reproduces the saved analysis offline. This is
+   the preview's usability delivery. The project is developed solo (owner, 2026-12-11), so the
+   owner is the tester; any undocumented step the owner needs counts as a failure.
 2. **Detail layer on two studies** (about 3-4 weeks). DL1-DL4 fields are in the bundle for
    Sherlock and FilmFestival, and an independent reader recomputes the [contract][contract]'s
    three views from the saved artifacts.
@@ -334,7 +337,8 @@ The untouched Sherlock remainder is not used twice. Unfamiliar-film generalizati
 eligible unfamiliar film; previously used FilmFestival participants cannot supply that claim.
 Every required scientific criterion must actually pass for the corresponding qualified finish.
 A negative or inconclusive report completes the study work but leaves that qualification unmet.
-Independent usability remains a separate executed requirement of the preview.
+Usability remains a separate executed requirement of the preview; under solo development the
+owner runs it from the written instructions alone (milestone 1).
 
 ## Side tracks
 
