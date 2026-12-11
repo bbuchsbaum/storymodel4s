@@ -113,6 +113,20 @@ def keyed_units(units):
 ABSENT = object()
 
 
+def same(a, b):
+    """Whether two parsed JSON values are the same value, kind for kind.
+
+    Python's `==` takes `true` for `1`, and `1` for `1.0`; JSON tells them apart, and so does
+    this. A key that one side lacks is never the same as one that holds `null`: compare with
+    `ABSENT` for a missing key.
+    """
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return type(a) is type(b) and a == b
+
+
 def field_name(key, known):
     """A field's or column's name as it may be said: one of `known`, or `unnamed`."""
     return key if isinstance(key, str) and key in known else UNNAMED
@@ -124,7 +138,7 @@ def changed_keys(a, b, known):
     A key that is not in `known` is said as `unnamed`: a key is chosen by whoever wrote the
     file, and could hold text.
     """
-    keys = [k for k in set(a) | set(b) if a.get(k, ABSENT) != b.get(k, ABSENT)]
+    keys = [k for k in set(a) | set(b) if not same(a.get(k, ABSENT), b.get(k, ABSENT))]
     return sorted({field_name(k, known) for k in keys})
 
 
@@ -135,12 +149,12 @@ def bundle_differences(session, path_a, path_b):
     a, b = read_json(path_a), read_json(path_b)
     if not (isinstance(a, dict) and isinstance(b, dict)):
         return [difference(session, "bundle differs, and one is not a JSON object")]
-    if a == b:
+    if same(a, b):
         return [difference(session, "bundle differs in its bytes only")]
     found = []
     parts = [k for k in changed_keys(a, b, BUNDLE_FIELDS) if k != "units"]
     units_a, units_b = keyed_units(a.get("units")), keyed_units(b.get("units"))
-    if a.get("units") != b.get("units"):
+    if not same(a.get("units", ABSENT), b.get("units", ABSENT)):
         if units_a is None or units_b is None:
             parts.append("units")
         else:
@@ -149,7 +163,7 @@ def bundle_differences(session, path_a, path_b):
                     found.append(difference(session, "unit only in {A}", u))
                 elif u not in units_a:
                     found.append(difference(session, "unit only in {B}", u))
-                elif units_a[u] != units_b[u]:
+                elif not same(units_a[u], units_b[u]):
                     left, right = units_a[u], units_b[u]
                     fields = (
                         changed_keys(left, right, UNIT_FIELDS)

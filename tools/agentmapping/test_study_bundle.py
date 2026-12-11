@@ -716,6 +716,25 @@ class DetailBlock(unittest.TestCase):
         self.refused(lambda b: self.row(b, 13)["span"].update(endExclusive=98), "unit-span", 13)
         self.refused(lambda b: self.row(b, 13).update(totalCodeUnits=30), "total-code-units", 13)
 
+    def test_a_unit_must_sit_where_the_mapping_records_place_it(self):
+        # Unit 13 and its atoms moved as one, so the block agrees with itself; both records'
+        # inventories still place the unit at [68, 97).
+        def move(b):
+            row = self.row(b, 13)
+            row["span"] = {"start": 20068, "endExclusive": 20097}
+            for atom in row["atoms"]:
+                atom.update(start=atom["start"] + 20000,
+                            endExclusive=atom["endExclusive"] + 20000)
+        self.refused(move, "unit-span-differs-from-record", 13)
+
+    def test_a_record_inventory_that_places_a_unit_elsewhere_is_refused(self):
+        for field in study_bundle.FIELDS:
+            def shift(b, field=field):
+                inventory = b["interpretations"][field]["record"]["inventory"]
+                inventory["units"][2]["spans"][0].update(start=69, end_exclusive=98)
+            with self.subTest(field=field):
+                self.refused(shift, "unit-span-differs-from-record", 13)
+
     def test_refusals_must_match_the_state(self):
         self.refused(lambda b: self.row(b, 12).update(state="answered"), "refused-malformed", 12)
         self.refused(lambda b: self.row(b, 13).update(state="partial"), "refused-malformed", 13)
@@ -764,6 +783,15 @@ class DetailAgainstTranscript(unittest.TestCase):
                      "totalCodeUnits": 2},
                 ],
             },
+        }
+        # Both mapping records' inventories place each unit where its transcript unit is.
+        inventory = {"units": [
+            {"id": "u1", "spans": [{"start": 0, "end_exclusive": 2}]},
+            {"id": "u2", "spans": [{"start": 3, "end_exclusive": 5}]},
+        ]}
+        self.bundle["interpretations"] = {
+            field: {"record": {"inventory": copy.deepcopy(inventory)}}
+            for field in study_bundle.FIELDS
         }
 
     def test_the_transcript_units_are_accepted(self):

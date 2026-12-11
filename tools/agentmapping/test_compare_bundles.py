@@ -144,6 +144,16 @@ class Bundles(Runs):
         self.edit_bundle(self.b, lambda doc: doc["units"][0].update(PlantedKey=1))
         self.assertEqual(self.lines(), ["session p1_s1 unit 1: unit differs: unnamed"])
 
+    def test_a_missing_key_and_a_null_are_a_difference(self):
+        (self.a / "bundles" / NAME).write_text("{}", encoding="utf-8")
+        (self.b / "bundles" / NAME).write_text('{"units": null}', encoding="utf-8")
+        self.assertEqual(self.lines(), ["session p1_s1: bundle differs: units"])
+
+    def test_a_number_and_a_boolean_are_a_difference(self):
+        self.edit_bundle(self.a, lambda doc: doc["units"][0]["extras"].update(n=1))
+        self.edit_bundle(self.b, lambda doc: doc["units"][0]["extras"].update(n=True))
+        self.assertEqual(self.lines(), ["session p1_s1 unit 1: unit differs: extras"])
+
     def test_the_command_exits_1_with_one_line_per_difference(self):
         self.edit_bundle(self.b, lambda doc: doc["units"].pop())
         expected = "session p1_s1 unit 6: unit only in A\ndifferences: 1\n"
