@@ -108,11 +108,11 @@ object DetailTokens:
   * detail reply held. Every producer value is either admitted through the recall factories or
   * refused with a typed reason; nothing here throws on a reply.
   *
-  * Which try is read: the try the Python driver and `StudyReplay.session` accept, the first whose
-  * text `AgentReplay.parseReply` reads as an object with a `units` array. The driver stops there,
-  * so no later try was recorded. This reader may then refuse that try (for example prose around the
-  * object, which the driver's reader strips): that is the mismatch case, counted as
-  * `ChunkOutcome.Refused`, and its units are unparsable.
+  * Which try is read: the first whose reply passes the chunk-level reading (`readRaw`, then the
+  * chunk checks of `readChunk`). The Python driver (`tools/agentmapping/run_export.py`,
+  * `detail_parsable`) accepts a detail reply by the same rule and stops there, so it records
+  * exactly the tries read here. A chunk whose every try is refused is `ChunkOutcome.Refused` with
+  * the first try's reason, and its units are unparsable.
   *
   * Refusals are made at the narrowest level that is sound:
   *
@@ -176,8 +176,8 @@ object DetailReply:
     * Why: a caller must tell apart the ways a whole reply breaks the contract, and count each.
     */
   enum ChunkRefusal:
-    /** This reader finds no JSON in the reply, though the driver's reader did (it rewrites `r12`
-      * labels and strips a code fence).
+    /** The reply holds no JSON value whole, nor one JSON object with text around it (for example
+      * an `r12` label in place of a number).
       */
     case NotJson
 
@@ -196,14 +196,14 @@ object DetailReply:
 
   /** What became of one chunk.
     *
-    * Why: "no try was accepted" and "the accepted try was refused here" are different findings, and
-    * the second measures how often the driver's reader and this one disagree.
+    * Why: a chunk read from a retry and a chunk with no readable try are different findings, and a
+    * refused chunk's reason must be countable.
     */
   enum ChunkOutcome:
-    /** No try gave a reply the driver accepts; `tries` were made. */
-    case NoAcceptedTry(tries: Int)
-
-    /** Try `attempt` (0-based) was accepted by the driver and refused here: the mismatch case. */
+    /** Every try was refused. `reason` is try `attempt`'s (0-based), which is always the first:
+      * the first try answers the prompt as rendered, without the retry suffix, so its reason is
+      * the protocol's own failure and does not depend on how many retries were allowed.
+      */
     case Refused(attempt: Int, reason: ChunkRefusal)
 
     /** Try `attempt` (0-based) was read. */
@@ -301,7 +301,7 @@ object DetailReply:
     * whether the whole chunk or only this unit's item was at fault.
     */
   enum Unreadable:
-    case NoAcceptedTry
+    /** No try of the chunk was read; `reason` is the first try's (`ChunkOutcome.Refused`). */
     case Chunk(reason: ChunkRefusal)
     case Unit(reason: UnitRefusal)
 
@@ -329,7 +329,7 @@ object DetailReply:
 
   /** One chunk: the tries made, what became of it, and the items that answered no asked unit.
     *
-    * Why: the receipt of a chunk is where retries, mismatches and stray items are counted.
+    * Why: the receipt of a chunk is where retries, refusals and stray items are counted.
     */
   final case class ChunkReading(
       chunk: Int,
@@ -418,10 +418,6 @@ object DetailReply:
   // The prefix and 64 hexadecimal digits always satisfy the identifier rules.
   private def episode(values: Vector[String]): EpisodeId =
     EpisodeId.unsafe(s"episode:${Checksum.ofText(sequence(values)).hex}")
-
-  /** Whether the driver accepts a reply, as `StudyReplay.session` does. */
-  def driverAccepts(text: String): Boolean =
-    AgentReplay.parseReply(text).flatMap(_.hcursor.get[Vector[Json]]("units").toOption).isDefined
 
   private val strictParser = io.circe.jawn.JawnParser(allowDuplicateKeys = false)
 
@@ -758,15 +754,32 @@ object DetailReply:
       index.chunkLine.replace("{lo}", c.lo.toString).replace("{hi}", c.hi.toString)
     def suffix(n: Int): String =
       if n == 0 then "" else index.retrySuffix.replace("{attempt}", n.toString)
-    def attempt(ci: Int, prompt: String, n: Int): Either[ExportRefusal, (Option[String], Int)] =
-      if n == DetailStudy.Attempts then Right(None -> n)
-      else
-        serve(prompt + suffix(n)) match
-          case Left(ExchangeFailure.RecordingMissing(_)) =>
-            Left(ExportRefusal.Unrecorded(name, ci, n))
-          case Left(other) => Left(ExportRefusal.Exchange(name, ci, n, other.code.toString))
-          case Right(reply) if driverAccepts(reply.text) => Right(Some(reply.text) -> (n + 1))
-          case Right(_)                                  => attempt(ci, prompt, n + 1)
+    def text(ci: Int, prompt: String, n: Int): Either[ExportRefusal, String] =
+      serve(prompt + suffix(n)) match
+        case Left(ExchangeFailure.RecordingMissing(_)) =>
+          Left(ExportRefusal.Unrecorded(name, ci, n))
+        case Left(other)  => Left(ExportRefusal.Exchange(name, ci, n, other.code.toString))
+        case Right(reply) => Right(reply.text)
+    // The tries of one chunk, read in order until one passes `read`: the tries read, and the
+    // reading or the first try's refusal. Every try up to the one read must be recorded.
+    def tries[A](
+        ci: Int,
+        prompt: String,
+        read: String => Either[ChunkRefusal, A]
+    ): Either[ExportRefusal, (Int, Either[ChunkRefusal, A])] =
+      def from(n: Int, first: ChunkRefusal): Either[ExportRefusal, (Int, Either[ChunkRefusal, A])] =
+        if n == DetailStudy.Attempts then Right(n -> Left(first))
+        else
+          text(ci, prompt, n).flatMap { t =>
+            read(t) match
+              case Right(a) => Right((n + 1) -> Right(a))
+              case Left(_)  => from(n + 1, first)
+          }
+      text(ci, prompt, 0).flatMap { t =>
+        read(t) match
+          case Right(a)    => Right(1 -> Right(a))
+          case Left(first) => from(1, first)
+      }
     for
       _ <- StudyReplay
         .validate(session.units, session.chunks, index.line, asks)
@@ -797,40 +810,15 @@ object DetailReply:
       ctx = Context(prepared.inventory, target, shown.map(s => s.u -> s).toMap)
       chunks <- session.chunks.zipWithIndex.traverse { (c, ci) =>
         val asked = shown.filter(s => c.lo <= s.u && s.u <= c.hi)
-        attempt(ci, c.prompt, 0).map { (accepted, tries) =>
-          def all(why: Unreadable) = asked.map(_ -> UnitOutcome.Unparsable(why))
-          accepted match
-            case None =>
+        tries(ci, c.prompt, readRaw(_).flatMap(readChunk(ctx, asked, _))).map { (made, read) =>
+          read match
+            case Left(reason) =>
               (
-                ChunkReading(
-                  ci,
-                  c.lo,
-                  c.hi,
-                  tries,
-                  ChunkOutcome.NoAcceptedTry(tries),
-                  Vector.empty
-                ),
-                all(Unreadable.NoAcceptedTry)
+                ChunkReading(ci, c.lo, c.hi, made, ChunkOutcome.Refused(0, reason), Vector.empty),
+                asked.map(_ -> UnitOutcome.Unparsable(Unreadable.Chunk(reason)))
               )
-            case Some(text) =>
-              readRaw(text).flatMap(readChunk(ctx, asked, _)) match
-                case Left(reason) =>
-                  (
-                    ChunkReading(
-                      ci,
-                      c.lo,
-                      c.hi,
-                      tries,
-                      ChunkOutcome.Refused(tries - 1, reason),
-                      Vector.empty
-                    ),
-                    all(Unreadable.Chunk(reason))
-                  )
-                case Right((outcomes, stray)) =>
-                  (
-                    ChunkReading(ci, c.lo, c.hi, tries, ChunkOutcome.Read(tries - 1), stray),
-                    outcomes
-                  )
+            case Right((outcomes, stray)) =>
+              (ChunkReading(ci, c.lo, c.hi, made, ChunkOutcome.Read(made - 1), stray), outcomes)
         }
       }
       units = chunks.flatMap(_._2).map((s, o) => UnitReading(s.u, s.id, o))

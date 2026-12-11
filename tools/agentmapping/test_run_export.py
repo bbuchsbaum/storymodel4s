@@ -738,27 +738,29 @@ def _units(*items):
     return json.dumps({"units": list(items)})
 
 
-# (case, reply text, Scala's choice of try, Scala's chunk verdict, Python's detail verdict).
+# (case, reply text, the scene rule's verdict, Scala's chunk verdict, Python's detail verdict).
 #
-# "Scala's choice of try" is `DetailReply.driverAccepts` (DetailReply.scala 423-424), with which
-# `DetailReply.session` picks the try it reads (line 768); it is `AgentReplay.parseReply`
-# (AgentReplay.scala 39-60) then a `units` array. `run_export.accepted` mirrors it.
-# "Scala's chunk verdict" is what DetailReply.scala 816-831 makes of that try when it is read:
-# `readRaw` (426-438) then the `Left` branches of `readChunk` (672-696). `detail_parsable`
-# mirrors it. The verdicts were derived by reading the Scala source; no Scala was run here.
+# "The scene rule" is `AgentReplay.parseReply` (AgentReplay.scala 39-60) then a `units` array,
+# which `run_export.accepted` mirrors. Before this change both the driver and
+# `DetailReply.session` chose a detail chunk's try by it; now neither does.
+# "Scala's chunk verdict" is what DetailReply.scala 813-821 makes of a try: `readRaw` (422-434)
+# then the `Left` branches of `readChunk` (668-692). `DetailReply.session` reads the first try
+# whose verdict is Read (765-781), and `detail_parsable` mirrors the verdict, so the driver and
+# the reader stop at the same try. The verdicts were derived by reading the Scala source;
+# DetailReplySuite runs the chunk-level ones.
 DETAIL_REPLIES = (
     ("lawful reply", LAWFUL, True, "Read", True),
     # parseReply parses from the first `{` to the last `}` (53-58); readRaw's strict parse
-    # fails, the whole text does not parse leniently, its braces do: SurroundingText (436-437).
+    # fails, the whole text does not parse leniently, its braces do: SurroundingText (432-433).
     ("prose before", "Here are the atoms:\n" + LAWFUL, True, "SurroundingText", False),
     ("prose after", LAWFUL + "\nThat is all.", True, "SurroundingText", False),
     # parseReply drops the fence (42-50); readRaw sees the fence as surrounding text.
     ("code fence", "```json\n" + LAWFUL + "\n```", True, "SurroundingText", False),
     # parseReply rewrites `r12` after a space to 12 (AgentReplay.scala 33-34, 52); no parse in
-    # readRaw reads it: NotJson (438).
+    # readRaw reads it: NotJson (434).
     ("r12 unit", '{"units": [{"u": r12, "atoms": []}]}', True, "NotJson", False),
     # The lenient `io.circe.jawn.parse` (AgentReplay.scala 57) keeps one of the two; readRaw's
-    # parser refuses a key given twice at any depth (426, 430) and says so (435).
+    # parser refuses a key given twice at any depth (422, 426) and says so (431).
     ("duplicate key", '{"units": [], "units": []}', True, "DuplicateKey", False),
     (
         "duplicate key in an atom",
@@ -775,12 +777,12 @@ DETAIL_REPLIES = (
         False,
     ),
     # Not chosen: parseReply finds no object and the array has no `units`. Read, NotAnObject
-    # (431).
+    # (427).
     ("not an object", "[]", False, "NotAnObject", False),
     ("not an object, naming units", '["units"]', False, "NotAnObject", False),
     ("units missing", "{}", False, "UnitsMissing", False),
     ("units not an array", '{"units": {}}', False, "UnitsNotArray", False),
-    # Every asked unit is then Omitted (701).
+    # Every asked unit is then Omitted (697).
     ("empty units", '{"units": []}', True, "Read", True),
     ("invalid JSON", '{"units": [', False, "NotJson", False),
     # jawn refuses the constant in both readers.
@@ -793,9 +795,9 @@ DETAIL_REPLIES = (
         False,
     ),
     # Below the chunk: these leave the chunk Read. `1.0` is not an integer literal
-    # (StudyReplay.strictInteger), so its item is a stray (684-685) and is not out of order;
-    # a unit outside the chunk is a stray too (687); a unit given twice is refused as a unit
-    # (702-703); an atom's refusal is the atom's (714).
+    # (StudyReplay.strictInteger), so its item is a stray (680-681) and is not out of order;
+    # a unit outside the chunk is a stray too (683); a unit given twice is refused as a unit
+    # (698-699); an atom's refusal is the atom's (710).
     (
         "unit number 1.0 is no unit",
         _units({"u": 2, "atoms": []}, {"u": 1.0, "atoms": []}),
@@ -835,16 +837,10 @@ class DetailProtocol(Driver):
 
     The table `DETAIL_REPLIES` gives, for each reply shape, the Scala verdicts derived by
     reading DetailReply.scala and AgentReplay.scala (cited row by row there), and the Python
-    ones asserted here.
-
-    Where they disagree. In every row where Scala's choice of try is True and its chunk
-    verdict is a refusal (prose before or after, a code fence, an `r12` unit, a duplicate
-    key, an extra top-level key, units out of order) the driver now asks again, while
-    `DetailReply.session` (line 768) still reads the earlier try, because it picks the try
-    with `driverAccepts`, and refuses it. No session is refused for it: `detail_parsable`
-    accepts only replies `driverAccepts` accepts, so every try Scala reads was recorded. The
-    retry is wasted until line 768 picks the try with the chunk-level reading instead. That is
-    a Scala change, outside this module.
+    ones asserted here. The driver and `DetailReply.session` both stop at the first try whose
+    chunk verdict is Read, so for the shapes the scene rule takes and the chunk reading refuses
+    (prose before or after, a code fence, an `r12` unit, a duplicate key, an extra top-level
+    key, units out of order) both go on to the retry.
     """
 
     def test_each_reply_shape_gets_the_verdicts_the_scala_reader_gives_it(self):
@@ -854,8 +850,7 @@ class DetailProtocol(Driver):
                 self.assertEqual(run_export.accepted(text), chosen)
                 # The Python detail verdict is the Scala chunk verdict.
                 self.assertEqual(parsable, chunk == "Read")
-                # Never accepted where Scala would not pick the try: else the replay would need
-                # a try the driver never asked for.
+                # The detail rule is the stricter of the two.
                 self.assertTrue(chosen or not parsable)
 
     def test_the_asked_units_are_the_chunks_in_the_sessions_order(self):

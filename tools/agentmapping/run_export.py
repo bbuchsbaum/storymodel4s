@@ -180,7 +180,7 @@ def detail(index):
 def asked_units(doc, chunk, name):
     """The unit numbers a detail chunk asks about, in the session's order.
 
-    As `DetailReply.session` takes them (DetailReply.scala line 799): every unit of the session
+    As `DetailReply.session` takes them (DetailReply.scala line 812): every unit of the session
     file with `lo <= u <= hi`, in the order the file lists them.
     """
     units = doc.get("units")
@@ -234,23 +234,24 @@ def _unit_number(value):
 def detail_parsable(text, asked):
     """Whether `DetailReply` reads this reply to a chunk asking about `asked` at chunk level.
 
-    This mirrors the chunk-level decision of DetailReply.scala: `readRaw` (lines 426-438) and
-    the `Left` branches of `readChunk` (lines 672-696), which together decide whether a chunk
-    is `ChunkOutcome.Read` or `ChunkOutcome.Refused` (lines 816-831). A reply is parsable when:
+    This mirrors the chunk-level decision of DetailReply.scala: `readRaw` (lines 422-434) and
+    the `Left` branches of `readChunk` (lines 668-692), which together decide whether a chunk
+    is read (lines 813-821). `DetailReply.session` reads the first try that passes it (lines
+    765-781), as the driver stops at the first reply this accepts. A reply is parsable when:
 
     - the whole text is one JSON value, with only JSON whitespace around it, and no object in
-      it gives a key twice (`JawnParser(allowDuplicateKeys = false)`, lines 426 and 430); so
+      it gives a key twice (`JawnParser(allowDuplicateKeys = false)`, lines 422 and 426); so
       prose before or after, a code fence, an `r12` unit label and `NaN` are all refused;
-    - that value is an object (line 431);
-    - it holds no key but `units` (`DetailWire.ReplyKeys`, lines 673-676);
-    - it holds `units` (line 677), and `units` is an array (line 678);
+    - that value is an object (line 427);
+    - it holds no key but `units` (`DetailWire.ReplyKeys`, lines 669-672);
+    - it holds `units` (line 673), and `units` is an array (line 674);
     - of the items that are objects naming an asked unit by an integer literal (lines
-      680-689), the units in order of first appearance follow the order of `asked` (lines
-      690-696).
+      676-685), the units in order of first appearance follow the order of `asked` (lines
+      686-692).
 
     Nothing below the chunk is judged: an item that names no asked unit, a unit given twice, a
     unit item with another key or no `atoms`, and every atom refusal leave the reply accepted,
-    as they leave the chunk `Read` there (lines 698-717).
+    as they leave the chunk `Read` there (lines 694-713).
 
     Where the readers could differ this is the stricter: Python's recursion limit refuses a
     deeply nested reply that jawn may read.
