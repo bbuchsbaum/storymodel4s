@@ -373,7 +373,8 @@ def check_detail(bundle):
     The checks a reader can make without the recorded replies, as the library's
     `DetailBundle.decode` makes them: the protocol and the provenance keys; one block unit per
     bundle unit, with the same number and unit identifier in the same order (and, when the
-    bundle holds its transcript, the same span and text); a known state; an unparsable unit's
+    bundle holds its transcript, the same span and text); each unit's span the one span both
+    mapping records' inventories give that unit; a known state; an unparsable unit's
     reason from the known tokens; no atoms, refusals or coverage on an omitted or unparsable
     unit; each atom's keys and tokens, its span inside its unit, on no surrogate boundary and
     slicing to its text; a repetition's earlier words likewise inside the unit it names;
@@ -405,6 +406,14 @@ def check_detail(bundle):
     if not isinstance(rows, list) or len(rows) != len(bundle["units"]):
         refuse("unit-count")
     transcript = {u["u"]: u for u in bundle["recall"]["units"]} if "recall" in bundle else {}
+    # Each mapping record's inventory places every unit; a detail unit must sit where both do.
+    inventories = [
+        {
+            unit["id"]: [(s["start"], s["end_exclusive"]) for s in unit["spans"]]
+            for unit in bundle["interpretations"][field]["record"]["inventory"]["units"]
+        }
+        for field in FIELDS
+    ]
     texts = {}
     for row, scene in zip(rows, bundle["units"]):
         if (not isinstance(row, dict) or not is_int(row.get("u")) or row["u"] != scene["u"]
@@ -429,6 +438,8 @@ def check_detail(bundle):
             if (transcript[u]["text"] != text or len(spans) != 1
                     or (spans[0]["start"], spans[0]["endExclusive"]) != (start, end)):
                 refuse("unit-unaligned", u)
+        if any(where.get(row["unit"]) != [(start, end)] for where in inventories):
+            refuse("unit-span-differs-from-record", u)
         texts[u] = (start, coded)
 
     def placed(fields, owner, unit, atom, prefix=""):

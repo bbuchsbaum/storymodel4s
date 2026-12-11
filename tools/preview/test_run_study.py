@@ -1944,6 +1944,36 @@ class AlteredSavedRuns(Verifying):
         expected = ["difference: session -: receipt field exchanges differs"]
         self.assertEqual((done.returncode, self.differences(done)), (1, expected))
 
+    def test_a_retry_count_changed_to_a_boolean_is_a_difference(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        self.assertEqual(receipt["retriedChunks"], 1)
+        receipt["retriedChunks"] = True
+        write_json(self.saved / "receipt.json", receipt)
+        done = self.verify()
+        expected = ["difference: session -: receipt field retriedChunks differs"]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_a_sessions_retried_chunk_number_changed_to_a_boolean_is_a_difference(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        (note,) = receipt["sessions"][0]["retried"]
+        self.assertEqual(note["chunk"], 1)
+        note["chunk"] = True
+        write_json(self.saved / "receipt.json", receipt)
+        done = self.verify()
+        expected = [f"difference: session {SESSION}: receipt session differs: retried"]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
+    def test_a_field_the_regenerated_receipt_lacks_is_a_difference_though_null(self):
+        self.save()
+        receipt = read_json(self.saved / "receipt.json")
+        receipt["plantedNull"] = None
+        write_json(self.saved / "receipt.json", receipt)
+        done = self.verify()
+        expected = ["difference: session -: receipt field unnamed differs"]
+        self.assertEqual((done.returncode, self.differences(done)), (1, expected))
+
     def test_a_difference_leaves_saved_and_the_pack_as_they_were(self):
         self.save()
         self.alter_recording()

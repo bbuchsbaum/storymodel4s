@@ -55,6 +55,10 @@ Excluding participants:
   case, through a symbolic link, by another Unicode normalization or by a hard link: such a
   build is refused. Names are compared resolved and case-folded, and files by their device
   and inode from `os.stat`, which reads metadata and never opens a file.
+- The same check is made of every other file the build opens or copies, before it is opened:
+  the source table and the parts file, given or the export's own; the clock and the manifest;
+  and each cache record a kept prompt keys to, as the walk comes to it. Any of them that is an
+  excluded session's file is refused.
 
 The cache:
 
@@ -94,7 +98,8 @@ Exit status:
        sessions are out of it; the source table or the parts file is missing, or given
        twice; a cache record a kept prompt keys to is unusable; a path holds a control
        character; an excluded ID names no session and was not allowed to, or an ID allowed
-       to be absent is not excluded; a kept session's file is an excluded session's
+       to be absent is not excluded; a kept session's file, or any other file the build
+       would open or copy, is an excluded session's
     3  a failure part-way
 
 The pack is built in the sibling directory `PACK.partial` and renamed to PACK only when
@@ -102,6 +107,7 @@ every step has succeeded. On any other exit that directory is removed, so nothin
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -206,8 +212,47 @@ def identity(export, name):
     return held.st_dev, held.st_ino
 
 
+class Barred:
+    """The excluded sessions' files, by resolved name and by identity, to test a path against.
+
+    Testing a path follows its links and reads its metadata, and never opens it.
+    """
+
+    def __init__(self, export, dropped):
+        self.names = {resolved(export, entry["file"]) for entry in dropped}
+        self.ids = {identity(export, entry["file"]) for entry in dropped} - {None}
+
+    def holds(self, path):
+        """Whether the path leads to an excluded session's file, by any name or link."""
+        if not self.names:
+            return False
+        return resolved("", path) in self.names or identity("", path) in self.ids
+
+
+@contextlib.contextmanager
+def barring(barred):
+    """While inside, a cache record that is an excluded session's file is refused unopened.
+
+    The client's own `call` opens a record; it is wrapped, and the record's path is made by the
+    client's own `cache_key`, so no key rule is restated here.
+    """
+    call = client.call
+
+    def checked(model, prompt, system, cache_dir, version, **settings):
+        path = os.path.join(cache_dir, client.cache_key(model, system, prompt) + ".json")
+        if barred.holds(path):
+            raise Refusal("a cache record a kept prompt keys to is an excluded session's file")
+        return call(model, prompt, system, cache_dir, version, **settings)
+
+    client.call = checked
+    try:
+        yield
+    finally:
+        client.call = call
+
+
 def decide(export, entries, excluded, absent_allowed):
-    """(the kept entries, {excluded ID: the sessions it excludes}), from the index alone.
+    """(the kept entries, {excluded ID: the sessions it excludes}, the `Barred` files).
 
     Every excluded ID must name a session, unless it was also given as an ID allowed to be
     absent: a mistyped ID would otherwise exclude nothing and keep the session it meant.
@@ -236,19 +281,16 @@ def decide(export, entries, excluded, absent_allowed):
             "a name the pack fixes"
         )
     # A file an excluded session names is not opened, whoever else names it, by any
-    # spelling or through a symbolic link.
-    barred = {resolved(export, entry["file"]) for entry in dropped}
-    same = any(resolved(export, entry["file"]) in barred for entry in kept)
-    # And by identity, for what a name cannot show: a hard link, another normalization.
-    ids = {identity(export, entry["file"]) for entry in dropped} - {None}
-    same = same or any(identity(export, entry["file"]) in ids for entry in kept)
-    if same:
+    # spelling or through a symbolic link; and by identity, for what a name cannot show: a
+    # hard link, another normalization.
+    barred = Barred(export, dropped)
+    if any(barred.holds(os.path.join(export, entry["file"])) for entry in kept):
         raise Refusal("a kept session and an excluded one name the same file")
     counts = {
         ident: sum(1 for entry in dropped if entry["participant"] == ident)
         for ident in sorted(excluded)
     }
-    return kept, counts
+    return kept, counts, barred
 
 
 def source_files(export, given):
@@ -281,14 +323,15 @@ def copy(origin, target):
     shutil.copyfile(origin, target)
 
 
-def recorded_tries(index, prompt, attempts, suffix, cache, turns):
+def recorded_tries(index, chunk, attempts, suffix, cache, turns):
     """(the cache keys of a prompt's recorded tries, whether the replay has all it reads).
 
     The keys and the tries are the driver's (`run_export.run_chunk`): the walk is run for one
     try, then two, and so on, each time with a client version that refuses to be asked. The
     walk that reaches a try with no record stops there, and the keys are those of the walk
     before it. The walk that ends, by an accepted reply or by the last try, has every record
-    the replay reads.
+    the replay reads. A reply is accepted by the driver's rule for the export's protocol
+    (`run_export.acceptance`), as the replay and the driver judge it.
     """
     keys = []
     for tries in range(1, attempts + 1):
@@ -296,12 +339,13 @@ def recorded_tries(index, prompt, attempts, suffix, cache, turns):
             keys, accepted, _ = driver.run_chunk(
                 index["model"],
                 index["system"],
-                prompt,
+                chunk["prompt"],
                 tries,
                 suffix,
                 cache,
                 run_study.refuse_to_be_asked,
                 turns,
+                driver.acceptance(index, chunk),
             )
         except Unrecorded:
             return keys, False
@@ -360,7 +404,7 @@ def build(args, state):
         raise Refusal("CACHE is not a directory")
     raw, listed, entries = read_index(export)
     absent_allowed = set(args.allow_absent_exclusion)
-    kept, excluded = decide(
+    kept, excluded, barred = decide(
         export, entries, set(args.exclude_participant), absent_allowed
     )
     files = source_files(export, given)
@@ -372,6 +416,10 @@ def build(args, state):
         if wanted and os.path.lexists(os.path.join(export, name)):
             files[name] = os.path.join(export, name)
     files.update({entry["file"]: os.path.join(export, entry["file"]) for entry in kept})
+    # Every file to be copied, tested before any is opened: none may be an excluded session's.
+    for name, origin in files.items():
+        if barred.holds(origin):
+            raise Refusal(f"{name} would be copied from an excluded session's file")
 
     os.mkdir(stage)
     state["stage"] = stage
@@ -392,10 +440,10 @@ def build(args, state):
     turns = driver.Turns()
     # No process can be started during the walk: a record that vanishes between the driver's
     # check that it exists and its reading is then a try that is not recorded, never a call.
-    with run_study.no_process():
+    with run_study.no_process(), barring(barred):
         found = [
             [
-                recorded_tries(index, chunk["prompt"], attempts, suffix, cache, turns)
+                recorded_tries(index, chunk, attempts, suffix, cache, turns)
                 for chunk in chunks
             ]
             for _, chunks in sessions

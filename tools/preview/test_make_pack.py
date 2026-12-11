@@ -884,6 +884,59 @@ class TheCache(Case):
         self.assertEqual(found, (3, why, "", True))
 
 
+class ADetailExport(Case):
+    """A detail export is walked by the detail rule, as the driver and the replay walk it.
+
+    The export is the committed one with its protocol named `detail-inventory/v1`, and its
+    cache is replaced by invented stub records: the first chunk answered lawfully; the second
+    chunk's first reply holds an extra top-level key, which the detail reader refuses and the
+    scene rule takes, and its retry is lawful.
+    """
+
+    def stub(self, index, prompt, attempt, reply):
+        doc = {
+            "model": MODEL,
+            "cliVersion": "stub",
+            "systemSha": sha(index["system"]),
+            "promptSha": sha(asked(index, prompt, attempt)),
+            "seconds": 1.0,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+            "modelUsage": [MODEL],
+            "result": json.dumps(reply),
+        }
+        write_json(self.ws.cache / record_name(index, prompt, attempt), doc)
+
+    def setUp(self):
+        super().setUp()
+        self.ws.edit(
+            "index.json",
+            lambda index: index.update(replyProtocol=make_pack.driver.DETAIL_PROTOCOL),
+        )
+        shutil.rmtree(self.ws.cache)
+        self.ws.cache.mkdir()
+        index = self.ws.index()
+        first, second = (chunk["prompt"] for chunk in self.ws.chunks())
+        both = {"units": [{"u": 1, "atoms": []}, {"u": 2, "atoms": []}]}
+        third = {"units": [{"u": 3, "atoms": []}]}
+        self.stub(index, first, 0, both)
+        self.stub(index, second, 0, dict(third, note="an extra key"))
+        self.stub(index, second, 1, third)
+
+    def test_both_tries_of_the_second_chunk_are_packed(self):
+        done = self.assertBuilt()
+        counts = "pack: sessions=1 excluded=0 prompts=2 unrecorded=0 records=3"
+        self.assertEqual((self.counts(done), self.ws.packed()), (counts, self.ws.keyed()))
+
+    def test_run_study_replays_the_pack_with_the_retry(self):
+        self.assertBuilt()
+        export, cache = str(self.ws.pack / "export"), str(self.ws.pack / "cache")
+        index, _, sessions, attempts, suffix = run_study.read_export(export)
+        run_study.read_source(export, index)
+        run_study.check_cache(cache)
+        found = run_study.recorded_chunks(index, sessions, attempts, suffix, cache)
+        self.assertEqual(found, [[(1, True), (2, True)]])
+
+
 class SourceAndParts(Case):
     def move_out(self, name, to):
         """Take a file out of the export, as an export that never held it; its new path."""
@@ -1410,6 +1463,102 @@ class Refusals(Case):
         file = self.kept_entry_names_the_excluded_file(lambda file: file)
         self.ws.run("--exclude-participant", "sealed", watch=True)
         self.assertNotIn(str(self.ws.export / file), Watch.opened)
+
+
+class OtherFilesOfAnExcludedSession(Case):
+    """Every other file the build opens or copies is tested as a kept session's file is.
+
+    The source table, the parts file, the clock and a cache record are each made, by a
+    symbolic or a hard link, the excluded session's file. Each build is refused, and neither
+    the link nor the file it leads to is opened.
+    """
+
+    EXCLUDE = ("--exclude-participant", "sealed")
+
+    def setUp(self):
+        super().setUp()
+        self.file, _ = self.ws.add_session("sealed", SEALED_MARKER)
+        self.sealed = self.ws.export / self.file
+
+    def given(self, name, link):
+        """The export without its own source and parts; they are given, `name` as a link."""
+        paths = {}
+        for held in ("source.csv", "parts.json"):
+            paths[held] = self.ws.root / ("given " + held)
+            os.rename(self.ws.export / held, paths[held])
+        os.remove(paths[name])
+        link(self.sealed, paths[name])
+        extra = ["--source", str(paths["source.csv"]), "--parts", str(paths["parts.json"])]
+        return extra, paths[name]
+
+    def own(self, name, link):
+        """The export's own file `name` made a link to the excluded session's file."""
+        path = self.ws.export / name
+        if os.path.lexists(path):
+            os.remove(path)
+        link(self.sealed, path)
+        return path
+
+    def assertRefusedUnopened(self, why, path, *extra):
+        self.assertRefused(why, *extra, *self.EXCLUDE)
+        self.ws.run(*extra, *self.EXCLUDE, watch=True)
+        opened = [str(name) in Watch.opened for name in (path, self.sealed)]
+        self.assertEqual(opened, [False, False])
+
+    def test_a_given_source_table_that_links_to_an_excluded_sessions_file_is_refused(self):
+        extra, path = self.given("source.csv", os.symlink)
+        why = "source.csv would be copied from an excluded session's file"
+        self.assertRefusedUnopened(why, path, *extra)
+
+    def test_a_given_source_table_that_is_a_hard_link_to_it_is_refused(self):
+        extra, path = self.given("source.csv", os.link)
+        why = "source.csv would be copied from an excluded session's file"
+        self.assertRefusedUnopened(why, path, *extra)
+
+    def test_a_given_parts_file_that_links_to_an_excluded_sessions_file_is_refused(self):
+        extra, path = self.given("parts.json", os.symlink)
+        why = "parts.json would be copied from an excluded session's file"
+        self.assertRefusedUnopened(why, path, *extra)
+
+    def test_a_given_parts_file_that_is_a_hard_link_to_it_is_refused(self):
+        extra, path = self.given("parts.json", os.link)
+        why = "parts.json would be copied from an excluded session's file"
+        self.assertRefusedUnopened(why, path, *extra)
+
+    def test_the_exports_own_source_table_as_a_link_to_it_is_refused(self):
+        path = self.own("source.csv", os.symlink)
+        why = "source.csv would be copied from an excluded session's file"
+        self.assertRefusedUnopened(why, path)
+
+    def test_the_exports_own_parts_file_as_a_hard_link_to_it_is_refused(self):
+        path = self.own("parts.json", os.link)
+        why = "parts.json would be copied from an excluded session's file"
+        self.assertRefusedUnopened(why, path)
+
+    def test_a_clock_file_that_is_a_hard_link_to_it_is_refused(self):
+        path = self.own("clock.json", os.link)
+        why = "clock.json would be copied from an excluded session's file"
+        self.assertRefusedUnopened(why, path)
+
+    def test_a_kept_prompts_cache_record_that_links_to_it_is_refused(self):
+        path = self.ws.record(0, 0)
+        os.remove(path)
+        os.symlink(self.sealed, path)
+        why = "a cache record a kept prompt keys to is an excluded session's file"
+        self.assertRefusedUnopened(why, path)
+
+    def test_a_kept_prompts_retry_record_that_is_a_hard_link_to_it_is_refused(self):
+        path = self.ws.record(1, 1)
+        os.remove(path)
+        os.link(self.sealed, path)
+        why = "a cache record a kept prompt keys to is an excluded session's file"
+        self.assertRefusedUnopened(why, path)
+
+    def test_the_same_links_with_no_exclusion_are_not_refused_by_this_check(self):
+        """A positive control: with the participant kept, the links are ordinary files."""
+        self.own("clock.json", os.link)
+        done = self.ws.run()
+        self.assertNotIn("excluded session", done.err)
 
 
 class Marked(Case):

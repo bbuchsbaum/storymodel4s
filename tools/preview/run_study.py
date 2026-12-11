@@ -784,7 +784,7 @@ def check_pack_against(saved, pack):
         "source.csv": (recorded.get("sourceSha256"), source["source.csv"]),
         "parts.json": (recorded.get("partsSha256"), source["parts.json"]),
     }
-    differ = [name for name, (was, now) in found.items() if was != now]
+    differ = [name for name, (was, now) in found.items() if not compare_bundles.same(was, now)]
     if differ:
         raise Refusal(
             "the pack is not the one SAVED's receipt names; these differ from the "
@@ -804,12 +804,17 @@ def check_pack_against(saved, pack):
 
 
 def receipt_differences(saved, made):
-    """Where two receipts differ, but for the fields two runs of one pack may differ in."""
+    """Where two receipts differ, but for the fields two runs of one pack may differ in.
+
+    Values are compared kind for kind (`compare_bundles.same`): `true` is not `1`, and a field
+    one receipt lacks is not one that holds `null`.
+    """
+    same, absent = compare_bundles.same, compare_bundles.ABSENT
     found = []
     for key in sorted(set(saved) | set(made)):
         if key in VARYING or key == "sessions":
             continue
-        if saved.get(key, None) != made.get(key, None):
+        if not same(saved.get(key, absent), made.get(key, absent)):
             name = compare_bundles.field_name(key, RECEIPT_FIELDS)
             found.append(
                 compare_bundles.difference("-", f"receipt field {name} differs")
@@ -830,7 +835,8 @@ def receipt_differences(saved, made):
             {
                 compare_bundles.field_name(k, SESSION_FIELDS)
                 for k in keys
-                if k not in VARYING_IN_SESSION and was.get(k) != now.get(k)
+                if k not in VARYING_IN_SESSION
+                and not same(was.get(k, absent), now.get(k, absent))
             }
         )
         if fields:
