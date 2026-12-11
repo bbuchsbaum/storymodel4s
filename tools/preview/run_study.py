@@ -125,8 +125,9 @@ be named: the receipt identifies the pack's export by checksums, not by where it
 1. SAVED must hold a receipt (`storymodel4s.preview.run-study-receipt/v1`), a `bundles/`
    directory and `units.tsv`, so a run that did not complete is refused. The pack is
    checked as a run checks it (step 1 above), and its export must be the one the receipt
-   names: the model, the provider, the export's schema and condition, and the checksums of `index.json`, `source.csv` and `parts.json`. Every
-   reply the replay reads must be recorded, as with `--offline`. Otherwise it refuses, says
+   names: the model, the provider, the export's schema and condition, and the checksums of
+   `index.json`, `source.csv` and `parts.json`. Every reply the replay reads must be
+   recorded, as with `--offline`. Otherwise it refuses, says
    what differs, and starts nothing.
 2. The run is made as `PACK OUT --offline` makes it, into the temporary directory, so no
    client is started, not even for its version, and none needs to be on the search path.
