@@ -31,9 +31,16 @@ All commands ran from a `git archive` export of main `5448ecea8`, with a `COMMIT
 - Units: 1,715 answered, 10 partial, 19 omitted, 0 unparsable.
 - Atoms: 4,847 admitted, 10 refused (0.21%): 5 unknown kind, 4 quote found more than once,
   1 quote not found. The pilot's stop rule was refusals above a tenth of atoms.
-- The admitted atoms cover 87.1% of the measured recall code units.
+- The admitted atoms cover 87.1% of the measured recall code units (132,318 of 152,000; only
+  answered and partial units are measured). Counting the 19 omitted units' 1,451 code units as
+  uncovered gives 86.2% of all recall code units.
 
 ## Limits
+
+- `liveRun.seconds` and `liveRun.jobs` in the receipt come from the run's command line and log,
+  not from the driver receipt it hashes. `offlineReplay.modelCalls` is the bundle command's
+  printed line, which is a constant on a replay-only code path; that no model is called there
+  is established by reading the code, not by a counter.
 
 - Model replies are not deterministic. A one-participant pilot run earlier the same night on
   the same prompts gave 229 atoms for the session for which this run gave 234. Exact
