@@ -78,7 +78,7 @@ Exit status:
        (a variable that would route calls away from the subscription is set); sbt cannot
        build here; a path holds a control character
     3  a failure part-way: the driver stopped, sbt failed, the import or the bundle command
-       refused, a bundle is missing, or the table could not be written. OUT is not created.
+       refused, a bundle is missing, or the table could not be written. OUT is not written.
 
 A run is built in the sibling directory `OUT.partial` and renamed to OUT only when every step
 has succeeded, so an OUT that exists is a complete run. After a failure `OUT.partial` is left
@@ -470,7 +470,7 @@ def build(args, state):
     if missing and args.offline:
         names = [name_of(entry) for (entry, _), n in zip(sessions, lacking) if n]
         raise Refusal(
-            f"{missing} of {prompts} prompts have no recorded reply, in {len(names)} of "
+            f"prompts with no recorded reply: {missing} of {prompts}, in {len(names)} of "
             f"{len(sessions)} sessions ({', '.join(names)}); run without --offline to ask "
             "for them"
         )
@@ -561,12 +561,13 @@ def build(args, state):
         },
         "repository": checkout,
     }
-    with open(os.path.join(stage, RECEIPT), "w", encoding="utf-8") as handle:
-        handle.write(json.dumps(receipt, indent=1) + "\n")
     # The imported recordings are the cache again in another form; the pack keeps the cache.
     shutil.rmtree(work)
     if os.path.lexists(out):
         raise Failure("OUT appeared during the run")
+    # The receipt is written last, so that only a run whose every step succeeded has one.
+    with open(os.path.join(stage, RECEIPT), "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(receipt, indent=1) + "\n")
     os.rename(stage, out)
     state["stage"] = None
 
@@ -575,17 +576,16 @@ def build(args, state):
         f"offline={'yes' if args.offline else 'no'} out={out}"
     )
     if receipt["failedChunks"]:
-        where = ", ".join(
-            f'{name_of(entry)} chunk {note["chunk"]} (units {note["lo"]}-{note["hi"]})'
-            for (entry, _), lost in zip(sessions, failed)
-            for note in lost
+        where = "; ".join(
+            f'{name_of(entry)} chunk {note["chunk"]}, units {note["lo"]}-{note["hi"]}'
+            for (entry, _), notes in zip(sessions, failed)
+            for note in notes
         )
-        warn(
-            f'finding: {receipt["failedChunks"]} chunks had no reply that parsed: {where}'
-        )
+        count = receipt["failedChunks"]
+        warn(f"finding: chunks with no reply that parsed: {count} ({where})")
     if unresolved:
         codes = ", ".join(f"{code}={count}" for code, count in problems.items())
-        warn(f"finding: {unresolved} of {rows} table rows are unresolved: {codes}")
+        warn(f"finding: unresolved table rows: {unresolved} of {rows} ({codes})")
     return FINDINGS if receipt["failedChunks"] or unresolved else COMPLETE
 
 
@@ -624,7 +624,7 @@ def main(argv=None):
         """What a failure after the build began leaves, said so that it is not mistaken."""
         if state["stage"] is None:
             return ""
-        return f"; OUT was not created, and what was built is in {state['stage']}"
+        return f"; OUT was not written, and what was built is in {state['stage']}"
 
     try:
         return build(args, state)

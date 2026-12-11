@@ -494,8 +494,14 @@ class Workspace:
         env.update(self.variables)
         argv = [sys.executable, str(self.script), str(self.pack), str(out or self.out)]
         argv += ["--sbt", str(self.sbt)] if sbt else []
+        # Something is typed at the command, so a stub that is handed its input would read it.
         return subprocess.run(
-            argv + list(extra), env=env, capture_output=True, text=True, timeout=300
+            argv + list(extra),
+            env=env,
+            input="typed at the command\n",
+            capture_output=True,
+            text=True,
+            timeout=300,
         )
 
     def lines(self, path):
@@ -540,11 +546,14 @@ class Case(unittest.TestCase):
         )
         self.assertEqual(found, (2, f"{first}refused: {why}\n", False, 0))
 
-    def assertFailed(self, done, why, partial):
-        """Exit 3 with one line saying why; OUT absent, and the partial directory as said."""
+    def assertFailed(self, done, why, partial, first=""):
+        """Exit 3 with one line saying why; OUT absent, and the partial directory as said.
+
+        `first` is what the driver said before it, when the failure is the driver's.
+        """
         ws = self.ws
-        left = f"; OUT was not created, and what was built is in {ws.partial}"
-        expected = f"failed: {why}{left if partial else ''}\n"
+        left = f"; OUT was not written, and what was built is in {ws.partial}"
+        expected = f"{first}failed: {why}{left if partial else ''}\n"
         found = (done.returncode, done.stderr, ws.out.exists(), ws.partial.is_dir())
         self.assertEqual(found, (3, expected, False, partial))
 
@@ -606,7 +615,9 @@ class OfflineWithEveryReplyRecorded(Scenario):
         started = self.ws.sbt_starts()[0]["cwd"]
         self.assertEqual(started, os.path.realpath(self.ws.checkout))
 
-    def test_sbt_is_given_no_input_to_wait_on(self):
+    def test_sbt_is_given_no_input_to_wait_on_not_even_what_is_typed_at_the_command(
+        self,
+    ):
         self.assertEqual(self.ws.sbt_starts()[0]["input"], "")
 
     def test_what_sbt_prints_goes_to_the_log_in_out(self):
@@ -749,7 +760,7 @@ class OfflineWithARetryNotRecorded(Scenario):
     def test_it_says_how_many_replies_are_missing_and_names_the_session(self):
         self.assertEqual(
             self.done.stderr,
-            "refused: 1 of 2 prompts have no recorded reply, in 1 of 1 sessions "
+            "refused: prompts with no recorded reply: 1 of 2, in 1 of 1 sessions "
             f"({SESSION}); run without --offline to ask for them\n",
         )
 
@@ -847,7 +858,7 @@ class MissingReplies(Case):
         os.remove(self.ws.record(0, 0))
         self.assertRefused(
             self.ws.run("--offline"),
-            "1 of 2 prompts have no recorded reply, in 1 of 1 sessions "
+            "prompts with no recorded reply: 1 of 2, in 1 of 1 sessions "
             f"({SESSION}); run without --offline to ask for them",
         )
 
@@ -855,7 +866,7 @@ class MissingReplies(Case):
         shutil.rmtree(self.ws.cache)
         self.assertRefused(
             self.ws.run("--offline"),
-            "2 of 2 prompts have no recorded reply, in 1 of 1 sessions "
+            "prompts with no recorded reply: 2 of 2, in 1 of 1 sessions "
             f"({SESSION}); run without --offline to ask for them",
         )
 
@@ -1212,15 +1223,15 @@ class Failures(Case):
         found = (done.returncode, list(self.ws.out.iterdir()), self.ws.partial.is_dir())
         self.assertEqual(found, (3, [], True))
 
-    def test_a_driver_that_stops_fails_the_run_before_anything_is_built(self):
+    def test_a_driver_that_stops_fails_the_run_and_its_reason_is_passed_on(self):
         self.ws.answer_as("another-model")
-        done = self.ws.run()
-        done.stderr = done.stderr.split("\n", 1)[1]
         self.assertFailed(
-            done,
+            self.ws.run(),
             "the driver stopped (exit 1); the replies it recorded are kept in the pack's "
             "cache, and the next run asks only for the rest",
             False,
+            "driver: failed: the CLI reported models ['another-model'], not "
+            f"{MODEL}\n",
         )
 
     def test_a_driver_that_stops_starts_no_sbt(self):
@@ -1234,13 +1245,19 @@ class Failures(Case):
         self.ws.run()
         self.assertEqual(self.ws.cache_bytes(), before)
 
-    def test_the_drivers_reason_for_stopping_is_passed_on(self):
-        self.ws.answer_as("another-model")
-        self.assertEqual(
-            self.ws.run().stderr.splitlines()[0],
-            "driver: failed: the CLI reported models ['another-model'], not "
-            f"{MODEL}",
+    def test_the_driver_is_given_the_exports_model_and_the_jobs_asked_for(self):
+        self.ws.take_retry()
+        seen = self.ws.root / "driver-arguments.json"
+        self.ws.break_tool(
+            "run_export.py",
+            "def main(argv, environ=None):\n"
+            f"    with open({str(seen)!r}, 'w') as handle:\n"
+            "        json.dump(argv[:6], handle)\n"
+            "    return 2\n",
         )
+        self.ws.run("--jobs", "3")
+        expected = [str(self.ws.export), str(self.ws.cache), "--model", MODEL]
+        self.assertEqual(read_json(seen), expected + ["--jobs", "3"])
 
     def test_a_driver_that_finishes_with_a_reply_unrecorded_fails_the_run(self):
         self.ws.take_retry()
@@ -1266,7 +1283,7 @@ class Failures(Case):
         self.assertRegex(
             done.stderr,
             r"^failed: an unexpected KeyError at bundle_table\.py:[0-9]+; OUT was not "
-            + re.escape(f"created, and what was built is in {self.ws.partial}\n")
+            + re.escape(f"written, and what was built is in {self.ws.partial}\n")
             + "$",
         )
 
@@ -1296,7 +1313,7 @@ class UnresolvedRows(Scenario):
     def test_it_says_how_many_rows_are_unresolved_and_why(self):
         self.assertEqual(
             self.done.stderr,
-            "finding: 3 of 3 table rows are unresolved: bundle-not-from-export=3\n",
+            "finding: unresolved table rows: 3 of 3 (bundle-not-from-export=3)\n",
         )
 
     def test_the_receipt_counts_the_unresolved_rows_by_problem(self):
@@ -1329,7 +1346,8 @@ class AChunkThatNeverParsed(Scenario):
     def test_it_names_the_failed_chunk(self):
         self.assertEqual(
             self.done.stderr,
-            f"finding: 1 chunks had no reply that parsed: {SESSION} chunk 1 (units 3-3)\n",
+            "finding: chunks with no reply that parsed: 1 "
+            f"({SESSION} chunk 1, units 3-3)\n",
         )
 
     def test_the_receipt_names_the_failed_chunk_and_its_tries(self):
