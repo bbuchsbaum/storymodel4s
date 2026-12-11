@@ -196,8 +196,8 @@ object DetailReply:
 
   /** What became of one chunk.
     *
-    * Why: "no try was accepted" and "the accepted try was refused here" are different findings,
-    * and the second measures how often the driver's reader and this one disagree.
+    * Why: "no try was accepted" and "the accepted try was refused here" are different findings, and
+    * the second measures how often the driver's reader and this one disagree.
     */
   enum ChunkOutcome:
     /** No try gave a reply the driver accepts; `tries` were made. */
@@ -272,11 +272,11 @@ object DetailReply:
     case OfQuoteFoundSeveral(count: Int)
     case OfQuoteSplitsSurrogate
 
-    /** The atom's unit opens with whole words said again at once ("A A", "A B A B C", "I, I"),
-      * and its `of` names exactly those words in that unit, which occur there twice. Under the
-      * contract such a repeat has no lawful `of`: the earlier words occur twice, and a quote long
-      * enough to occur once runs into the repeat. Counted apart so that a real run measures how
-      * often it happens.
+    /** The atom's unit opens with whole words said again at once ("A A", "A B A B C", "I, I"), and
+      * its `of` names exactly those words in that unit, which occur there twice. Under the contract
+      * such a repeat has no lawful `of`: the earlier words occur twice, and a quote long enough to
+      * occur once runs into the repeat. Counted apart so that a real run measures how often it
+      * happens.
       */
     case ImmediateRepeatAtUnitStart
 
@@ -471,9 +471,9 @@ object DetailReply:
         case Vector() => Located.NotFound
         case several  => Located.Several(several.size)
 
-  /** True when `text` opens with `quote` as whole words and, after only whitespace or
-    * punctuation, says the same words again: "A A", "A B A B C", "I, I went", "the- the dog". A
-    * word character is a letter or a digit; "aardvarks" does not open with the word "a".
+  /** True when `text` opens with `quote` as whole words and, after only whitespace or punctuation,
+    * says the same words again: "A A", "A B A B C", "I, I went", "the- the dog". A word character
+    * is a letter or a digit; "aardvarks" does not open with the word "a".
     */
   private def opensWithRepeat(text: String, quote: String): Boolean =
     def word(c: Char): Boolean = c.isLetterOrDigit
@@ -566,8 +566,8 @@ object DetailReply:
       fields("q").flatMap(_.asString).filter(_ => sameUnit)
     }
 
-  /** The refusal that an immediate repeat at the unit's start explains. The repeated words occur
-    * at least twice in the unit (`opensWithRepeat`), so an `of` that names exactly them is always
+  /** The refusal that an immediate repeat at the unit's start explains. The repeated words occur at
+    * least twice in the unit (`opensWithRepeat`), so an `of` that names exactly them is always
     * found several times; no factory refusal can arise from it.
     */
   private def explainedByRepeat(reason: AtomRefusal): Boolean = reason match

@@ -503,7 +503,7 @@ class DetailReplySuite extends FunSuite:
     assertEquals(admitted(106).size, 2)
 
   test("a quote that starts inside a surrogate pair is refused"):
-    assertEquals(refused(104)(6), List(AtomRefusal.QuoteSplitsSurrogate))
+    assertEquals(refused(104)(5), List(AtomRefusal.QuoteSplitsSurrogate))
 
   test("an immediate repeat is found by whole words, across punctuation"):
     assertEquals(refused(128)(0), List(AtomRefusal.ImmediateRepeatAtUnitStart))
