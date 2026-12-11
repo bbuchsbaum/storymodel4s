@@ -76,7 +76,10 @@ def clock_table(source):
     for film in source["clock"]["films"]:
         table[film["collection"]] = (
             Fraction(film["durationSeconds"]),
-            [(s["scene"], Fraction(s["start"]), Fraction(s["end"])) for s in film["scenes"]],
+            [
+                (s["scene"], Fraction(s["start"]), Fraction(s["end"]))
+                for s in film["scenes"]
+            ],
         )
     return Fraction(source["clock"]["toleranceSeconds"]), table
 
@@ -103,7 +106,11 @@ def time_prediction(clock, film, time):
         return {"status": "failed", "reason": "unknown-film", **raw}
     seconds = int(match.group(1)) * 60 + Fraction(match.group(2))
     duration, scenes = table[film]
-    near = [s for s, start, end in scenes if max(start - seconds, seconds - end, 0) <= tolerance]
+    near = [
+        s
+        for s, start, end in scenes
+        if max(start - seconds, seconds - end, 0) <= tolerance
+    ]
     rest = {"near": near, **raw, "seconds": float(seconds)}
     if seconds < 0 or seconds > duration:
         return {"status": "answered", "kind": "time_outside", "film": film, **rest}
@@ -134,7 +141,9 @@ def judge(stated, scenes, films, clock=None, timed=False):
                 ("choice", film["target"]),
             )
     elif timed and stated.get("status") == "answered" and stated.get("kind") == "scene":
-        raise BundleError("a scene without a time in a condition that answers with a time")
+        raise BundleError(
+            "a scene without a time in a condition that answers with a time"
+        )
     if stated.get("status") == "failed":
         reason = stated.get("reason")
         if not isinstance(reason, str):
@@ -197,7 +206,9 @@ def answers_digest(units, field):
             kind = "failed:" + stated.get("reason", "?")
         if not isinstance(kind, str):
             raise BundleError("a stated kind or reason is not text")
-        held = "\t".join(token(stated, key) for key in ("scene", "film", "film_stated", "time"))
+        held = "\t".join(
+            token(stated, key) for key in ("scene", "film", "film_stated", "time")
+        )
         lines.append(f'{unit["u"]}\t{kind}\t{held}\n')
     return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
 
@@ -220,13 +231,18 @@ def check_transcript(bundle):
         if segmentation["recipe"] != "supplied-units/v1" or "recall" in bundle:
             raise BundleError("supplied segmentation has incompatible provenance")
         return
-    if segmentation["kind"] != "segmenter" or segmentation["recipe"] != "recall-segmenter/v1":
+    if (
+        segmentation["kind"] != "segmenter"
+        or segmentation["recipe"] != "recall-segmenter/v1"
+    ):
         raise BundleError("unknown segmentation recipe")
     recall = bundle["recall"]
-    if (recall["recipe"] != segmentation["recipe"]
-            or recall["rawSha256"] != segmentation["artifactSha256"]
-            or recall["canonicalization"] != "story-source/v1"
-            or recall["offsetUnit"] != "utf-16-code-units"):
+    if (
+        recall["recipe"] != segmentation["recipe"]
+        or recall["rawSha256"] != segmentation["artifactSha256"]
+        or recall["canonicalization"] != "story-source/v1"
+        or recall["offsetUnit"] != "utf-16-code-units"
+    ):
         raise BundleError("transcript provenance differs")
     text = recall["canonicalText"]
     try:
@@ -238,12 +254,14 @@ def check_transcript(bundle):
         raise BundleError("canonical transcript checksum differs")
     described = recall["units"]
     rows = bundle["units"]
-    if (not all(is_int(u["u"]) for u in described)
-            or not all(is_int(u["row"]) for u in rows)
-            or [u["u"] for u in described] != list(range(1, len(rows) + 1))
-            or [u["u"] for u in rows] != [u["u"] for u in described]
-            or [u["row"] for u in rows] != [u["u"] for u in described]
-            or [u["unit"] for u in described] != [u["unit"] for u in rows]):
+    if (
+        not all(is_int(u["u"]) for u in described)
+        or not all(is_int(u["row"]) for u in rows)
+        or [u["u"] for u in described] != list(range(1, len(rows) + 1))
+        or [u["u"] for u in rows] != [u["u"] for u in described]
+        or [u["row"] for u in rows] != [u["u"] for u in described]
+        or [u["unit"] for u in described] != [u["unit"] for u in rows]
+    ):
         raise BundleError("transcript unit keys differ")
     previous_end = 0
     for unit in described:
@@ -252,11 +270,14 @@ def check_transcript(bundle):
             raise BundleError("transcript unit has no spans")
         for span in unit["spans"]:
             start, end = span["start"], span["endExclusive"]
-            if (not is_int(start) or not is_int(end)
-                    or not 0 <= previous_end <= start < end <= len(encoded) // 2):
+            if (
+                not is_int(start)
+                or not is_int(end)
+                or not 0 <= previous_end <= start < end <= len(encoded) // 2
+            ):
                 raise BundleError("invalid canonical transcript span")
             try:
-                pieces.append(encoded[start * 2:end * 2].decode("utf-16-le"))
+                pieces.append(encoded[start * 2 : end * 2].decode("utf-16-le"))
             except UnicodeDecodeError as error:
                 raise BundleError("transcript span splits a surrogate pair") from error
             previous_end = end
@@ -264,13 +285,19 @@ def check_transcript(bundle):
             raise BundleError("transcript unit text differs from its spans")
     for field in FIELDS:
         inventory = bundle["interpretations"][field]["record"]["inventory"]
-        if (inventory["transcript_checksum"] != recall["canonicalSha256"]
-                or inventory["word_id_policy"]["input_artifact"] != recall["rawSha256"]):
+        if (
+            inventory["transcript_checksum"] != recall["canonicalSha256"]
+            or inventory["word_id_policy"]["input_artifact"] != recall["rawSha256"]
+        ):
             raise BundleError("transcript differs from record inventory")
-        expected = [(u["unit"], [(s["start"], s["endExclusive"]) for s in u["spans"]])
-                    for u in described]
-        actual = [(u["id"], [(s["start"], s["end_exclusive"]) for s in u["spans"]])
-                  for u in inventory["units"]]
+        expected = [
+            (u["unit"], [(s["start"], s["endExclusive"]) for s in u["spans"]])
+            for u in described
+        ]
+        actual = [
+            (u["id"], [(s["start"], s["end_exclusive"]) for s in u["spans"]])
+            for u in inventory["units"]
+        ]
         if actual != expected:
             raise BundleError("transcript spans differ from record inventory")
 
@@ -278,49 +305,132 @@ def check_transcript(bundle):
 DETAIL_PROTOCOL = "detail-inventory/v1"
 DETAIL_PROVENANCE = ("promptRecipe", "model", "systemSha256", "indexSha256")
 DETAIL_STATES = ("answered", "partial", "omitted", "unparsable")
-DETAIL_ATOM_KEYS = ("id", "start", "endExclusive", "text", "kind", "address", "discourse")
+DETAIL_ATOM_KEYS = (
+    "id",
+    "start",
+    "endExclusive",
+    "text",
+    "kind",
+    "address",
+    "discourse",
+)
 DETAIL_OF_KEYS = ("u", "start", "endExclusive", "text")
 DETAIL_REPETITION = "repetition"
 
 # The detail wire's tokens: the one place this reader holds them. They are the tables of
 # `DetailBundle.scala` (`UnreadableTokens`, `AtomReasonTokens`) and `DetailReply.scala`
 # (`DetailTokens`); test_study_bundle.py parses those sources and requires the same sets.
-DETAIL_KINDS = frozenset((
-    "event", "participant", "attribute", "temporal", "spatial", "perceptual", "dialogue",
-    "mental", "relation", "knowledge", "discourse",
-))
-DETAIL_ADDRESSES = frozenset((
-    "target", "other", "extended", "repeated", "general", "autobiographical-fact",
-    "self-knowledge", "relationship-knowledge", "life-period-knowledge", "habit-or-routine",
-    "telling", "unresolved",
-))
-DETAIL_DISCOURSE = frozenset((
-    "content", "metacognitive", "editorial", "evaluation", "repair", "task-commentary",
-    "association", "inference", DETAIL_REPETITION,
-))
-UNREADABLE_TOKENS = frozenset((
-    "chunk:not-json", "chunk:surrounding-text", "chunk:duplicate-key", "chunk:not-an-object",
-    "chunk:extra-key", "chunk:units-missing", "chunk:units-not-array",
-    "chunk:units-out-of-order", "unit:given-twice", "unit:extra-key", "unit:atoms-missing",
-    "unit:atoms-not-array",
-))
-ADMISSION_TOKENS = frozenset((
-    "unknown-unit", "empty-support", "support-outside-unit", "discourse-address-on-content",
-    "address-stated-for-discourse-kind", "discourse-kind-without-function",
-    "repetition-on-discourse-kind", "repetition-asserted-by-id",
-    "repetition-target-unknown-unit", "empty-repetition-target",
-    "repetition-target-outside-unit", "repetition-of-own-support",
-    "repetition-target-not-earlier", "foreign-atom", "unit-not-inventoried", "duplicate-atom",
-))
-ATOM_REASON_TOKENS = frozenset((
-    "not-an-object", "missing-key", "extra-key", "not-a-string", "quote-empty",
-    "quote-not-found", "quote-found-several", "quote-splits-surrogate", "unknown-kind",
-    "unknown-address", "unknown-discourse", "kind-address-mismatch", "telling-discourse",
-    "repetition-without-of", "of-without-repetition", "of-not-an-object", "of-missing-key",
-    "of-extra-key", "of-unit-invalid", "of-quote-not-a-string", "of-unit-not-shown",
-    "of-quote-empty", "of-quote-not-found", "of-quote-found-several",
-    "of-quote-splits-surrogate", "immediate-repeat-at-unit-start", "duplicate-quote-and-kind",
-)) | frozenset("admission:" + t for t in ADMISSION_TOKENS)
+DETAIL_KINDS = frozenset(
+    (
+        "event",
+        "participant",
+        "attribute",
+        "temporal",
+        "spatial",
+        "perceptual",
+        "dialogue",
+        "mental",
+        "relation",
+        "knowledge",
+        "discourse",
+    )
+)
+DETAIL_ADDRESSES = frozenset(
+    (
+        "target",
+        "other",
+        "extended",
+        "repeated",
+        "general",
+        "autobiographical-fact",
+        "self-knowledge",
+        "relationship-knowledge",
+        "life-period-knowledge",
+        "habit-or-routine",
+        "telling",
+        "unresolved",
+    )
+)
+DETAIL_DISCOURSE = frozenset(
+    (
+        "content",
+        "metacognitive",
+        "editorial",
+        "evaluation",
+        "repair",
+        "task-commentary",
+        "association",
+        "inference",
+        DETAIL_REPETITION,
+    )
+)
+UNREADABLE_TOKENS = frozenset(
+    (
+        "chunk:not-json",
+        "chunk:surrounding-text",
+        "chunk:duplicate-key",
+        "chunk:not-an-object",
+        "chunk:extra-key",
+        "chunk:units-missing",
+        "chunk:units-not-array",
+        "chunk:units-out-of-order",
+        "unit:given-twice",
+        "unit:extra-key",
+        "unit:atoms-missing",
+        "unit:atoms-not-array",
+    )
+)
+ADMISSION_TOKENS = frozenset(
+    (
+        "unknown-unit",
+        "empty-support",
+        "support-outside-unit",
+        "discourse-address-on-content",
+        "address-stated-for-discourse-kind",
+        "discourse-kind-without-function",
+        "repetition-on-discourse-kind",
+        "repetition-asserted-by-id",
+        "repetition-target-unknown-unit",
+        "empty-repetition-target",
+        "repetition-target-outside-unit",
+        "repetition-of-own-support",
+        "repetition-target-not-earlier",
+        "foreign-atom",
+        "unit-not-inventoried",
+        "duplicate-atom",
+    )
+)
+ATOM_REASON_TOKENS = frozenset(
+    (
+        "not-an-object",
+        "missing-key",
+        "extra-key",
+        "not-a-string",
+        "quote-empty",
+        "quote-not-found",
+        "quote-found-several",
+        "quote-splits-surrogate",
+        "unknown-kind",
+        "unknown-address",
+        "unknown-discourse",
+        "kind-address-mismatch",
+        "telling-discourse",
+        "repetition-without-of",
+        "of-without-repetition",
+        "of-not-an-object",
+        "of-missing-key",
+        "of-extra-key",
+        "of-unit-invalid",
+        "of-quote-not-a-string",
+        "of-unit-not-shown",
+        "of-quote-empty",
+        "of-quote-not-found",
+        "of-quote-found-several",
+        "of-quote-splits-surrogate",
+        "immediate-repeat-at-unit-start",
+        "duplicate-quote-and-kind",
+    )
+) | frozenset("admission:" + t for t in ADMISSION_TOKENS)
 
 
 class DetailError(BundleError):
@@ -344,19 +454,24 @@ class Utf16:
             self.encoded = text.encode("utf-16-le")
         except UnicodeError:
             raise ValueError("malformed Unicode") from None
-        self.units = [int.from_bytes(self.encoded[i:i + 2], "little")
-                      for i in range(0, len(self.encoded), 2)]
+        self.units = [
+            int.from_bytes(self.encoded[i : i + 2], "little")
+            for i in range(0, len(self.encoded), 2)
+        ]
 
     def __len__(self):
         return len(self.units)
 
     def splits(self, i):
         """True when offset `i` falls between the two halves of a surrogate pair."""
-        return (0 < i < len(self.units) and 0xD800 <= self.units[i - 1] <= 0xDBFF
-                and 0xDC00 <= self.units[i] <= 0xDFFF)
+        return (
+            0 < i < len(self.units)
+            and 0xD800 <= self.units[i - 1] <= 0xDBFF
+            and 0xDC00 <= self.units[i] <= 0xDFFF
+        )
 
     def slice(self, start, end):
-        return self.encoded[start * 2:end * 2].decode("utf-16-le")
+        return self.encoded[start * 2 : end * 2].decode("utf-16-le")
 
 
 def _keys(value):
@@ -380,9 +495,12 @@ def check_detail(bundle):
     refusal positions and reason tokens; and the covered code units, the union of the atom
     spans counted once.
 
-    What this cannot check: that an atom's identifier is the one its content gives, the recall
-    factory's rules (kind against address, a repetition of earlier words), and anything only
-    the replies show. The library's `DetailBundle.decode` checks the first two.
+    What this does not check: that an atom's identifier is the one its content gives; the
+    recall factory's rules (kind against address, a repetition of earlier words); the reply
+    reader's unit rules (`DetailReply.admitUnit`: each quote, and each repetition's earlier
+    words, occurs exactly once in its unit; no two atoms of a unit share quote and kind; no
+    immediate repeat at a unit's start; the telling's discourse values); and anything only the
+    replies show. The library's `DetailBundle.decode` checks all but the last.
     """
     provenance = bundle["provenance"]
     session = f'{provenance["participant"]}_{provenance["session"]}'
@@ -396,21 +514,33 @@ def check_detail(bundle):
     if block["protocol"] != DETAIL_PROTOCOL:
         refuse("protocol")
     stated = block["provenance"]
-    if _keys(stated) != DETAIL_PROVENANCE or not all(isinstance(v, str) for v in stated.values()):
+    if _keys(stated) != DETAIL_PROVENANCE or not all(
+        isinstance(v, str) for v in stated.values()
+    ):
         refuse("provenance")
     rows = block["units"]
     if not isinstance(rows, list) or len(rows) != len(bundle["units"]):
         refuse("unit-count")
-    transcript = {u["u"]: u for u in bundle["recall"]["units"]} if "recall" in bundle else {}
+    transcript = (
+        {u["u"]: u for u in bundle["recall"]["units"]} if "recall" in bundle else {}
+    )
     texts = {}
     for row, scene in zip(rows, bundle["units"]):
-        if (not isinstance(row, dict) or not is_int(row.get("u")) or row["u"] != scene["u"]
-                or row.get("unit") != scene["unit"]):
+        if (
+            not isinstance(row, dict)
+            or not is_int(row.get("u"))
+            or row["u"] != scene["u"]
+            or row.get("unit") != scene["unit"]
+        ):
             refuse("unit-unaligned", scene["u"])
         u = row["u"]
         span, text = row.get("span"), row.get("text")
-        if (_keys(span) != ("start", "endExclusive") or not isinstance(text, str)
-                or not is_int(span["start"]) or not is_int(span["endExclusive"])):
+        if (
+            _keys(span) != ("start", "endExclusive")
+            or not isinstance(text, str)
+            or not is_int(span["start"])
+            or not is_int(span["endExclusive"])
+        ):
             refuse("unit-malformed", u)
         try:
             coded = Utf16(text)
@@ -423,14 +553,21 @@ def check_detail(bundle):
             refuse("total-code-units", u)
         if u in transcript:
             spans = transcript[u]["spans"]
-            if (transcript[u]["text"] != text or len(spans) != 1
-                    or (spans[0]["start"], spans[0]["endExclusive"]) != (start, end)):
+            if (
+                transcript[u]["text"] != text
+                or len(spans) != 1
+                or (spans[0]["start"], spans[0]["endExclusive"]) != (start, end)
+            ):
                 refuse("unit-unaligned", u)
         texts[u] = (start, coded)
 
     def placed(fields, owner, unit, atom, prefix=""):
         """The span of `fields` inside unit `owner`, refused unless it slices to its text."""
-        start, end, text = fields.get("start"), fields.get("endExclusive"), fields.get("text")
+        start, end, text = (
+            fields.get("start"),
+            fields.get("endExclusive"),
+            fields.get("text"),
+        )
         if not (is_int(start) and is_int(end) and isinstance(text, str)) or start > end:
             refuse(prefix + "atom-malformed", unit, atom)
         origin, coded = texts[owner]
@@ -448,7 +585,11 @@ def check_detail(bundle):
         if state not in DETAIL_STATES:
             refuse("unknown-state", u)
         head = ("u", "unit", "state") + (("reason",) if state == "unparsable" else ())
-        measured = ("atoms", "refused", "coveredCodeUnits") if state in DETAIL_STATES[:2] else ()
+        measured = (
+            ("atoms", "refused", "coveredCodeUnits")
+            if state in DETAIL_STATES[:2]
+            else ()
+        )
         if _keys(row) != head + ("span", "text") + measured + ("totalCodeUnits",):
             refuse("unit-keys" if measured else "unmeasured-unit-has-measures", u)
         if state == "unparsable" and not _token(row["reason"], UNREADABLE_TOKENS):
@@ -470,32 +611,47 @@ def check_detail(bundle):
             start, end = placed(atom, u, u, k)
             if start == end:
                 refuse("atom-empty", u, k)
-            for key, known in (("kind", DETAIL_KINDS), ("address", DETAIL_ADDRESSES),
-                               ("discourse", DETAIL_DISCOURSE)):
+            for key, known in (
+                ("kind", DETAIL_KINDS),
+                ("address", DETAIL_ADDRESSES),
+                ("discourse", DETAIL_DISCOURSE),
+            ):
                 if not _token(atom[key], known):
                     refuse(f"unknown-{key}", u, k)
             if repetition:
                 of = atom["of"]
-                if _keys(of) != DETAIL_OF_KEYS or not is_int(of["u"]) or of["u"] not in texts:
+                if (
+                    _keys(of) != DETAIL_OF_KEYS
+                    or not is_int(of["u"])
+                    or of["u"] not in texts
+                ):
                     refuse("repetition-target-invalid", u, k)
                 placed(of, of["u"], u, k, "repetition-")
             covered.update(range(start, end))
         positions = []
         for entry in refused:
-            if (_keys(entry) != ("index", "reasons") or not is_int(entry["index"])
-                    or entry["index"] < 0 or not isinstance(entry["reasons"], list)
-                    or not entry["reasons"]):
+            if (
+                _keys(entry) != ("index", "reasons")
+                or not is_int(entry["index"])
+                or entry["index"] < 0
+                or not isinstance(entry["reasons"], list)
+                or not entry["reasons"]
+            ):
                 refuse("refused-malformed", u)
             if not all(_token(t, ATOM_REASON_TOKENS) for t in entry["reasons"]):
                 refuse("unknown-reason", u)
             if len(set(entry["reasons"])) != len(entry["reasons"]):
                 refuse("refused-malformed", u)
             positions.append(entry["index"])
-        if (positions != sorted(set(positions))
-                or any(p >= len(atoms) + len(refused) for p in positions)
-                or (state == "answered") != (not refused)):
+        if (
+            positions != sorted(set(positions))
+            or any(p >= len(atoms) + len(refused) for p in positions)
+            or (state == "answered") != (not refused)
+        ):
             refuse("refused-malformed", u)
-        if not is_int(row["coveredCodeUnits"]) or row["coveredCodeUnits"] != len(covered):
+        if not is_int(row["coveredCodeUnits"]) or row["coveredCodeUnits"] != len(
+            covered
+        ):
             refuse("coverage-differs", u)
 
 
@@ -518,7 +674,11 @@ def check(bundle):
     provenance = bundle["provenance"]
     units = bundle["units"]
     numbers = [unit["u"] for unit in units]
-    if not numbers or not all(is_int(n) for n in numbers) or len(set(numbers)) != len(numbers):
+    if (
+        not numbers
+        or not all(is_int(n) for n in numbers)
+        or len(set(numbers)) != len(numbers)
+    ):
         raise BundleError("unit numbers must be distinct integers")
     scenes = {s["scene"]: s for s in bundle["source"]["scenes"]}
     films = {c["collection"]: c for c in bundle["source"]["collections"]}
@@ -545,25 +705,37 @@ def check(bundle):
             or provenance["segmentation"]["artifactSha256"] not in receipt["inputs"]
             or bundle["source"]["artifact"] not in receipt["inputs"]
         ):
-            raise BundleError(f"the {field} record is not from the run the bundle names")
+            raise BundleError(
+                f"the {field} record is not from the run the bundle names"
+            )
         outcomes = record_outcomes(bundle, field)
         if [o[0] for o in outcomes] != [unit["unit"] for unit in units]:
             raise BundleError(f"unit rows do not match the {field} record's units")
         for unit, (_, kind, target) in zip(units, outcomes):
             where = f'unit {unit["u"]} {field}'
-            judgement, expected = judge(unit[field]["stated"], scenes, films, clock, timed)
+            judgement, expected = judge(
+                unit[field]["stated"], scenes, films, clock, timed
+            )
             if unit[field]["judgement"] != judgement:
-                raise BundleError(f"{where}: the judgement does not follow from the stated answer")
+                raise BundleError(
+                    f"{where}: the judgement does not follow from the stated answer"
+                )
             if expected != (kind, target):
-                raise BundleError(f'{where}: row says {judgement["kind"]}, record says {kind}')
+                raise BundleError(
+                    f'{where}: row says {judgement["kind"]}, record says {kind}'
+                )
     for field in FIELDS:
         receipt = decision_receipt(bundle["interpretations"][field]["record"])
         if answers_digest(units, field) not in receipt["inputs"]:
-            raise BundleError(f"the {field} answers are not the ones the record was made from")
+            raise BundleError(
+                f"the {field} answers are not the ones the record was made from"
+            )
     for unit in units:
         kinds = {unit[f]["judgement"]["kind"] for f in FIELDS}
         whole = kinds & {"omitted", "unparsable-chunk"}
-        processing = "answered" if not whole else (kinds.pop() if len(kinds) == 1 else None)
+        processing = (
+            "answered" if not whole else (kinds.pop() if len(kinds) == 1 else None)
+        )
         if unit["processing"] != processing:
             raise BundleError("a unit's processing does not match its judgements")
     if "detail" in bundle:
@@ -609,9 +781,15 @@ def load_directory(directory):
         raise BundleError("no bundles in the directory")
     bundles = {name: load(os.path.join(directory, name)) for name in names}
     for name, b in bundles.items():
-        if name != f'{b["provenance"]["participant"]}_{b["provenance"]["session"]}.bundle.json':
+        if (
+            name
+            != f'{b["provenance"]["participant"]}_{b["provenance"]["session"]}.bundle.json'
+        ):
             raise BundleError(f"{name} is not named for its participant and session")
-    keys = {(b["provenance"]["participant"], b["provenance"]["session"]) for b in bundles.values()}
+    keys = {
+        (b["provenance"]["participant"], b["provenance"]["session"])
+        for b in bundles.values()
+    }
     if len(keys) != len(bundles):
         raise BundleError("two bundles for one participant-session")
     for key in ("condition", "model", "protocol", "manifestSha256"):
@@ -654,7 +832,9 @@ def summary(bundle):
         for unit in bundle["units"]:
             kind = unit[field]["judgement"]["kind"]
             counts[kind] = counts.get(kind, 0) + 1
-        lines.append(f"{field}: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+        lines.append(
+            f"{field}: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+        )
     source = bundle["source"]
     lines.append(
         f'source: {len(source["collections"])} films, {len(source["scenes"])} scenes, '
@@ -674,8 +854,10 @@ def detail_summary(bundle):
     atoms = sum(len(row.get("atoms", ())) for row in detail["units"])
     refused = sum(len(row.get("refused", ())) for row in detail["units"])
     states = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
-    return (f'detail ({detail["protocol"]}, model {detail["provenance"]["model"]}): {states}; '
-            f"{atoms} atoms, {refused} refused")
+    return (
+        f'detail ({detail["protocol"]}, model {detail["provenance"]["model"]}): {states}; '
+        f"{atoms} atoms, {refused} refused"
+    )
 
 
 def describe_detail(bundle, number):
@@ -702,13 +884,18 @@ def describe_detail(bundle, number):
             f'covered {row["coveredCodeUnits"]} of {total} code units',
         ]
         for atom in row["atoms"]:
-            line = (f'[{atom["start"]}, {atom["endExclusive"]}) {atom["kind"]} '
-                    f'{atom["address"]} {atom["discourse"]} '
-                    + json.dumps(atom["text"], ensure_ascii=False))
+            line = (
+                f'[{atom["start"]}, {atom["endExclusive"]}) {atom["kind"]} '
+                f'{atom["address"]} {atom["discourse"]} '
+                + json.dumps(atom["text"], ensure_ascii=False)
+            )
             if "of" in atom:
                 of = atom["of"]
-                line += (f' (repeats unit {of["u"]} [{of["start"]}, {of["endExclusive"]}) '
-                         + json.dumps(of["text"], ensure_ascii=False) + ")")
+                line += (
+                    f' (repeats unit {of["u"]} [{of["start"]}, {of["endExclusive"]}) '
+                    + json.dumps(of["text"], ensure_ascii=False)
+                    + ")"
+                )
             lines.append(line)
         for entry in row["refused"]:
             reasons = ", ".join(entry["reasons"])
@@ -720,10 +907,16 @@ def describe_detail(bundle, number):
 def describe_unit(bundle, number):
     for unit in bundle["units"]:
         if str(unit["u"]) == str(number):
-            lines = [f'unit {unit["u"]} (row {json.dumps(unit["row"])}): {unit["processing"]}']
+            lines = [
+                f'unit {unit["u"]} (row {json.dumps(unit["row"])}): {unit["processing"]}'
+            ]
             if "recall" in bundle:
-                detail = next(u for u in bundle["recall"]["units"] if u["u"] == unit["u"])
-                spans = ", ".join(f'[{s["start"]}, {s["endExclusive"]})' for s in detail["spans"])
+                detail = next(
+                    u for u in bundle["recall"]["units"] if u["u"] == unit["u"]
+                )
+                spans = ", ".join(
+                    f'[{s["start"]}, {s["endExclusive"]})' for s in detail["spans"]
+                )
                 lines.append(f"canonical UTF-16 spans: {spans}")
                 lines.append("text: " + json.dumps(detail["text"], ensure_ascii=False))
             for field in FIELDS:
