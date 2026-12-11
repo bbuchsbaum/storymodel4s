@@ -24,7 +24,7 @@ answer is a failed unit: it is scored as wrong and counted by reason, never drop
 Measures, per scored unit. `p` is the predicted onset scene (the first scene of the predicted
 scene set), `T` the exact targets (Sherlock: the gold scene at the unit's onset; FilmFestival:
 the utterance's reference scene set), and `S` the span targets (Sherlock: every gold scene whose
-interval overlaps the unit's span, plus the onset scene; FilmFestival: the reference set, so
+interval overlaps the unit's span, including the onset scene; FilmFestival: the reference set, so
 span-aware equals exact there).
 - exact: p is in T.
 - within_one: p is in T, or a neighbour of p (the scene immediately before or after it) is in T.
@@ -155,7 +155,22 @@ def load_cohort(path):
         return check_cohort(json.load(handle))
 
 
-def expected_sessions(cohort, side="all", session=None):
+def side_arguments(parser):
+    parser.allow_abbrev = False
+    parser.add_argument("--side", choices=SIDES, default="tuning")
+    parser.add_argument(
+        "--acknowledge-checking",
+        action="store_true",
+        help="required for checking and all, including comparisons",
+    )
+
+
+def check_side(args):
+    if args.side != "tuning" and not args.acknowledge_checking:
+        raise AccuracyError(f"--side {args.side} requires --acknowledge-checking")
+
+
+def expected_sessions(cohort, side="tuning", session=None):
     """{participant: [sessions]} for the scored participants on one side.
 
     `session`, when given, keeps only that session (a participant without it is left out).
@@ -309,6 +324,8 @@ def unit(
         "excess": len(chosen - span_targets),
         "gold_covered": len(chosen & span_targets) / len(span_targets),
         "span_scenes": len(span_targets),
+        "exact_targets": sorted(exact_targets),
+        "span_targets": sorted(span_targets),
         "score": score,
     }
 
@@ -369,6 +386,10 @@ def coverage(records, fractions=COVERAGES):
             "kept": k,
             "of": len(ordered),
             "exact": rate(r["flags"]["exact"] for r in kept),
+            "tied_at_cut": sum(r["score"] == kept[-1]["score"] for r in ordered)
+            if k
+            else 0,
+            "tied_kept": sum(r["score"] == kept[-1]["score"] for r in kept) if k else 0,
             "lowest_kept_score": kept[-1]["score"] if kept else None,
         }
     return out
@@ -424,6 +445,7 @@ def summarise(records, ranking):
         "measures": {key: measure(records, key) for key in MEASURES},
         "scene_set": {
             "excess_scenes": excess,
+            "predicted_multi": sum(len(r["predicted"]) > 1 for r in records),
             "gold_covered_mean": mean(r["gold_covered"] for r in records),
             "multi_scene_units": sum(1 for r in records if r["span_scenes"] > 1),
         },
@@ -453,6 +475,8 @@ def headline(summary):
             f"coverage {f}: exact {pct(c['exact']['rate'])} on {c['kept']}/{c['of']}"
         )
     lines.append(f"excess scenes: {summary['scene_set']['excess_scenes']['total']}")
+    if not summary["scene_set"]["predicted_multi"]:
+        lines.append("Single-scene predictions only. Set overlap equals span-aware.")
     return lines
 
 
@@ -507,10 +531,18 @@ def compare(incumbent, challenger, ranking):
             f"first {diff[0]}"
         )
     for key in a:
-        if a[key]["span_scenes"] != b[key]["span_scenes"]:
+        if any(a[key][k] != b[key][k] for k in ("exact_targets", "span_targets")):
             raise AccuracyError(f"the runs do not share their targets at {key}")
     sa, sb = summarise(incumbent, ranking), summarise(challenger, ranking)
-    out = {"measures": {}}
+    out = {
+        "measures": {},
+        "corrections": sum(
+            not a[k]["flags"]["exact"] and b[k]["flags"]["exact"] for k in a
+        ),
+        "regressions": sum(
+            a[k]["flags"]["exact"] and not b[k]["flags"]["exact"] for k in a
+        ),
+    }
     for key in MEASURES:
         ma, mb = sa["measures"][key], sb["measures"][key]
         per = {}
@@ -543,7 +575,9 @@ def compare(incumbent, challenger, ranking):
             "incumbent": sa["coverage"][f]["exact"]["rate"],
             "challenger": sb["coverage"][f]["exact"]["rate"],
             "change": sb["coverage"][f]["exact"]["rate"]
-            - sa["coverage"][f]["exact"]["rate"],
+            - sa["coverage"][f]["exact"]["rate"]
+            if sa["coverage"][f]["kept"]
+            else None,
         }
         for f in sa["coverage"]
     }
@@ -569,7 +603,7 @@ def compare(incumbent, challenger, ranking):
 
 def comparison_headline(report):
     def pts(x):
-        return f"{100 * x:+.2f} pts"
+        return "n/a" if x is None else f"{100 * x:+.2f} pts"
 
     lines = []
     for key in ("exact", "within_one", "span_aware"):

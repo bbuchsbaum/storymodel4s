@@ -63,7 +63,7 @@ tools/agentmapping/cohorts/filmfestival-development.json. Scene answers only (an
 condition). The scored units are the scene-specific utterances; the exact and span targets are
 the utterance's reference scene set, so span-aware equals exact here.
 
-    ff_score.py accuracy --cohort COHORT [--side all|tuning|checking] [--session run-01]
+    ff_score.py accuracy --cohort COHORT [--side tuning|checking|all] [--acknowledge-checking] [--session run-01]
         [--field referent] [--rank-by alternative-probability|confidence]
         --gold GOLD --codes CODES --annotation ANNOTATION --manifest MANIFEST
         --output NEW.json PREDICTIONS_DIR
@@ -71,8 +71,8 @@ the utterance's reference scene set, so span-aware equals exact here.
         --incumbent-manifest MANIFEST --challenger-manifest MANIFEST
         --output NEW.json INCUMBENT_DIR CHALLENGER_DIR
 
-For example, the 2026-11-09 Opus transfer arm, first sessions, referent field (the 86.9%
-baseline), with D the data root and A=$D/study/filmfestival/llm-transfer-arms-20261109/opus:
+For example, the 2026-11-09 Opus transfer arm, first sessions, referent field (tuning subset),
+with D the data root and A=$D/study/filmfestival/llm-transfer-arms-20261109/opus:
 
     python3 tools/filmfestival/ff_score.py accuracy \
         --cohort tools/agentmapping/cohorts/filmfestival-development.json --session run-01 \
@@ -80,6 +80,7 @@ baseline), with D the data root and A=$D/study/filmfestival/llm-transfer-arms-20
         --annotation $D/filmfestival/derived/annotation-JL.tsv --manifest $A/manifest.json \
         --output report.json $A/replies
 
+Default side is tuning. Both checking and all require --acknowledge-checking.
 The report (JSON, ids and numbers only) is written to a new path; refusals exit 2.
 """
 
@@ -700,6 +701,7 @@ def accuracy_records(gold, film_of, valid, docs, field, expected, ranking):
         "rows": {k: v for k, v in rows.items() if k != "complete"},
         "exclusions": {p: dict(sorted(v.items())) for p, v in sorted(exclusions.items())},
         "scene_specific_units": len(records),
+        "fully_excluded": sorted(set(expected) - set(accuracy.by_participant(records))),
     }
     return records, report
 
@@ -721,7 +723,7 @@ def accuracy_run(args, manifest_path, directory, expected, film_of, valid, gold)
 def accuracy_parser(command):
     parser = argparse.ArgumentParser(prog=f"ff_score.py {command}")
     parser.add_argument("--cohort", required=True)
-    parser.add_argument("--side", choices=accuracy.SIDES, default="all")
+    accuracy.side_arguments(parser)
     parser.add_argument("--session", help="score only this session, e.g. run-01")
     parser.add_argument("--field", choices=FIELDS, default="referent")
     parser.add_argument("--rank-by", choices=accuracy.RANKINGS, default=accuracy.RANKINGS[0])
@@ -743,6 +745,7 @@ def accuracy_parser(command):
 def accuracy_main(command, argv):
     args = accuracy_parser(command).parse_args(argv)
     try:
+        accuracy.check_side(args)
         if os.path.exists(args.output):
             raise ScoreError("output exists")
         cohort = accuracy.load_cohort(args.cohort)
@@ -783,6 +786,7 @@ def accuracy_main(command, argv):
                 **comparison,
             }
             lines = accuracy.comparison_headline(comparison)
+        lines.insert(0, f"side: {args.side}")
         accuracy.write_new(args.output, report)
     except (ScoreError, ff_gold.GoldError, accuracy.AccuracyError, OSError, KeyError,
             TypeError, ValueError) as error:

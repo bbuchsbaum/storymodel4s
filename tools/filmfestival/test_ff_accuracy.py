@@ -30,6 +30,45 @@ def doc(participant, session, answers, field="referent"):
 
 
 class Accuracy(Base):
+    def test_both_commands_guard_the_checking_side_before_reading_files(self):
+        import contextlib
+        import io
+
+        for cmd in ("accuracy", "compare-accuracy"):
+            argv = [
+                "--cohort",
+                "missing",
+                "--gold",
+                "g",
+                "--codes",
+                "c",
+                "--annotation",
+                "a",
+                "--output",
+                "o",
+            ]
+            argv += (
+                ["--manifest", "m", "p"]
+                if cmd == "accuracy"
+                else [
+                    "--incumbent-manifest",
+                    "i",
+                    "--challenger-manifest",
+                    "b",
+                    "p",
+                    "q",
+                ]
+            )
+            self.assertEqual(
+                ff_score.accuracy_parser(cmd).parse_args(argv).side, "tuning"
+            )
+            for side in ("checking", "all"):
+                with contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(
+                        ff_score.accuracy_main(cmd, argv + ["--side", side]), 2
+                    )
+                self.assertIn("--acknowledge-checking", err.getvalue())
+
     def records(self, docs, expected, ranking="confidence"):
         named = {f"{d['participant']}_{d['session']}.json": d for d in docs}
         return ff_score.accuracy_records(
