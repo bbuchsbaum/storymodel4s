@@ -3,7 +3,7 @@
 
 Usage:
     make_pack.py EXPORT CACHE PACK [--source FILE] [--parts FILE]
-                 [--exclude-participant ID]...
+                 [--exclude-participant ID]... [--allow-absent-exclusion ID]...
 
 EXPORT is a study export: `index.json` and the session files it names (see run_study.py).
 CACHE is a directory of recorded replies, one file per exchange, as
@@ -30,8 +30,11 @@ The source table and the parts file:
 Excluding participants:
 
 - `--exclude-participant ID` may repeat. A session is excluded when its entry in `index.json`
-  names that participant, exactly. Nothing else decides it, and an ID that no entry names
-  excludes nothing; the count printed beside each ID says so.
+  names that participant, exactly. Nothing else decides it.
+- An excluded ID that no entry names is refused, because a mistyped ID would keep the
+  session it meant. An ID that is expected to have no session is given again with
+  `--allow-absent-exclusion ID` (it may repeat, and must name an excluded ID); the receipt
+  lists such IDs under `absentExclusionsAllowed`.
 - An excluded session's file is never opened, read, hashed or copied, and neither is any
   cache record of its prompts: their keys are never computed. The export's `manifest.json`
   describes every session, so with an exclusion it is not opened either, and is left out.
@@ -49,7 +52,9 @@ Excluding participants:
   Only `agentStudyExecute`'s run descriptor hashes the list of session files
   (`StudyExecution.run`); `run_study.py` does not use that command.
 - A kept entry may not name an excluded session's file, by another spelling, in another
-  case, or through a symbolic link: such a build is refused. A hard link is not detected.
+  case, through a symbolic link, by another Unicode normalization or by a hard link: such a
+  build is refused. Names are compared resolved and case-folded, and files by their device
+  and inode from `os.stat`, which reads metadata and never opens a file.
 
 The cache:
 
@@ -57,7 +62,8 @@ The cache:
   by the driver's own walk over its tries (`run_export.run_chunk`, the routine
   `run_study.py` counts recorded prompts with), run with a client version that refuses to be
   asked, so no client is started: the first try's record, and each retry's until a reply the
-  replay accepts. No key rule and no retry rule is restated here.
+  replay accepts. No key rule and no retry rule is restated here. The walk runs inside
+  `run_study.no_process`, so no process can be started during it.
 - CACHE is never listed. A file in it is opened only under a name computed from a kept
   prompt.
 - A prompt with a try that is not recorded is counted and does not stop the build: the tries
@@ -74,9 +80,9 @@ export's `index.json` and how many sessions it lists; the SHA-256 of the pack's 
 `source.csv`, `parts.json` and `clock.json`, and whether the manifest was copied, left out or
 absent; how many sessions were kept and excluded, how many prompts the pack has, how many of
 them lack a recording and how many records were copied; per kept session its participant,
-session, prompts and prompts without a recording; and per excluded ID how many sessions it
-excluded. It holds no path and no time, so two builds from the same inputs write the same
-bytes.
+session, prompts and prompts without a recording; per excluded ID how many sessions it
+excluded; and the excluded IDs that named no session and were allowed to. It holds no path
+and no time, so two builds from the same inputs write the same bytes.
 
 Nothing this command prints, and nothing in the receipt, holds prompt, reply or unit text.
 
@@ -87,7 +93,8 @@ Exit status:
        not a directory; EXPORT is not an export `run_study.py` takes once the excluded
        sessions are out of it; the source table or the parts file is missing, or given
        twice; a cache record a kept prompt keys to is unusable; a path holds a control
-       character
+       character; an excluded ID names no session and was not allowed to, or an ID allowed
+       to be absent is not excluded; a kept session's file is an excluded session's
     3  a failure part-way
 
 The pack is built in the sibling directory `PACK.partial` and renamed to PACK only when
@@ -166,9 +173,13 @@ def read_index(export):
 
 
 def inside(name):
-    """Whether a session file's name is a plain path under the export, and not a fixed name."""
+    """Whether a session file's name is a plain path under the export, and not a fixed name.
+
+    An absolute name starts with `/`, so its first part is empty and it is not plain: no
+    separate check for one is needed.
+    """
     plain = all(part not in ("", ".", "..") for part in name.split("/"))
-    return plain and not os.path.isabs(name) and name.casefold() not in FIXED
+    return plain and name.casefold() not in FIXED
 
 
 def resolved(export, name):
@@ -181,8 +192,42 @@ def resolved(export, name):
     return os.path.realpath(os.path.join(export, name)).casefold()
 
 
-def decide(export, entries, excluded):
-    """(the kept entries, {excluded ID: the sessions it excludes}), from the index alone."""
+def identity(export, name):
+    """(device, inode) of the file a session's name leads to, or None if there is none.
+
+    `os.stat` reads the file's metadata and never opens it. Two names with one identity are
+    one file whatever their spelling: a hard link, or another Unicode normalization of a name
+    the file system takes as the same.
+    """
+    try:
+        held = os.stat(os.path.join(export, name))
+    except (OSError, ValueError):
+        return None
+    return held.st_dev, held.st_ino
+
+
+def decide(export, entries, excluded, absent_allowed):
+    """(the kept entries, {excluded ID: the sessions it excludes}), from the index alone.
+
+    Every excluded ID must name a session, unless it was also given as an ID allowed to be
+    absent: a mistyped ID would otherwise exclude nothing and keep the session it meant.
+    """
+    stray = sorted(absent_allowed - excluded)
+    if stray:
+        raise Refusal(
+            "--allow-absent-exclusion names an ID that is not excluded: "
+            + ", ".join(stray)
+        )
+    named = {entry["participant"] for entry in entries}
+    unmatched = sorted(
+        ident for ident in excluded - named if ident not in absent_allowed
+    )
+    if unmatched:
+        raise Refusal(
+            "an excluded ID names no session in the index: "
+            + ", ".join(unmatched)
+            + "; give it also with --allow-absent-exclusion if that is expected"
+        )
     kept = [entry for entry in entries if entry["participant"] not in excluded]
     dropped = [entry for entry in entries if entry["participant"] in excluded]
     if not all(inside(entry["file"]) for entry in kept):
@@ -193,7 +238,11 @@ def decide(export, entries, excluded):
     # A file an excluded session names is not opened, whoever else names it, by any
     # spelling or through a symbolic link.
     barred = {resolved(export, entry["file"]) for entry in dropped}
-    if any(resolved(export, entry["file"]) in barred for entry in kept):
+    same = any(resolved(export, entry["file"]) in barred for entry in kept)
+    # And by identity, for what a name cannot show: a hard link, another normalization.
+    ids = {identity(export, entry["file"]) for entry in dropped} - {None}
+    same = same or any(identity(export, entry["file"]) in ids for entry in kept)
+    if same:
         raise Refusal("a kept session and an excluded one name the same file")
     counts = {
         ident: sum(1 for entry in dropped if entry["participant"] == ident)
@@ -310,7 +359,10 @@ def build(args, state):
     if not os.path.isdir(cache):
         raise Refusal("CACHE is not a directory")
     raw, listed, entries = read_index(export)
-    kept, excluded = decide(export, entries, set(args.exclude_participant))
+    absent_allowed = set(args.allow_absent_exclusion)
+    kept, excluded = decide(
+        export, entries, set(args.exclude_participant), absent_allowed
+    )
     files = source_files(export, given)
     whole = len(kept) == len(entries)
     manifest = ABSENT
@@ -338,13 +390,16 @@ def build(args, state):
     source = run_study.read_source(staged, index)
 
     turns = driver.Turns()
-    found = [
-        [
-            recorded_tries(index, chunk["prompt"], attempts, suffix, cache, turns)
-            for chunk in chunks
+    # No process can be started during the walk: a record that vanishes between the driver's
+    # check that it exists and its reading is then a try that is not recorded, never a call.
+    with run_study.no_process():
+        found = [
+            [
+                recorded_tries(index, chunk["prompt"], attempts, suffix, cache, turns)
+                for chunk in chunks
+            ]
+            for _, chunks in sessions
         ]
-        for _, chunks in sessions
-    ]
     records = sorted(
         {key + ".json" for row in found for keys, _ in row for key in keys}
     )
@@ -388,6 +443,9 @@ def build(args, state):
         "excluded": [
             {"participant": ident, "sessions": count}
             for ident, count in excluded.items()
+        ],
+        "absentExclusionsAllowed": [
+            ident for ident, count in excluded.items() if count == 0
         ],
     }
     if os.path.lexists(pack):
@@ -439,6 +497,13 @@ def arguments(argv):
         action="append",
         default=[],
         help="leave out every session of this participant; may repeat",
+    )
+    parser.add_argument(
+        "--allow-absent-exclusion",
+        metavar="ID",
+        action="append",
+        default=[],
+        help="an excluded ID that may name no session; may repeat",
     )
     return parser.parse_args(argv)
 

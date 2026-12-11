@@ -30,7 +30,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import unittest
+import unittest.mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -52,7 +54,7 @@ SYSTEM_MARKER, PROMPT_MARKER = MARKED + "System-2f9a", MARKED + "Prompt-7c41"
 REPLY_MARKER, UNIT_MARKER = MARKED + "Reply-b0d3", MARKED + "Unit-e685"
 SEALED_MARKER = MARKED + "Sealed-41aa"
 RECEIPT_KEYS = "schema model condition from export sessions excludedSessions prompts"
-RECEIPT_KEYS += " promptsWithoutRecording recordsCopied kept excluded"
+RECEIPT_KEYS += " promptsWithoutRecording recordsCopied kept excluded absentExclusionsAllowed"
 
 
 class Watch:
@@ -384,6 +386,7 @@ class FromTheCommittedFixture(Scenario):
                 }
             ],
             "excluded": [],
+            "absentExclusionsAllowed": [],
         }
         self.assertEqual(self.ws.receipt(), expected)
 
@@ -476,21 +479,33 @@ class Deterministic(Case):
     ):
         other = self.ws.root / "other"
         self.ws.add_session("sealed", SEALED_MARKER)
-        self.ws.run("--exclude-participant", "sealed", "--exclude-participant", "none")
+        allow = ("--allow-absent-exclusion", "none")
+        first = self.ws.run(
+            "--exclude-participant", "sealed", "--exclude-participant", "none", *allow
+        )
         ids = ["none", "sealed", "none"]
         again = [word for i in ids for word in ("--exclude-participant", i)]
-        self.ws.run(*again, pack=other)
-        self.assertEqual(tree(self.ws.pack), tree(other))
+        second = self.ws.run(*again, *allow, *allow, pack=other)
+        found = ((first.code, second.code), tree(self.ws.pack) == tree(other))
+        self.assertEqual(found, ((0, 0), True))
 
 
 class AnExcludedParticipant(Scenario):
-    """Two participants; the second is excluded, and so is an ID that no session has.
+    """Two participants; the second is excluded, and so is an ID that no session has, which
+    is allowed to be absent.
 
     The excluded session's prompts, unit texts and recorded replies hold a marker, and its
     records are in the cache beside the kept session's.
     """
 
-    arguments = ("--exclude-participant", "sealed", "--exclude-participant", "nobody")
+    arguments = (
+        "--exclude-participant",
+        "sealed",
+        "--exclude-participant",
+        "nobody",
+        "--allow-absent-exclusion",
+        "nobody",
+    )
 
     @classmethod
     def prepare(cls, ws):
@@ -588,6 +603,9 @@ class AnExcludedParticipant(Scenario):
             {"participant": "sealed", "sessions": 1},
         ]
         self.assertEqual(self.ws.receipt()["excluded"], expected)
+
+    def test_the_receipt_names_the_id_that_was_allowed_to_be_absent(self):
+        self.assertEqual(self.ws.receipt()["absentExclusionsAllowed"], ["nobody"])
 
     def test_the_receipt_names_the_kept_session_only(self):
         kept = [(s["participant"], s["session"]) for s in self.ws.receipt()["kept"]]
@@ -811,6 +829,31 @@ class TheCache(Case):
             "usage has no input_tokens count"
         )
 
+    def test_a_record_that_vanishes_during_the_walk_starts_no_process(self):
+        """Each record vanishes after the driver has seen that it exists, before it is read.
+
+        The driver would then start the client. The search path is emptied, so a process
+        that is started cannot be the client: it fails, and the build is refused. Started
+        no process, the prompts are counted as not recorded and the pack is built.
+        """
+        call = client.call
+
+        def vanishing(model, prompt, system, cache_dir, version, **settings):
+            path = os.path.join(cache_dir, client.cache_key(model, system, prompt) + ".json")
+            if version is None and os.path.exists(path):
+                os.rename(path, path + ".gone")
+            return call(model, prompt, system, cache_dir, version, **settings)
+
+        self.addCleanup(setattr, client, "call", call)
+        client.call = vanishing
+        empty = self.ws.root / "no programs"
+        empty.mkdir()
+        with unittest.mock.patch.dict(os.environ, {"PATH": str(empty)}):
+            done = self.ws.run()
+        counts = "pack: sessions=1 excluded=0 prompts=2 unrecorded=2 records=0"
+        found = (done.code, done.err, done.out.splitlines()[:1])
+        self.assertEqual(found, (0, "", [counts]))
+
     def test_a_cache_that_does_not_exist_is_refused(self):
         shutil.rmtree(self.ws.cache)
         self.assertRefused("CACHE is not a directory")
@@ -995,13 +1038,44 @@ class OtherFiles(Case):
         )
         self.assertEqual(found, (False, "absent"))
 
-    def test_an_id_that_no_session_has_excludes_nothing_and_the_index_is_copied_whole(
+    def test_an_excluded_id_that_names_no_session_is_refused_and_nothing_is_written(self):
+        self.assertRefused(
+            "an excluded ID names no session in the index: nobody; give it also with "
+            "--allow-absent-exclusion if that is expected",
+            "--exclude-participant",
+            "nobody",
+        )
+
+    def test_a_mistyped_id_is_refused_and_the_session_it_meant_is_not_packed(self):
+        """An ID that differs only in case names no session: it is refused, not kept."""
+        self.ws.add_session("sealed", SEALED_MARKER)
+        self.assertRefused(
+            "an excluded ID names no session in the index: Sealed; give it also with "
+            "--allow-absent-exclusion if that is expected",
+            "--exclude-participant",
+            "Sealed",
+        )
+
+    def test_only_the_ids_that_name_no_session_and_are_not_allowed_are_refused(self):
+        self.ws.add_session("sealed", SEALED_MARKER)
+        arguments = ["--exclude-participant", "sealed", "--exclude-participant", "gone"]
+        arguments += ["--exclude-participant", "typo", "--allow-absent-exclusion", "gone"]
+        self.assertRefused(
+            "an excluded ID names no session in the index: typo; give it also with "
+            "--allow-absent-exclusion if that is expected",
+            *arguments,
+        )
+
+    def test_an_id_allowed_to_be_absent_excludes_nothing_and_the_index_is_copied_whole(
         self,
     ):
-        done = self.assertBuilt("--exclude-participant", "nobody")
+        done = self.assertBuilt(
+            "--exclude-participant", "nobody", "--allow-absent-exclusion", "nobody"
+        )
         found = (
             done.out.splitlines()[:2],
             (self.ws.pack / "export/index.json").read_bytes(),
+            self.ws.receipt()["absentExclusionsAllowed"],
         )
         expected = (
             [
@@ -1009,13 +1083,25 @@ class OtherFiles(Case):
                 "excluded: nobody=0",
             ],
             (FIXTURE / "export/index.json").read_bytes(),
+            ["nobody"],
         )
         self.assertEqual(found, expected)
 
-    def test_a_participant_is_excluded_by_its_exact_name_only(self):
+    def test_an_id_allowed_to_be_absent_that_is_not_excluded_is_refused(self):
+        self.assertRefused(
+            "--allow-absent-exclusion names an ID that is not excluded: nobody",
+            "--allow-absent-exclusion",
+            "nobody",
+        )
+
+    def test_an_id_allowed_to_be_absent_that_names_a_session_is_still_excluded(self):
         self.ws.add_session("sealed", SEALED_MARKER)
-        done = self.assertBuilt("--exclude-participant", "Sealed")
-        self.assertEqual(done.out.splitlines()[1], "excluded: Sealed=0")
+        self.assertBuilt(
+            "--exclude-participant", "sealed", "--allow-absent-exclusion", "sealed"
+        )
+        receipt = self.ws.receipt()
+        found = (receipt["excludedSessions"], receipt["absentExclusionsAllowed"])
+        self.assertEqual(found, (1, []))
 
 
 class Refusals(Case):
@@ -1041,6 +1127,26 @@ class Refusals(Case):
     def test_a_pack_whose_parent_does_not_exist_is_refused_and_no_parent_is_made(self):
         self.ws.pack = self.ws.root / "absent" / "pack"
         self.assertRefused("the directory PACK is to be made in does not exist")
+
+    def test_a_path_that_holds_the_delete_character_is_refused(self):
+        self.ws.pack = self.ws.root / "pa\x7fck"
+        self.assertRefused("a path holds a control character")
+
+    def test_a_session_file_with_a_fixed_name_in_another_case_is_refused(self):
+        """`Source.csv` and `source.csv` are one file where case is not kept apart."""
+        os.rename(self.ws.export / "source.csv", self.ws.root / "annotations.csv")
+        os.rename(self.ws.export / SESSION_FILE, self.ws.export / "Source.csv")
+
+        def change(index):
+            index["sessions"][0]["file"] = "Source.csv"
+
+        self.ws.edit("index.json", change)
+        self.assertRefused(
+            "the index names a session file that is not a path inside EXPORT, or that "
+            "has a name the pack fixes",
+            "--source",
+            str(self.ws.root / "annotations.csv"),
+        )
 
     def test_a_path_that_holds_a_control_character_is_refused(self):
         self.ws.pack = self.ws.root / "pa\nck"
@@ -1195,6 +1301,52 @@ class Refusals(Case):
             "sealed",
         )
 
+    def test_a_kept_file_that_is_a_hard_link_to_an_excluded_sessions_file_is_refused(
+        self,
+    ):
+        file, _ = self.ws.add_session("sealed", SEALED_MARKER)
+        os.remove(self.ws.export / SESSION_FILE)
+        os.link(self.ws.export / file, self.ws.export / SESSION_FILE)
+        self.assertRefused(
+            "a kept session and an excluded one name the same file",
+            "--exclude-participant",
+            "sealed",
+        )
+
+    def test_a_hard_link_to_an_excluded_sessions_file_has_neither_name_opened(self):
+        file, _ = self.ws.add_session("sealed", SEALED_MARKER)
+        os.remove(self.ws.export / SESSION_FILE)
+        os.link(self.ws.export / file, self.ws.export / SESSION_FILE)
+        self.ws.run("--exclude-participant", "sealed", watch=True)
+        files = [str(self.ws.export / name) for name in (SESSION_FILE, file)]
+        self.assertEqual([path in Watch.opened for path in files], [False, False])
+
+    def normalizations_are_one_name(self):
+        """Whether this file system takes the NFC and NFD spellings of a name as one file."""
+        probe = unicodedata.normalize("NFC", "probe-\u00e9.txt")
+        (self.ws.root / probe).write_text("")
+        return (self.ws.root / unicodedata.normalize("NFD", probe)).exists()
+
+    def test_a_kept_entry_that_names_an_excluded_file_in_another_normalization_is_refused(
+        self,
+    ):
+        if not self.normalizations_are_one_name():
+            self.skipTest("this file system keeps the two normalizations apart")
+        file, _ = self.ws.add_session("sealed", SEALED_MARKER)
+        composed = unicodedata.normalize("NFC", "s\u00e9ance.json")
+        os.rename(self.ws.export / file, self.ws.export / composed)
+
+        def change(index):
+            index["sessions"][1]["file"] = composed
+            index["sessions"][0]["file"] = unicodedata.normalize("NFD", composed)
+
+        self.ws.edit("index.json", change)
+        self.assertRefused(
+            "a kept session and an excluded one name the same file",
+            "--exclude-participant",
+            "sealed",
+        )
+
     def kept_file_links_to_the_excluded_file(self):
         """The kept session's file is made a symbolic link to the excluded session's."""
         file, _ = self.ws.add_session("sealed", SEALED_MARKER)
@@ -1217,6 +1369,40 @@ class Refusals(Case):
         self.ws.run("--exclude-participant", "sealed", watch=True)
         files = [str(self.ws.export / name) for name in (SESSION_FILE, file)]
         self.assertEqual([path in Watch.opened for path in files], [False, False])
+
+    # With the excluded session's file absent, `os.stat` sees no file, so these three show
+    # that the comparison of names refuses by itself.
+    def absent_excluded_file(self, spelling):
+        file = self.kept_entry_names_the_excluded_file(spelling)
+        os.remove(self.ws.export / file)
+        return file
+
+    def test_a_kept_entry_that_names_an_absent_excluded_file_is_refused(self):
+        self.absent_excluded_file(lambda file: file)
+        self.assertRefused(
+            "a kept session and an excluded one name the same file",
+            "--exclude-participant",
+            "sealed",
+        )
+
+    def test_a_kept_entry_that_names_an_absent_excluded_file_in_another_case_is_refused(
+        self,
+    ):
+        self.absent_excluded_file(lambda file: file.upper())
+        self.assertRefused(
+            "a kept session and an excluded one name the same file",
+            "--exclude-participant",
+            "sealed",
+        )
+
+    def test_a_kept_file_that_links_to_an_absent_excluded_file_is_refused(self):
+        file = self.kept_file_links_to_the_excluded_file()
+        os.remove(self.ws.export / file)
+        self.assertRefused(
+            "a kept session and an excluded one name the same file",
+            "--exclude-participant",
+            "sealed",
+        )
 
     def test_a_kept_entry_that_names_an_excluded_sessions_file_does_not_have_it_opened(
         self,
@@ -1307,6 +1493,27 @@ class NothingQuoted(Marked):
 
 
 class Failures(Case):
+    def test_a_pack_made_by_another_during_the_build_is_left_and_the_build_fails(self):
+        """An empty directory named PACK appears part-way; renaming onto it would succeed."""
+        copy = make_pack.copy
+
+        def appearing(origin, target):
+            self.ws.pack.mkdir(exist_ok=True)
+            copy(origin, target)
+
+        self.addCleanup(setattr, make_pack, "copy", copy)
+        make_pack.copy = appearing
+        done = self.ws.run()
+        found = (
+            done.code,
+            done.err,
+            sorted(self.ws.pack.iterdir()),
+            self.ws.partial.exists(),
+        )
+        self.assertEqual(
+            found, (3, "failed: PACK appeared during the build\n", [], False)
+        )
+
     def breaking(self, error):
         """Make the copy of a cache record raise `error`; the export's files are copied."""
         copy = make_pack.copy
