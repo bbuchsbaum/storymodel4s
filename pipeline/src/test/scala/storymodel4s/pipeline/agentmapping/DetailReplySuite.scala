@@ -221,7 +221,9 @@ class DetailReplySuite extends FunSuite:
         unit(130, atom("then sat", "event", "target", "repetition", of(105, "went home")))
       )
     ),
-    Vector(reply(unit(131, atom("ran", "event", "target", "repetition", of(131, "ant"))), unit(132)))
+    Vector(
+      reply(unit(131, atom("ran", "event", "target", "repetition", of(131, "ant"))), unit(132))
+    )
   )
 
   /** A scene study export of the invented recall, then its detail export with two units per chunk,
