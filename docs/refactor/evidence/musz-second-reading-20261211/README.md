@@ -142,10 +142,14 @@ the median distance is 12.7 s.
 
 ## Conclusion, with its limits
 
-- **Scene-31 cluster: the evidence points to a coding convention, not mapper errors.** On 30 of
-  34 cluster errors the second reading names the mapper's scene, chiefly scene 30 where gold says
-  31 or 33, and these onsets are mostly far from gold edges, so timing does not explain them.
-  The gold coding and an utterance-level reading of the same recall disagree here.
+- **Scene-31 cluster: gold and an annotation-based utterance reading disagree here, which is
+  consistent with a coding convention.** On 30 of 34 cluster errors the second reading's opening
+  scene is the mapper's, chiefly scene 30 where gold says 31 or 33, and these onsets are mostly
+  far from gold edges, so timing does not explain them. Gold's scene is absent from the full
+  Musz scene set of 28 of those 30 units, so the opening rule's lag (below) does not drive the
+  result. The 30 units rest on 23 distinct Musz utterances (6, 6, 5, 4 and 2 for NN03, 06, 07,
+  13 and 16), not 30 independent decisions. This does not show that these are not mapper
+  errors.
 - **Errors far from boundaries look the same** (16 of 19 side with the mapper).
 - **Boundary-near errors are undecided.** Musz splits 8 / 9 / 3; Musz agrees with gold on only
   72% of boundary-near units even where the mapper is right. Neither reading can settle them at
@@ -158,8 +162,12 @@ the median distance is 12.7 s.
 
 Limits. One annotator, whole-second times, five participants, 126 mapper errors. Joins are
 mostly ambiguous; on the 394 clear-opening units the pooled split is weaker (34 mapper, 23
-gold). The Musz reading and the mapper may share a reference point (both relate utterance
-content to film moments), so their agreement is not independent proof of either; it shows that
-a careful utterance-level reading disagrees with gold in the same places. Per-participant
+gold). The mapper and the Musz reading share a reference: the mapper's film
+outline is built from the same 1000-row annotation Musz coded against, grouped into scenes by
+the same leading-number rule (`tools/sherlock_mapper/common.py`, `film_rows`), and this tool
+converts Musz codes with that rule. If the annotation describes segments of scene 30 with
+content gold's coders filed under 31 or 33, two annotation-based readers would agree against
+gold whoever is right. The opening reading is the onset utterance's start scene, which can lag a
+unit that is not the first in its utterance; 9 of the 30 cluster units are such units. Per-participant
 results differ (NN16 sides with gold). This is development data on the tuning side, seen before;
 it supports no held-out claim.
