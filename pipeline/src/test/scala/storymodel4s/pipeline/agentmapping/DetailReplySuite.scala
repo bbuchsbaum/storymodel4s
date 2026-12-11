@@ -189,6 +189,9 @@ class DetailReplySuite extends FunSuite:
 
   private val chunk5 = "Here you go:\n" + reply(unit(111), unit(112))
   private val chunk10 = """{"units":[{"u":121,"atoms":[ r4 ]},{"u":122,"atoms":[]}]}"""
+  private val outOfOrder = reply(unit(114), unit(113))
+  private val extraKey = """{"units":[{"u":115,"atoms":[]},{"u":116,"atoms":[]}],"model":"x"}"""
+  private val duplicateKey = """{"units":[{"u":123,"atoms":[],"u":123},{"u":124,"atoms":[]}]}"""
   private val chunk9 = reply(
     unit(119, atom("cart r5 left", "event", "target", "content")),
     unit(120)
@@ -201,13 +204,19 @@ class DetailReplySuite extends FunSuite:
     Vector(chunk2),
     Vector(chunk3),
     Vector(reply(unit(109))),
-    Vector(chunk5),
-    Vector(reply(unit(114), unit(113))),
-    Vector("""{"units":[{"u":115,"atoms":[]},{"u":116,"atoms":[]}],"model":"x"}"""),
+    // Each chunk-level refusal is followed by a retry: read from a lawful retry, or refused with
+    // the first try's reason when no retry is lawful.
+    Vector(chunk5, reply(unit(111), unit(112))),
+    Vector(
+      outOfOrder,
+      reply(unit(113), unit(114)) + "\nThat is all.",
+      "```json\n" + reply(unit(113), unit(114)) + "\n```"
+    ),
+    Vector(extraKey, reply(unit(115), unit(116))),
     Vector("no", "still no", "never"),
     Vector("sorry", chunk9),
-    Vector(chunk10),
-    Vector("""{"units":[{"u":123,"atoms":[],"u":123},{"u":124,"atoms":[]}]}"""),
+    Vector(chunk10, reply(unit(121), unit(122))),
+    Vector(duplicateKey, duplicateKey, duplicateKey),
     Vector("""{"units":[{"u":125},{"u":126,"atoms":{}}]}"""),
     Vector(
       reply(
@@ -562,28 +571,44 @@ class DetailReplySuite extends FunSuite:
 
   // Chunk refusals.
 
-  test("text around the object: the driver accepts the try and the reader refuses it"):
-    assert(DetailReply.driverAccepts(chunk5))
-    assertEquals(chunk(5).outcome, ChunkOutcome.Refused(0, ChunkRefusal.SurroundingText))
-    Vector(111, 112).foreach { u =>
-      assertEquals(
-        outcome(u),
-        UnitOutcome.Unparsable(Unreadable.Chunk(ChunkRefusal.SurroundingText))
-      )
-    }
+  test("each reply shape the driver's old reader took is refused whole by this one"):
+    // The shapes `AgentReplay.parseReply` reads and the chunk-level reading refuses. Extra key and
+    // out of order are refused by `readChunk`, below: chunks 6 and 7.
+    val body = reply(unit(111), unit(112))
+    assertEquals(DetailReply.readRaw(body).map(_.keys.toVector), Right(Vector("units")))
+    assertEquals(DetailReply.readRaw(chunk5), Left(ChunkRefusal.SurroundingText))
+    assertEquals(DetailReply.readRaw(body + "\nThat is all."), Left(ChunkRefusal.SurroundingText))
+    assertEquals(
+      DetailReply.readRaw("```json\n" + body + "\n```"),
+      Left(ChunkRefusal.SurroundingText)
+    )
+    assertEquals(DetailReply.readRaw(chunk10), Left(ChunkRefusal.NotJson))
+    assertEquals(DetailReply.readRaw(duplicateKey), Left(ChunkRefusal.DuplicateKey))
+    assertEquals(DetailReply.readRaw("[]"), Left(ChunkRefusal.NotAnObject))
 
-  test("units out of the asked order refuse the chunk"):
+  test("text around the object: the try is refused and the lawful retry is read"):
+    assertEquals(chunk(5).outcome, ChunkOutcome.Read(1))
+    assertEquals(chunk(5).tries, 2)
+    Vector(111, 112).foreach(u => assertEquals(outcome(u), UnitOutcome.Answered(Vector.empty)))
+
+  test("no lawful try: the chunk is refused with the first try's reason"):
+    // Try 0 is out of order; tries 1 and 2 have text after the object and a code fence.
     val why = ChunkRefusal.UnitsOutOfOrder(113, 114)
     assertEquals(chunk(6).outcome, ChunkOutcome.Refused(0, why))
+    assertEquals(chunk(6).tries, 3)
     assertEquals(outcome(113), UnitOutcome.Unparsable(Unreadable.Chunk(why)))
 
-  test("any other top-level key refuses the chunk"):
-    assertEquals(chunk(7).outcome, ChunkOutcome.Refused(0, ChunkRefusal.ExtraKey("model")))
+  test("any other top-level key refuses the try, and the lawful retry is read"):
+    assertEquals(chunk(7).outcome, ChunkOutcome.Read(1))
+    assertEquals(outcome(115), UnitOutcome.Answered(Vector.empty))
 
-  test("a chunk with no accepted try leaves its units unparsable"):
-    assertEquals(chunk(8).outcome, ChunkOutcome.NoAcceptedTry(3))
+  test("a chunk whose every try is not JSON leaves its units unparsable"):
+    assertEquals(chunk(8).outcome, ChunkOutcome.Refused(0, ChunkRefusal.NotJson))
     assertEquals(chunk(8).tries, 3)
-    assertEquals(outcome(117), UnitOutcome.Unparsable(Unreadable.NoAcceptedTry))
+    assertEquals(
+      outcome(117),
+      UnitOutcome.Unparsable(Unreadable.Chunk(ChunkRefusal.NotJson))
+    )
 
   test("the accepted try is read raw, so a row-like word in a quote stays as written"):
     assertEquals(chunk(9).outcome, ChunkOutcome.Read(1))
@@ -599,13 +624,13 @@ class DetailReplySuite extends FunSuite:
       )
     assertEquals(rewritten, Some("cart 5 left"))
 
-  test("a reply only the driver's reader can read is a counted mismatch, not a crash"):
-    assert(DetailReply.driverAccepts(chunk10))
-    assertEquals(chunk(10).outcome, ChunkOutcome.Refused(0, ChunkRefusal.NotJson))
-    assertEquals(outcome(122), UnitOutcome.Unparsable(Unreadable.Chunk(ChunkRefusal.NotJson)))
+  test("an r-label in place of a unit number refuses the try, and the lawful retry is read"):
+    assertEquals(chunk(10).outcome, ChunkOutcome.Read(1))
+    assertEquals(outcome(122), UnitOutcome.Answered(Vector.empty))
 
   test("a key given twice in one object refuses the chunk"):
     assertEquals(chunk(11).outcome, ChunkOutcome.Refused(0, ChunkRefusal.DuplicateKey))
+    assertEquals(chunk(11).tries, 3)
 
   // Counts and the inventory.
 
@@ -626,7 +651,7 @@ class DetailReplySuite extends FunSuite:
     )
     assertEquals(
       reading.outcomes,
-      Map("answered" -> 6, "partial" -> 9, "omitted" -> 1, "unparsable" -> 16)
+      Map("answered" -> 12, "partial" -> 9, "omitted" -> 1, "unparsable" -> 10)
     )
 
   test("the inventory files the answered units only"):
@@ -734,3 +759,20 @@ class DetailReplySuite extends FunSuite:
       DetailReply.read(detail, recordings, provider)
     }
     assertEquals(result, Left(ExportRefusal.Unrecorded("synthetic_trial", 4, 0)))
+
+  test("a refused try whose retry nobody recorded refuses the session"):
+    val result = withExport { (detail, recordings) =>
+      val index = right(StudyExport.index(detail))
+      val c = right(StudyExport.session(detail, index.sessions.head)).chunks(5)
+      val retry = c.prompt + DetailStudy.RetrySuffix.replace("{attempt}", "1")
+      val key = TextExchange.key(provider, model, DetailStudy.System, retry)
+      val files = Files.list(recordings)
+      try
+        files.iterator.asScala.filter(_.getFileName.toString.contains(key.checksum.hex)).foreach {
+          p =>
+            Files.delete(p)
+        }
+      finally files.close()
+      DetailReply.read(detail, recordings, provider)
+    }
+    assertEquals(result, Left(ExportRefusal.Unrecorded("synthetic_trial", 5, 1)))

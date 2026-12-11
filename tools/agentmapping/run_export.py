@@ -30,11 +30,14 @@ What it does and what it refuses:
 - The export is checked before the first call: the system prompt and every prompt must have
   the hash the index records.
 - A reply the replay would not accept is asked for again under the export's retry rule:
-  `attempts` tries in all, each retry adding `retrySuffix`. To be accepted a reply must parse,
-  read as `AgentReplay.parseReply` reads it, to an object with a `units` array. An export that
-  declares no rule gets the harnesses' rule, two retries. Every reply is recorded as it came,
-  including one that did not parse. A chunk whose every try failed is reported as failed and
-  nothing is repaired: the replay marks its units `unparsable-chunk`.
+  `attempts` tries in all, each retry adding `retrySuffix`. For a scene export a reply must
+  parse, read as `AgentReplay.parseReply` reads it, to an object with a `units` array. For a
+  `detail-inventory/v1` export (`replyProtocol` in the index) it must pass `DetailReply`'s
+  chunk-level reading (`detail_parsable`): the whole reply one JSON object and nothing else,
+  no key given twice, no top-level key but `units`, `units` an array, the asked units in
+  order. An export that declares no rule gets the harnesses' rule, two retries. Every reply
+  is recorded as it came, including one that did not parse. A chunk whose every try failed
+  is reported as failed and nothing is repaired: the replay marks its units `unparsable-chunk`.
 - A record is keyed by its content (model, system prompt, prompt), so a run can be stopped and
   repeated. A recorded exchange is never asked for again, and a second run over the same
   export and cache starts the client not once, not even for its version. A prompt that two
@@ -47,6 +50,12 @@ client wrote to its standard error: a client error is described by its exit stat
 `is_error` flag and the reply's length. A refusal before any call exits 2 and a failure
 during the run exits 1, each with one line saying why; a chunk that failed every try is a
 result, not a failure of the run. Replies recorded before a failure stay in the cache.
+
+Known limit: a detail reply nested very deeply raises `RecursionError` in Python's JSON reader
+(measured between 115,625 and 116,406 levels with Python 3.14.7 on the owner's machine; the
+depth depends on the interpreter and its stack) and is refused by `detail_parsable`, while
+jawn, which `DetailReply` uses, may read it. The driver then asks again where the reader
+would have read the earlier try. No depth bound is built for this.
 """
 
 import argparse
@@ -69,6 +78,12 @@ SCHEMAS = (
     "storymodel4s.agentmapping.study-export/v2",
 )
 RECEIPT_SCHEMA = "storymodel4s.agentmapping.run-export-receipt/v1"
+# The reply protocol whose replies `DetailReply` reads (`StudyReplay.ReplyProtocol`), and the
+# keys its reply object may hold (`DetailWire.ReplyKeys`).
+DETAIL_PROTOCOL = "detail-inventory/v1"
+DETAIL_REPLY_KEYS = ("units",)
+# The key under which `load_export` gives a detail chunk the units it asks about.
+ASKED = "_asked"
 # The provider label the Scala import gives these records (TextExchange.SubscriptionCliProvider).
 PROVIDER = "claude-code-cli"
 # The largest token count the import reads (a Scala Long).
@@ -116,6 +131,9 @@ def load_export(directory):
     sent and under which keys they are recorded: the schema, the system prompt's hash, each
     session file's identity and each prompt's hash. Whether a prompt shows its units and asks
     about the ones it claims is the replay's check (`StudyReplay.validate`).
+
+    In a detail export each chunk also carries, under ASKED, the units it asks about in the
+    session's order (`asked_units`): a detail reply's acceptance depends on them.
     """
     raw = read(os.path.join(directory, "index.json"), "index.json")
     index = parse(raw, "index.json")
@@ -154,8 +172,30 @@ def load_export(directory):
             raise ExportError(f"{name} is not the session the index names")
         if [client.sha(c["prompt"]) for c in chunks] != entry.get("promptSha256"):
             raise ExportError(f"{name}: a prompt does not have its recorded hash")
+        if detail(index):
+            chunks = [dict(c, **{ASKED: asked_units(doc, c, name)}) for c in chunks]
         sessions.append((entry, chunks))
     return index, hashlib.sha256(raw).hexdigest(), sessions
+
+
+def detail(index):
+    """Whether the export's replies are read by `DetailReply` (`detail-inventory/v1`)."""
+    return index.get("replyProtocol") == DETAIL_PROTOCOL
+
+
+def asked_units(doc, chunk, name):
+    """The unit numbers a detail chunk asks about, in the session's order.
+
+    As `DetailReply.session` takes them (DetailReply.scala line 812): every unit of the session
+    file with `lo <= u <= hi`, in the order the file lists them.
+    """
+    units = doc.get("units")
+    numbered = isinstance(units, list) and all(
+        isinstance(unit, dict) and is_int(unit.get("u")) for unit in units
+    )
+    if not numbered:
+        raise ExportError(f"{name} is malformed")
+    return [unit["u"] for unit in units if chunk["lo"] <= unit["u"] <= chunk["hi"]]
 
 
 def accepted(text):
@@ -170,6 +210,117 @@ def accepted(text):
     except (ValueError, LookupError, TypeError, RecursionError):
         return False
     return isinstance(units, list)
+
+
+class _Unreadable(ValueError):
+    """A detail reply that `DetailReply.readRaw` would not read as one object."""
+
+
+def _distinct_keys(pairs):
+    if len({key for key, _ in pairs}) != len(pairs):
+        raise _Unreadable("a key is given twice")
+    return dict(pairs)
+
+
+def _refuse_constant(name):
+    raise _Unreadable(f"{name} is not JSON")
+
+
+class _LongInteger:
+    """An integer literal of more than INT_DIGITS digits, kept unread.
+
+    Python refuses to read an integer literal longer than `sys.get_int_max_str_digits()` (4300
+    digits by default) and jawn reads it. No such literal fits an Int, so on both sides it names
+    no unit: Scala's `strictInteger` and `isValidInt` make its item a stray. It is not an `int`,
+    so every check here treats it as one.
+    """
+
+
+# The most digits an Int literal can have (2147483647); a longer literal is never a unit.
+INT_DIGITS = 10
+
+
+def _integer(literal):
+    """`parse_int` for a detail reply: an int, or `_LongInteger` for a literal too long for one."""
+    if len(literal.lstrip("-")) > INT_DIGITS:
+        return _LongInteger()
+    return int(literal)
+
+
+def _unit_number(value):
+    """A unit number as `StudyReplay.strictInteger` reads it, or None.
+
+    An integer literal only: `5`, never `5.0`, `5e0`, `"5"` or `true`. Python's reader gives an
+    integer literal as an `int` and anything with a point or exponent as a `float`. Scala also
+    drops a number outside an Int (`isValidInt`); no asked unit is outside one, so such a
+    number names no asked unit on either side and needs no check here.
+    """
+    return value if is_int(value) else None
+
+
+def detail_parsable(text, asked):
+    """Whether `DetailReply` reads this reply to a chunk asking about `asked` at chunk level.
+
+    This mirrors the chunk-level decision of DetailReply.scala: `readRaw` (lines 422-434) and
+    the `Left` branches of `readChunk` (lines 668-692), which together decide whether a chunk
+    is read (lines 813-821). `DetailReply.session` reads the first try that passes it (lines
+    765-781), as the driver stops at the first reply this accepts. A reply is parsable when:
+
+    - the whole text is one JSON value, with only JSON whitespace around it, and no object in
+      it gives a key twice (`JawnParser(allowDuplicateKeys = false)`, lines 422 and 426); so
+      prose before or after, a code fence, an `r12` unit label and `NaN` are all refused;
+    - that value is an object (line 427);
+    - it holds no key but `units` (`DetailWire.ReplyKeys`, lines 669-672);
+    - it holds `units` (line 673), and `units` is an array (line 674);
+    - of the items that are objects naming an asked unit by an integer literal (lines
+      676-685), the units in order of first appearance follow the order of `asked` (lines
+      686-692).
+
+    Nothing below the chunk is judged: an item that names no asked unit, a unit given twice, a
+    unit item with another key or no `atoms`, and every atom refusal leave the reply accepted,
+    as they leave the chunk `Read` there (lines 694-713).
+
+    Numbers: an integer literal longer than an Int's is read as `_LongInteger`, not an int, as
+    Python would refuse it past 4300 digits where jawn reads it. A float literal is read by
+    `float` whatever its length, and an exponent too large for a double (`1e99999`) gives an
+    infinity, not an error; jawn reads both, and neither is a unit on either side.
+
+    Known limit: see the module's "Known limit".
+    """
+    try:
+        reply = json.loads(
+            text,
+            object_pairs_hook=_distinct_keys,
+            parse_constant=_refuse_constant,
+            parse_int=_integer,
+        )
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(reply, dict):
+        return False
+    if any(key not in DETAIL_REPLY_KEYS for key in reply):
+        return False
+    if "units" not in reply or not isinstance(reply["units"], list):
+        return False
+    position = {u: i for i, u in enumerate(asked)}
+    order, seen = [], set()
+    for item in reply["units"]:
+        u = _unit_number(item.get("u")) if isinstance(item, dict) else None
+        if u in position and u not in seen:
+            seen.add(u)
+            order.append(position[u])
+    return all(a < b for a, b in zip(order, order[1:]))
+
+
+def acceptance(index, chunk):
+    """The rule that decides whether a reply to this chunk is accepted, by the export's protocol.
+
+    A detail chunk's reply must be one `DetailReply` reads (`detail_parsable`); any other
+    export's, one the scene replay takes (`accepted`).
+    """
+    if detail(index):
+        return lambda text: detail_parsable(text, chunk[ASKED])
+    return accepted
 
 
 def finite(doc):
@@ -306,11 +457,14 @@ def exchange(model, system, prompt, cache_dir, version, turns):
     return record, not recorded
 
 
-def run_chunk(model, system, prompt, attempts, suffix, cache_dir, version, turns):
+def run_chunk(
+    model, system, prompt, attempts, suffix, cache_dir, version, turns, accept=accepted
+):
     """One prompt's tries, as the replay repeats them: (cache keys used, accepted, calls made).
 
-    Try 0 sends the prompt; try n sends it with the suffix for n. The first reply the replay
-    will accept ends the chunk. Nothing is kept but the cache records themselves.
+    Try 0 sends the prompt; try n sends it with the suffix for n. The first reply `accept`
+    takes ends the chunk; `acceptance` gives the rule for a chunk of an export. Nothing is kept
+    but the cache records themselves.
     """
     keys, calls = [], 0
     for attempt in range(attempts):
@@ -318,13 +472,15 @@ def run_chunk(model, system, prompt, attempts, suffix, cache_dir, version, turns
         record, called = exchange(model, system, asked, cache_dir, version, turns)
         keys.append(client.cache_key(model, system, asked))
         calls += called
-        if accepted(record["result"]):
+        if accept(record["result"]):
             return keys, True, calls
     return keys, False, calls
 
 
-def run(model, system, sessions, attempts, suffix, cache_dir, jobs):
+def run(index, sessions, attempts, suffix, cache_dir, jobs):
     """Every chunk's outcome, in the export's order, per session.
+
+    Each chunk's replies are judged by the rule for the export's protocol (`acceptance`).
 
     Chunks are taken one at a time until one has made a call, and only then several at once:
     the first reply shows which model the client answers as, so a client that answers as
@@ -334,28 +490,37 @@ def run(model, system, sessions, attempts, suffix, cache_dir, jobs):
     a chunk not yet started is never asked. The failure reported is a chunk's own, never the
     stopping of a later one, because results are read in the order the chunks were started.
     """
+    model, system = index["model"], index["system"]
     version, turns = Version(), Turns()
     failed = threading.Event()
-    prompts = [chunk["prompt"] for _, chunks in sessions for chunk in chunks]
+    every = [chunk for _, chunks in sessions for chunk in chunks]
 
-    def one(prompt):
+    def one(chunk):
         if failed.is_set():
             raise client.ProtocolFailure("the run stopped at another chunk's failure")
         try:
             return run_chunk(
-                model, system, prompt, attempts, suffix, cache_dir, version, turns
+                model,
+                system,
+                chunk["prompt"],
+                attempts,
+                suffix,
+                cache_dir,
+                version,
+                turns,
+                acceptance(index, chunk),
             )
         except BaseException:
             failed.set()
             raise
 
     outcomes = []
-    for prompt in prompts:
-        outcomes.append(one(prompt))
+    for chunk in every:
+        outcomes.append(one(chunk))
         if outcomes[-1][2]:
             break
     with ThreadPoolExecutor(jobs) as pool:
-        later = [pool.submit(one, prompt) for prompt in prompts[len(outcomes) :]]
+        later = [pool.submit(one, chunk) for chunk in every[len(outcomes) :]]
         outcomes += [future.result() for future in later]
     each = iter(outcomes)
     return [[next(each) for _ in chunks] for _, chunks in sessions]
@@ -446,7 +611,7 @@ def main(argv, environ=None):
         )
     try:
         os.makedirs(args.cache, exist_ok=True)
-        outcomes = run(model, system, sessions, attempts, suffix, args.cache, args.jobs)
+        outcomes = run(index, sessions, attempts, suffix, args.cache, args.jobs)
     except client.ProtocolFailure as error:
         return stop("failed", 1, error)
     except subprocess.TimeoutExpired:
