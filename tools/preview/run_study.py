@@ -307,9 +307,11 @@ def recorded_chunks(index, sessions, attempts, suffix, cache):
 
     None is a chunk with a reply the cache does not hold. This is the driver's own walk over a
     chunk's tries, its own keys and its own reading of a record and of a reply, with nothing
-    restated here. The driver asks for the client's version only when it is about to make a
-    call, so a version that refuses to be asked stops the walk at the first exchange that is
-    not recorded, before any client is started. No process can be started during the walk.
+    restated here: a reply is accepted by the driver's rule for the export's protocol
+    (`run_export.acceptance`), so a detail export is counted as the driver runs it. The driver
+    asks for the client's version only when it is about to make a call, so a version that
+    refuses to be asked stops the walk at the first exchange that is not recorded, before any
+    client is started. No process can be started during the walk.
     """
     with no_process():
         return walk(index, sessions, attempts, suffix, cache)
@@ -331,6 +333,7 @@ def walk(index, sessions, attempts, suffix, cache):
                     cache,
                     refuse_to_be_asked,
                     turns,
+                    driver.acceptance(index, chunk),
                 )
                 row.append((len(keys), accepted))
             except Unrecorded:

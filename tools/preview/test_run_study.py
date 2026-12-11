@@ -1073,7 +1073,9 @@ class MalformedPacks(Case):
         write_json(self.ws.cache / "stray.json", record)
 
     def refused_stray(self, why):
-        self.refused(f"the cache file stray.json is not a record the import takes: {why}")
+        self.refused(
+            f"the cache file stray.json is not a record the import takes: {why}"
+        )
 
     def test_a_cache_record_that_names_no_model_is_refused(self):
         self.stray(lambda record: record.pop("model"))
@@ -1109,8 +1111,10 @@ class MalformedPacks(Case):
 
     def test_a_cache_record_with_a_number_that_overflows_to_infinity_is_refused(self):
         self.stray(lambda record: record.update(seconds=0))
-        text = (self.ws.cache / "stray.json").read_text().replace(
-            '"seconds": 0', '"seconds": 1e400'
+        text = (
+            (self.ws.cache / "stray.json")
+            .read_text()
+            .replace('"seconds": 0', '"seconds": 1e400')
         )
         (self.ws.cache / "stray.json").write_text(text)
         self.refused_stray("it holds a number that is not finite")
@@ -1682,6 +1686,77 @@ class CommandLine(Case):
             "No real corpus has yet been run through it" in said,
         ]
         self.assertEqual(named, [True] * 3)
+
+
+class DetailExportCount(unittest.TestCase):
+    """The walk that counts recorded prompts judges a detail export's replies as the driver does.
+
+    The export is the committed one with its protocol named `detail-inventory/v1`; the replies
+    are invented stub records written straight into a cache. The walk is run in this process.
+    """
+
+    def setUp(self):
+        sys.path.insert(0, str(HERE))
+        self.addCleanup(sys.path.remove, str(HERE))
+        import run_study
+
+        self.run_study = run_study
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.export = os.path.join(work.name, "export")
+        self.cache = os.path.join(work.name, "cache")
+        shutil.copytree(FIXTURE / "export", self.export)
+        os.mkdir(self.cache)
+
+    def protocol(self, name):
+        path = os.path.join(self.export, "index.json")
+        write_json(path, dict(read_json(path), replyProtocol=name))
+
+    def record(self, index, prompt, attempt, text):
+        doc = {
+            "model": MODEL,
+            "cliVersion": "stub",
+            "systemSha": sha(index["system"]),
+            "promptSha": sha(asked(index, prompt, attempt)),
+            "seconds": 1.0,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+            "modelUsage": [MODEL],
+            "result": text,
+        }
+        write_json(os.path.join(self.cache, record_name(index, prompt, attempt)), doc)
+
+    def counts(self):
+        index, _, sessions = run_export.load_export(self.export)
+        attempts, suffix, _ = run_export.retry_rule(index)
+        found = self.run_study.recorded_chunks(
+            index, sessions, attempts, suffix, self.cache
+        )
+        return found[0]
+
+    def plant(self, second_try=True):
+        """Chunk 0 lawful; chunk 1 prose before its object, then lawful when retried."""
+        index = read_json(os.path.join(self.export, "index.json"))
+        doc = read_json(os.path.join(self.export, "session-0.json"))
+        first, second = (c["prompt"] for c in doc["chunks"])
+        both = json.dumps({"units": [{"u": 1, "atoms": []}, {"u": 2, "atoms": []}]})
+        third = json.dumps({"units": [{"u": 3, "atoms": []}]})
+        self.record(index, first, 0, both)
+        self.record(index, second, 0, "Here are the atoms:\n" + third)
+        if second_try:
+            self.record(index, second, 1, third)
+
+    def test_a_detail_export_counts_the_retry_the_driver_asks_for(self):
+        self.plant()
+        self.protocol(run_export.DETAIL_PROTOCOL)
+        self.assertEqual(self.counts(), [(1, True), (2, True)])
+        # The same cache under the scene protocol: the first reply is taken.
+        self.protocol("strict-chunked/v1")
+        self.assertEqual(self.counts(), [(1, True), (1, True)])
+
+    def test_a_detail_retry_not_recorded_is_a_missing_reply(self):
+        self.plant(second_try=False)
+        self.protocol(run_export.DETAIL_PROTOCOL)
+        self.assertEqual(self.counts(), [(1, True), None])
 
 
 if __name__ == "__main__":

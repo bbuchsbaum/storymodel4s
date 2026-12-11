@@ -729,6 +729,198 @@ class Retries(Driver):
         self.assertEqual(str(client.parse_json('{"a": NaN}')["a"]), "nan")
 
 
+DETAIL = {"replyProtocol": run_export.DETAIL_PROTOCOL}
+# A detail reply to a chunk asking about units 1 and 2, as `DetailReply` reads one whole.
+LAWFUL = json.dumps({"units": [{"u": 1, "atoms": []}, {"u": 2, "atoms": []}]})
+
+
+def _units(*items):
+    return json.dumps({"units": list(items)})
+
+
+# (case, reply text, Scala's choice of try, Scala's chunk verdict, Python's detail verdict).
+#
+# "Scala's choice of try" is `DetailReply.driverAccepts` (DetailReply.scala 423-424), with which
+# `DetailReply.session` picks the try it reads (line 768); it is `AgentReplay.parseReply`
+# (AgentReplay.scala 39-60) then a `units` array. `run_export.accepted` mirrors it.
+# "Scala's chunk verdict" is what DetailReply.scala 816-831 makes of that try when it is read:
+# `readRaw` (426-438) then the `Left` branches of `readChunk` (672-696). `detail_parsable`
+# mirrors it. The verdicts were derived by reading the Scala source; no Scala was run here.
+DETAIL_REPLIES = (
+    ("lawful reply", LAWFUL, True, "Read", True),
+    # parseReply parses from the first `{` to the last `}` (53-58); readRaw's strict parse
+    # fails, the whole text does not parse leniently, its braces do: SurroundingText (436-437).
+    ("prose before", "Here are the atoms:\n" + LAWFUL, True, "SurroundingText", False),
+    ("prose after", LAWFUL + "\nThat is all.", True, "SurroundingText", False),
+    # parseReply drops the fence (42-50); readRaw sees the fence as surrounding text.
+    ("code fence", "```json\n" + LAWFUL + "\n```", True, "SurroundingText", False),
+    # parseReply rewrites `r12` after a space to 12 (AgentReplay.scala 33-34, 52); no parse in
+    # readRaw reads it: NotJson (438).
+    ("r12 unit", '{"units": [{"u": r12, "atoms": []}]}', True, "NotJson", False),
+    # The lenient `io.circe.jawn.parse` (AgentReplay.scala 57) keeps one of the two; readRaw's
+    # parser refuses a key given twice at any depth (426, 430) and says so (435).
+    ("duplicate key", '{"units": [], "units": []}', True, "DuplicateKey", False),
+    (
+        "duplicate key in an atom",
+        '{"units": [{"u": 1, "atoms": [{"q": "a", "q": "b"}]}]}',
+        True,
+        "DuplicateKey",
+        False,
+    ),
+    (
+        "extra top-level key",
+        '{"units": [], "note": "x"}',
+        True,
+        "ExtraKey(note)",
+        False,
+    ),
+    # Not chosen: parseReply finds no object and the array has no `units`. Read, NotAnObject
+    # (431).
+    ("not an object", "[]", False, "NotAnObject", False),
+    ("not an object, naming units", '["units"]', False, "NotAnObject", False),
+    ("units missing", "{}", False, "UnitsMissing", False),
+    ("units not an array", '{"units": {}}', False, "UnitsNotArray", False),
+    # Every asked unit is then Omitted (701).
+    ("empty units", '{"units": []}', True, "Read", True),
+    ("invalid JSON", '{"units": [', False, "NotJson", False),
+    # jawn refuses the constant in both readers.
+    ("NaN", '{"units": [{"u": 1, "atoms": [], "c": NaN}]}', False, "NotJson", False),
+    (
+        "units out of the asked order",
+        _units({"u": 2, "atoms": []}, {"u": 1, "atoms": []}),
+        True,
+        "UnitsOutOfOrder(1, 2)",
+        False,
+    ),
+    # Below the chunk: these leave the chunk Read. `1.0` is not an integer literal
+    # (StudyReplay.strictInteger), so its item is a stray (684-685) and is not out of order;
+    # a unit outside the chunk is a stray too (687); a unit given twice is refused as a unit
+    # (702-703); an atom's refusal is the atom's (714).
+    (
+        "unit number 1.0 is no unit",
+        _units({"u": 2, "atoms": []}, {"u": 1.0, "atoms": []}),
+        True,
+        "Read",
+        True,
+    ),
+    (
+        "unit outside the chunk first",
+        _units({"u": 3, "atoms": []}, {"u": 1, "atoms": []}),
+        True,
+        "Read",
+        True,
+    ),
+    (
+        "unit number too large for an Int",
+        _units({"u": 2, "atoms": []}, {"u": 2**31 + 1, "atoms": []}),
+        True,
+        "Read",
+        True,
+    ),
+    (
+        "unit given twice",
+        _units({"u": 1, "atoms": []}, {"u": 1, "atoms": []}),
+        True,
+        "Read",
+        True,
+    ),
+    ("atom refused", _units({"u": 1, "atoms": [{"q": "nowhere"}]}), True, "Read", True),
+    # jawn, like Python's reader, allows JSON whitespace around the value.
+    ("whitespace around", "\n  " + LAWFUL + "\n", True, "Read", True),
+)
+
+
+class DetailProtocol(Driver):
+    """A `detail-inventory/v1` export is driven by `DetailReply`'s chunk-level reading.
+
+    The table `DETAIL_REPLIES` gives, for each reply shape, the Scala verdicts derived by
+    reading DetailReply.scala and AgentReplay.scala (cited row by row there), and the Python
+    ones asserted here.
+
+    Where they disagree. In every row where Scala's choice of try is True and its chunk
+    verdict is a refusal (prose before or after, a code fence, an `r12` unit, a duplicate
+    key, an extra top-level key, units out of order) the driver now asks again, while
+    `DetailReply.session` (line 768) still reads the earlier try, because it picks the try
+    with `driverAccepts`, and refuses it. No session is refused for it: `detail_parsable`
+    accepts only replies `driverAccepts` accepts, so every try Scala reads was recorded. The
+    retry is wasted until line 768 picks the try with the chunk-level reading instead. That is
+    a Scala change, outside this module.
+    """
+
+    def test_each_reply_shape_gets_the_verdicts_the_scala_reader_gives_it(self):
+        for case, text, chosen, chunk, parsable in DETAIL_REPLIES:
+            with self.subTest(case):
+                self.assertEqual(run_export.detail_parsable(text, [1, 2]), parsable)
+                self.assertEqual(run_export.accepted(text), chosen)
+                # The Python detail verdict is the Scala chunk verdict.
+                self.assertEqual(parsable, chunk == "Read")
+                # Never accepted where Scala would not pick the try: else the replay would need
+                # a try the driver never asked for.
+                self.assertTrue(chosen or not parsable)
+
+    def test_the_asked_units_are_the_chunks_in_the_sessions_order(self):
+        doc = {"units": [{"u": 1}, {"u": 3}, {"u": 2}, {"u": 4}]}
+        self.assertEqual(run_export.asked_units(doc, {"lo": 2, "hi": 3}, "s"), [3, 2])
+        # In that order, 3 before 2 is in order and 2 before 3 is not.
+        self.assertTrue(run_export.detail_parsable(_units({"u": 3}, {"u": 2}), [3, 2]))
+        self.assertFalse(run_export.detail_parsable(_units({"u": 2}, {"u": 3}), [3, 2]))
+
+    def test_a_detail_session_without_numbered_units_is_refused_and_a_scene_one_is_not(
+        self,
+    ):
+        name = os.path.join(self.export, "sessions/p02_recall.json")
+        with open(name, encoding="utf-8") as handle:
+            doc = json.load(handle)
+        doc["units"][0]["u"] = "1"
+        write_json(name, doc)
+        # A scene export does not read its units here.
+        run_export.load_export(self.export)
+        index_path = os.path.join(self.export, "index.json")
+        with open(index_path, encoding="utf-8") as handle:
+            index = json.load(handle)
+        write_json(index_path, dict(index, **DETAIL))
+        with self.assertRaisesRegex(
+            run_export.ExportError, "p02_recall.json is malformed"
+        ):
+            run_export.load_export(self.export)
+
+    def test_a_reply_the_detail_reader_refuses_is_asked_for_again_and_a_scene_one_is_not(
+        self,
+    ):
+        first = self.prompts[0]
+        refused = (
+            "Here are the atoms:\n" + LAWFUL,
+            '{"units": [{"u": r1, "atoms": []}, {"u": r2, "atoms": []}]}',
+            LAWFUL.replace("{", '{"model": "x", ', 1),
+        )
+        for text in refused:
+            for changes, tries in ((DETAIL, 2), ({}, 1)):
+                with self.subTest(text=text[:30], protocol=changes):
+                    where = tempfile.mkdtemp(dir=self.dir.name)
+                    self.export = os.path.join(where, "export")
+                    self.cache = os.path.join(where, "cache")
+                    write_export(self.export, index_changes=changes)
+                    self.stub({first: text, retry(first, 1): LAWFUL})
+                    code, _, _, doc = self.receipt()
+                    self.assertEqual(code, 0)
+                    chunk = doc["sessions"][0]["chunks"][0]
+                    self.assertEqual(
+                        (chunk["attempts"], chunk["accepted"]), (tries, True)
+                    )
+
+    def test_a_detail_chunk_whose_every_reply_is_refused_has_failed(self):
+        self.export = os.path.join(self.dir.name, "detail")
+        self.prompts = write_export(self.export, index_changes=DETAIL)
+        first = self.prompts[0]
+        prose = "Atoms:\n" + LAWFUL
+        self.stub({first: prose, retry(first, 1): prose, retry(first, 2): prose})
+        code, _, err, doc = self.receipt()
+        self.assertEqual(code, 0)
+        chunk = doc["sessions"][0]["chunks"][0]
+        self.assertEqual((chunk["attempts"], chunk["accepted"]), (3, False))
+        self.assertIn("p01_recall chunk 0 (units 1-2): no reply parsed in 3 tries", err)
+
+
 class Resume(Driver):
     def test_a_second_run_starts_the_client_not_once(self):
         first, second, third = self.prompts
