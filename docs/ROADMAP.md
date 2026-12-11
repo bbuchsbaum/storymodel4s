@@ -38,6 +38,8 @@ milestone 3.** The durations are estimates made on 2026-12-10, not commitments; 
    FilmFestival, inspects every assignment and reproduces the saved analysis offline. This is
    the preview's usability delivery. The project is developed solo (owner, 2026-12-11), so the
    owner is the tester; any undocumented step the owner needs counts as a failure.
+   Mapping accuracy work runs beside it ([plan](plans/2026-12-11-mapping-accuracy-plan.md)); a
+   frozen challenger that beats the incumbent replaces it in the packs before the owner's run.
 2. **Detail layer on two studies** (about 3-4 weeks). DL1-DL4 fields are in the bundle for
    Sherlock and FilmFestival, and an independent reader recomputes the [contract][contract]'s
    three views from the saved artifacts.
