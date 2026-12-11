@@ -16,8 +16,9 @@ file came from. A result on it shows that the software runs, not that a mapping 
 
 ## Install
 
-- **A JDK**, 17 or newer. The repository's own checks use JDK 25. Every run needs it, because
-  sbt runs the Scala commands.
+- **A JDK**, 17 or newer. Hosted CI uses JDK 17 and 21. Every run needs it, because sbt runs
+  the Scala commands. The repository's `.jvmopts` gives sbt `-Xmx6g`, so leave it that much
+  memory.
 - **sbt**, any launcher. It reads `project/build.properties` and fetches sbt 1.12.14 itself.
 - **Python 3**, 3.10 or newer. The tools use the standard library only.
 - **git**, to clone.
@@ -98,7 +99,7 @@ described at the top of
 [`tools/agentmapping/bundle_table.py`](../../tools/agentmapping/bundle_table.py). To read one
 bundle unit by unit:
 
-```sh
+```sh quickstart
 python3 tools/agentmapping/read_bundle.py "$work/run/bundles/demo02_recall.bundle.json" --unit 4
 ```
 
@@ -140,11 +141,28 @@ repository.
 This path makes model calls through the `claude` client on your subscription. It needs the
 client installed and logged in.
 
-1. Prepare an export from your transcripts, timed source and parts file with `agentStudyPrepare`,
-   as [Prepare ordinary recall transcripts](ordinary-transcripts.md) describes. The manifest's
-   `model` is the model every call asks for. Name it as the client reports it: a reply is recorded
-   only when the client reports exactly that model, and the first call is made alone, so a
-   mismatch costs one call.
+Choose a private directory for the study's files, outside the repository, and set `study` to
+its absolute path, with no spaces in it. For example:
+
+```sh
+study="$HOME/studies/my-study"
+mkdir -p "$study"
+```
+
+1. Prepare the export into `$study/export` (it must not exist yet) from your transcripts, timed
+   source and parts file with `agentStudyPrepare`, as
+   [Prepare ordinary recall transcripts](ordinary-transcripts.md) describes. From the repository
+   root:
+
+   ```sh
+   prepare=storymodel4s.pipeline.agentmapping.agentStudyPrepare
+   sbt "pipeline/runMain $prepare SOURCE.csv PARTS.json MANIFEST.json $study/export"
+   ```
+
+   Replace `SOURCE.csv`, `PARTS.json` and `MANIFEST.json` with your files' absolute paths. The
+   manifest's `model` is the model every call asks for. Name it as the client reports it: a
+   reply is recorded only when the client reports exactly that model, and the first call is made
+   alone, so a mismatch costs one call.
 2. Make a pack with an empty reply directory. Prompts without a recording are counted, not
    refused:
 
@@ -160,7 +178,11 @@ client installed and logged in.
    python3 tools/preview/run_study.py "$study/pack" "$study/run"
    ```
 
-4. Verify the saved run, offline, as in step 4 above.
+4. Verify the saved run, offline:
+
+   ```sh
+   python3 tools/preview/run_study.py "$study/pack" --verify "$study/run"
+   ```
 
 The command refuses to start while `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`,
 `CLAUDE_CODE_USE_BEDROCK` or `CLAUDE_CODE_USE_VERTEX` is set, because calls would then not use
@@ -173,8 +195,10 @@ live path is tested only with a stub client. Expect to be among its first users.
 ### Cost and run time
 
 - **Calls.** One call per chunk of `chunkSize` units, per session. A reply that does not parse is
-  asked for again, up to the export's `attempts` (3 in an export `agentStudyPrepare` writes). A
-  call the client itself fails is retried twice, after 10 and 20 seconds. `--jobs N` sets how many
+  asked for again, up to the export's `attempts` (3 in an export `agentStudyPrepare` writes).
+  Inside each of those, the client is started up to three times: after a call that reports an
+  error or exits nonzero it waits 10, 20 and then 30 seconds, the wait after the last failure
+  included, and a reply that is not JSON is tried again with no wait. `--jobs N` sets how many
   chunks are asked at once (default 4).
 - **Size of a call.** Every prompt holds the whole source dictionary and the whole transcript, so
   a study's tokens grow with the number of chunks times the size of the source and transcript. A
@@ -267,4 +291,7 @@ Each message below is printed by the tools themselves.
 
 The fenced blocks marked `sh quickstart` above are run verbatim, in order, in one shell, by
 [`tools/test_preview_quickstart.py`](../../tools/test_preview_quickstart.py). Run
-`python3 tools/test_preview_quickstart.py` before changing them; it needs a JDK and sbt.
+`python3 tools/test_preview_quickstart.py` before changing them; it needs a JDK and sbt, and the
+tracked files must match HEAD. Only that command is a passing gate: it exits 1 if any test is
+skipped. `python3 -m unittest tools/test_preview_quickstart.py` skips the run with sbt unless
+`STORYMODEL4S_QUICKSTART=1` is set, and a unittest run counts only when it reports `skipped=0`.

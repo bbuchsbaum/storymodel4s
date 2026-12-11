@@ -21,9 +21,12 @@ Tradition:     None; no oral-tradition or community material.
 Replies:       cache/*.json are hand-written stub replies, not model output; no model and no
                client was run. Each record says so in its cliVersion and note fields, and
                records zero seconds and zero tokens. The answers are in write_stub_replies.py.
-Admitted by:   PENDING: an independent reviewer, checked against the SHA-256 listed below.
+Admitted by:   independent cold reviewer (fresh-context Claude agent), 2026-12-10, checked against
+               the 15 SHA-256 listed below, at commit c1cd552fe56ca7b649dd1929c7858cebfbc7034a.
 
-Files, each followed by its SHA-256:
+Files, each followed by its SHA-256. The first 15 are the admitted ones. The hash of
+write_stub_replies.py, which holds the stub answers and no story text, was added to this
+record after admission:
 export/index.json
     sha256 0e381a6f30c6097d060c317e7b9a70c5f69ef3d27d456d782501a3782789ce06
 export/manifest.json
@@ -54,3 +57,5 @@ cache/d4d2cbe3cad93eba6f1962e91e7c715e33b2c267834e84a05b71584d95a7c4ae.json
     sha256 ac27013bd134662197b28446622de9170bad64058576912e5f8933e5cb024ccc
 cache/f795e85e3951e64b2f78fffe3adba57743242f5300b92bb01cd013d3b7d432c7.json
     sha256 c56b85b2dd25701de81b217d3aa3e470f377485775fb095900f29abdf31b9e07
+write_stub_replies.py
+    sha256 e8deaab1da9ab1cc17f001167b8097520518ead3359a7dcd6c823fb0dbd20d3b
