@@ -624,17 +624,17 @@ class OfflineWithEveryReplyRecorded(Scenario):
         log = (self.ws.out / "sbt.log").read_text()
         self.assertEqual(log, f"{SBT_MARKER}\n{SBT_MARKER}\n")
 
-    def test_it_prints_the_packs_counts_first(self):
-        self.assertEqual(
-            self.done.stdout.splitlines()[0],
+    def test_it_prints_the_counts_where_the_log_is_and_what_it_made_and_no_more(self):
+        said = re.sub(r"after [0-9.]+ s", "after N s", self.done.stdout)
+        expected = [
             f"pack: sessions=1 prompts=2 recorded=2 missing=0 model={MODEL}",
-        )
-
-    def test_it_prints_what_it_made_last(self):
-        self.assertEqual(
-            self.done.stdout.splitlines()[-1],
+            "sbt: importing the cache and building bundles, sessions=1",
+            f"sbt: log {self.ws.partial / 'sbt.log'}",
+            "sbt: exit 0 after N s",
+            "table: rows=3 unresolved=0",
             f"done: bundles=1 rows=3 calls=0 offline=yes out={self.ws.out}",
-        )
+        ]
+        self.assertEqual(said.splitlines(), expected)
 
     def test_it_prints_how_long_sbt_took(self):
         took = [line for line in self.done.stdout.splitlines() if "after" in line]

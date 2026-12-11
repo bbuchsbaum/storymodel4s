@@ -57,9 +57,12 @@ the model and provider; the export's identity (the SHA-256 of its `index.json`, 
 the run and how many model calls the run made (0 when offline); the exchanges the replay
 reads, and each retried and each failed chunk; per session its bundle's file name and SHA-256;
 the table's row count, its unresolved rows by problem and its SHA-256; and the repository's
-commit. The commit is read from git and never asserted: in a checkout with no git metadata,
-such as a `git archive` export, `repository.commit` is null and `repository.state` is `no-git`.
-The receipt holds no time of day and no duration, so two runs of one pack differ only in
+commit. The commit is read from git and never asserted. `repository.state` is `git` when git
+names this checkout's commit, and `repository.dirty` then says whether the working tree
+differs from it. In a checkout with no git metadata, such as a `git archive` export, the
+commit is null and the state is `no-git`; where the metadata is there and git cannot name
+this directory's commit, the commit is null and the state is `git-unreadable`. The receipt
+holds no time of day and no duration, so two runs of one pack in one checkout differ only in
 `offline`, `recordedBefore`, `missingBefore` and `modelCalls`.
 
 Nothing this command prints, and nothing in the receipt, holds prompt, reply or unit text:
@@ -96,9 +99,10 @@ sbt:
   `NoWorkTreeException`). The command refuses there. Run it from a normal clone or from a
   `git archive` export, or name an sbt that does work with `--sbt`.
 - `--sbt CMD` runs the executable CMD in place of `sbt` and skips the checks of the checkout.
-- The first sbt start in a checkout compiles the library, which takes minutes, and resolves
-  its dependencies: Maven artifacts, and the pinned grakern revision, which sbt clones unless
-  `STORYMODEL4S_GRAKERN_BUILD` names a local checkout (see AGENTS.md, "Overrides").
+- The first sbt start in a checkout compiles the library, and it resolves the build's
+  dependencies: Maven artifacts, and the pinned grakern revision, which sbt clones unless
+  `STORYMODEL4S_GRAKERN_BUILD` names a local checkout (see AGENTS.md, "Overrides"). Once
+  those are on the machine a run needs no network. The command prints how long sbt took.
 """
 
 import argparse
@@ -487,7 +491,8 @@ def build(args, state):
     recordings, bundles = os.path.join(work, "recordings"), os.path.join(stage, BUNDLES)
     log = os.path.join(stage, LOG)
     checkout = repository()
-    say(f"sbt: importing the cache and bundling {len(sessions)} sessions (log: {log})")
+    say(f"sbt: importing the cache and building bundles, sessions={len(sessions)}")
+    say(f"sbt: log {log}")
     status, seconds = run_sbt(
         program, sbt_commands(cache, recordings, export, bundles), log
     )
