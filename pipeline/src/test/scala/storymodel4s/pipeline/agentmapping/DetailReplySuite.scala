@@ -51,7 +51,7 @@ class DetailReplySuite extends FunSuite:
     "unit one went home",
     "unit two said hi and went home, I think",
     "the box fell and the box rolled",
-    "the star 🌟 shone",
+    "the star \uD83C\uDF1F shone",
     "went home went home",
     "the cat sat",
     "unit seven waved",
@@ -73,7 +73,11 @@ class DetailReplySuite extends FunSuite:
     "unit twenty-three sat",
     "unit twenty-four sat",
     "unit twenty-five rested",
-    "unit twenty-six rested"
+    "unit twenty-six rested",
+    "aardvarks ran",
+    "I, I went home",
+    "the- the dog ran",
+    "went home went home, then sat"
   )
   private val numbers: Vector[Int] = texts.indices.toVector.map(101 + _)
 
@@ -138,11 +142,14 @@ class DetailReplySuite extends FunSuite:
       // A JSON escape of the high half of the emoji's surrogate pair, alone.
       "{\"q\":\"star \\ud83c\",\"kind\":\"perceptual\",\"address\":\"target\"," +
         "\"discourse\":\"content\"}",
-      atom("the star", "participant", "target", "content"),
+      atom("the\u00a0star", "participant", "target", "content"),
       atom("the  star", "participant", "target", "content"),
       """{"q":"the\tstar","kind":"participant","address":"target","discourse":"content"}""",
       atom("shone", "event", "target", "content"),
-      atom("star 🌟", "perceptual", "target", "content")
+      // The low half of the emoji's pair, then the words after it: a quote that starts inside.
+      "{\"q\":\"\\udf1f shone\",\"kind\":\"event\",\"address\":\"target\"," +
+        "\"discourse\":\"evaluation\"}",
+      atom("star \uD83C\uDF1F", "perceptual", "target", "content")
     )
   )
 
@@ -199,7 +206,19 @@ class DetailReplySuite extends FunSuite:
     Vector("sorry", chunk9),
     Vector(chunk10),
     Vector("""{"units":[{"u":123,"atoms":[],"u":123},{"u":124,"atoms":[]}]}"""),
-    Vector("""{"units":[{"u":125},{"u":126,"atoms":{}}]}""")
+    Vector("""{"units":[{"u":125},{"u":126,"atoms":{}}]}"""),
+    Vector(
+      reply(
+        unit(127, atom("ran", "event", "target", "repetition", of(127, "a"))),
+        unit(128, atom("I went home", "event", "target", "repetition", of(128, "I")))
+      )
+    ),
+    Vector(
+      reply(
+        unit(129, atom("the dog ran", "event", "target", "repetition", of(129, "the"))),
+        unit(130, atom("then sat", "event", "target", "repetition", of(105, "went home")))
+      )
+    )
   )
 
   /** A scene study export of the invented recall, then its detail export with two units per chunk,
@@ -483,6 +502,21 @@ class DetailReplySuite extends FunSuite:
     )
     assertEquals(admitted(106).size, 2)
 
+  test("a quote that starts inside a surrogate pair is refused"):
+    assertEquals(refused(104)(6), List(AtomRefusal.QuoteSplitsSurrogate))
+
+  test("an immediate repeat is found by whole words, across punctuation"):
+    assertEquals(refused(128)(0), List(AtomRefusal.ImmediateRepeatAtUnitStart))
+    assertEquals(refused(129)(0), List(AtomRefusal.ImmediateRepeatAtUnitStart))
+
+  test("letters inside a word are not a repeated word"):
+    // "aardvarks ran" does not open with the word "a"; the quote is simply found four times.
+    assertEquals(refused(127)(0), List(AtomRefusal.OfQuoteFoundSeveral(4)))
+
+  test("a repeat at the start of the atom's unit does not explain an of in another unit"):
+    // Unit 130 opens with "went home went home", but the of names unit 105.
+    assertEquals(refused(130)(0), List(AtomRefusal.OfQuoteFoundSeveral(2)))
+
   test("an immediate repeat at a unit's start has its own reason"):
     assertEquals(refused(105)(0), List(AtomRefusal.ImmediateRepeatAtUnitStart))
     // Control: the same failure in a unit that does not open with a repeat keeps its reason.
@@ -572,7 +606,7 @@ class DetailReplySuite extends FunSuite:
     val counts = reading.atomRefusals
     assertEquals(counts.get("QuoteNotFound"), Some(4))
     assertEquals(counts.get("DuplicateQuoteAndKind"), Some(2))
-    assertEquals(counts.get("ImmediateRepeatAtUnitStart"), Some(1))
+    assertEquals(counts.get("ImmediateRepeatAtUnitStart"), Some(3))
     assertEquals(counts.get("Admission.RepetitionOfOwnSupport"), Some(1))
     assertEquals(
       counts.values.sum,
@@ -585,7 +619,7 @@ class DetailReplySuite extends FunSuite:
     )
     assertEquals(
       reading.outcomes,
-      Map("answered" -> 5, "partial" -> 4, "omitted" -> 1, "unparsable" -> 16)
+      Map("answered" -> 5, "partial" -> 8, "omitted" -> 1, "unparsable" -> 16)
     )
 
   test("the inventory files the answered units only"):
@@ -635,6 +669,21 @@ class DetailReplySuite extends FunSuite:
       refusedWith(_.mapObject(_.add("chunkLine", str("Units {lo} to {hi}.")))),
       Left(ExportRefusal.ParameterDiffers("chunkLine"))
     )
+    assertEquals(
+      refusedWith(_.mapObject(_.add("retrySuffix", str("\nRetry ({attempt})")))),
+      Left(ExportRefusal.ParameterDiffers("retrySuffix"))
+    )
+    assertEquals(
+      refusedWith(_.mapObject(_.add("unitLine", str("({u}) {text}")))),
+      Left(ExportRefusal.ParameterDiffers("unitLine"))
+    )
+
+  test("an export that allows another number of tries is refused"):
+    val result = withExport { (detail, recordings) =>
+      rewriteIndex(detail)(_.mapObject(_.add("attempts", Json.fromInt(2))))
+      DetailReply.read(detail, recordings, provider)
+    }
+    assertEquals(result, Left(ExportRefusal.AttemptsDiffer(2)))
 
   test("a recorded prompt this build would not render is refused"):
     val result = withExport { (detail, recordings) =>

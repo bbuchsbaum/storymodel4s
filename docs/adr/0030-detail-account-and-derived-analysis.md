@@ -197,8 +197,10 @@ Rejected: routing such an atom to `MemoryAddress.Discourse`, which would erase i
 (5) `target` names the session's target episode, derived from participant, session and units
 hash, since a detail export records no source; `other`, `extended` and `repeated` name one
 unidentified episode per mention, derived from segmentation, unit, scope and span. Equal ids
-are the only sameness claimed. Rejected: one shared episode per scope, which would assert that
-unrelated mentions are one episode.
+are the only sameness claimed; unequal target ids do not mean different episodes, since two
+sessions recalling one film get unequal ids until the export records the source (follow-up
+filed). Rejected: one shared episode per scope, which would assert that unrelated mentions are
+one episode.
 
 The [synthetic rescore](../design/detail-coding/synthetic-worked-example.md) illustrates two
 analyses of one unchanged detail account. It is a policy witness, not a human coding result.

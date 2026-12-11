@@ -39,7 +39,10 @@ import storymodel4s.recall.{
   * episode's address, and the atom's own `DetailDiscourse` carries the function.
   */
 object DetailTokens:
-  /** What an address token says, before any episode is named. */
+  /** What an address token says, before any episode is named.
+    *
+    * Why: the four episode tokens name no episode, so the token cannot yet be a `MemoryAddress`.
+    */
   enum WireAddress:
     case Episode(scope: EpisodeScope)
     case Personal(kind: PersonalKnowledgeKind)
@@ -47,7 +50,10 @@ object DetailTokens:
     case Telling
     case Unresolved
 
-  /** What a discourse token says, before a repetition's earlier words are found. */
+  /** What a discourse token says, before a repetition's earlier words are found.
+    *
+    * Why: `repetition` needs the earlier words, so the token cannot yet be a `DetailDiscourse`.
+    */
   enum WireDiscourse:
     case Content
     case Function(function: InterviewDiscourseFunction)
@@ -142,6 +148,11 @@ object DetailReply:
     /** A replay parameter frozen under the recipe differs: `unitLine`, `chunkLine`, `retrySuffix`.
       */
     case ParameterDiffers(field: String)
+
+    /** The export allows another number of tries than the recipe's `DetailStudy.Attempts`. The
+      * number decides which try is read and when a chunk has none, so it decides what is admitted.
+      */
+    case AttemptsDiffer(found: Int)
     case SessionUnreadable(session: String, reason: String)
     case PromptsInvalid(session: String, failure: StudyReplay.Failure)
 
@@ -160,7 +171,10 @@ object DetailReply:
       */
     case InventoryRefused(session: String, reasons: NonEmptyChain[DetailRefusal])
 
-  /** Why the accepted try of a chunk was refused whole. */
+  /** Why the accepted try of a chunk was refused whole.
+    *
+    * Why: a caller must tell apart the ways a whole reply breaks the contract, and count each.
+    */
   enum ChunkRefusal:
     /** This reader finds no JSON in the reply, though the driver's reader did (it rewrites `r12`
       * labels and strips a code fence).
@@ -180,7 +194,11 @@ object DetailReply:
     /** Asked unit `later` is given before asked unit `earlier`. */
     case UnitsOutOfOrder(earlier: Int, later: Int)
 
-  /** What became of one chunk. */
+  /** What became of one chunk.
+    *
+    * Why: "no try was accepted" and "the accepted try was refused here" are different findings,
+    * and the second measures how often the driver's reader and this one disagree.
+    */
   enum ChunkOutcome:
     /** No try gave a reply the driver accepts; `tries` were made. */
     case NoAcceptedTry(tries: Int)
@@ -191,7 +209,10 @@ object DetailReply:
     /** Try `attempt` (0-based) was read. */
     case Read(attempt: Int)
 
-  /** An item of `units` that answers no asked unit. It changes no unit's outcome. */
+  /** An item of `units` that answers no asked unit. It changes no unit's outcome.
+    *
+    * Why: such an item is evidence about the producer, not about any unit, so it is counted apart.
+    */
   enum StrayItem:
     case NotAnObject
     case UnitKeyInvalid
@@ -199,14 +220,21 @@ object DetailReply:
     /** The item names a unit this chunk did not ask about. */
     case NotAsked(unit: Int)
 
-  /** Why the item for an asked unit was refused whole. */
+  /** Why the item for an asked unit was refused whole.
+    *
+    * Why: a unit-level refusal leaves the unit unparsable, and its reason must be countable.
+    */
   enum UnitRefusal:
     case GivenTwice(items: Int)
     case ExtraKey(key: String)
     case AtomsMissing
     case AtomsNotArray
 
-  /** Why one atom was refused. */
+  /** Why one atom was refused.
+    *
+    * Why: every producer value is admitted or refused with a reason a caller can count (design
+    * contract 12), so that, for example, tabs and no-break spaces show up as numbers.
+    */
   enum AtomRefusal:
     case NotAnObject
     case MissingKey(key: String)
@@ -244,10 +272,11 @@ object DetailReply:
     case OfQuoteFoundSeveral(count: Int)
     case OfQuoteSplitsSurrogate
 
-    /** The atom's unit opens with words said again at once ("A A", "A B A B C"), and its `of` names
-      * those words in that unit and fails. Under the contract such a repeat has no lawful `of`: the
-      * earlier words occur twice, or a quote long enough to occur once runs into the repeat.
-      * Counted apart so that a real run measures how often it happens.
+    /** The atom's unit opens with whole words said again at once ("A A", "A B A B C", "I, I"),
+      * and its `of` names exactly those words in that unit, which occur there twice. Under the
+      * contract such a repeat has no lawful `of`: the earlier words occur twice, and a quote long
+      * enough to occur once runs into the repeat. Counted apart so that a real run measures how
+      * often it happens.
       */
     case ImmediateRepeatAtUnitStart
 
@@ -259,16 +288,28 @@ object DetailReply:
     /** The recall factory refused the atom. */
     case Admission(reason: DetailRefusal)
 
-  /** One refused atom: its position in its unit's `atoms`, and every reason found. */
+  /** One refused atom: its position in its unit's `atoms`, and every reason found.
+    *
+    * Why: independent checks accumulate, so one atom may have several reasons; the position ties
+    * them to the reply without keeping its text.
+    */
   final case class RefusedAtom(index: Int, reasons: NonEmptyChain[AtomRefusal])
 
-  /** Why an asked unit has no read answer. */
+  /** Why an asked unit has no read answer.
+    *
+    * Why: an unparsable unit says nothing about its details, and the level of the failure says
+    * whether the whole chunk or only this unit's item was at fault.
+    */
   enum Unreadable:
     case NoAcceptedTry
     case Chunk(reason: ChunkRefusal)
     case Unit(reason: UnitRefusal)
 
-  /** What the replies established for one asked unit. */
+  /** What the replies established for one asked unit.
+    *
+    * Why: answered, partial, omitted and unparsable are different states, and none may be read as
+    * another (design contract 7): an omitted unit is not a unit with no details.
+    */
   enum UnitOutcome:
     /** Every atom was admitted; possibly none was given. */
     case Answered(atoms: Vector[RecallDetailAtom])
@@ -280,10 +321,16 @@ object DetailReply:
     case Omitted
     case Unparsable(why: Unreadable)
 
-  /** One asked unit: its number as the export gives it, its recall identifier and its outcome. */
+  /** One asked unit: its number as the export gives it, its recall identifier and its outcome.
+    *
+    * Why: the wire number is the export's own, so both it and the recall identifier are kept.
+    */
   final case class UnitReading(u: Int, unit: RecallUnitId, outcome: UnitOutcome)
 
-  /** One chunk: the tries made, what became of it, and the items that answered no asked unit. */
+  /** One chunk: the tries made, what became of it, and the items that answered no asked unit.
+    *
+    * Why: the receipt of a chunk is where retries, mismatches and stray items are counted.
+    */
   final case class ChunkReading(
       chunk: Int,
       lo: Int,
@@ -294,6 +341,10 @@ object DetailReply:
   )
 
   /** One session read and admitted.
+    *
+    * Why: one value holds everything a reading established, so that a report can be built from it.
+    * It is a report value, not a boundary: it can be constructed freely, and only the atoms and the
+    * inventory it holds carry the recall factories' guarantees.
     *
     * `inventory` files the answered units only. A partial unit is not inventoried, because an
     * inventory's unit holds all of its atoms and a partial unit's refused atoms are missing; its
@@ -403,6 +454,8 @@ object DetailReply:
       val hits = Iterator
         .iterate(unit.text.indexOf(quote))(at => unit.text.indexOf(quote, at + 1))
         .takeWhile(_ >= 0)
+        // A quote occurs at most once at each offset, so the search ends even for an empty one.
+        .take(unit.text.length + 1)
         .toVector
       hits match
         case Vector(at) =>
@@ -418,16 +471,18 @@ object DetailReply:
         case Vector() => Located.NotFound
         case several  => Located.Several(several.size)
 
-  /** True when `text` opens with some words said again at once, and `quote` lies within the two
-    * sayings: "A A" or "A B A B C", with any whitespace between.
+  /** True when `text` opens with `quote` as whole words and, after only whitespace or
+    * punctuation, says the same words again: "A A", "A B A B C", "I, I went", "the- the dog". A
+    * word character is a letter or a digit; "aardvarks" does not open with the word "a".
     */
   private def opensWithRepeat(text: String, quote: String): Boolean =
-    (1 to text.length / 2).exists { n =>
-      val first = text.substring(0, n)
-      val rest = text.substring(n)
-      val gap = rest.takeWhile(_.isWhitespace).length
-      first.exists(!_.isWhitespace) && rest.startsWith(first, gap) &&
-      text.substring(0, n + gap + n).contains(quote)
+    def word(c: Char): Boolean = c.isLetterOrDigit
+    def wholeAt(at: Int): Boolean =
+      text.startsWith(quote, at) && (at + quote.length == text.length ||
+        !word(text(at + quote.length)) || !word(quote.last))
+    quote.exists(word) && word(quote.head) && wholeAt(0) && {
+      val gap = text.drop(quote.length).takeWhile(!word(_)).length
+      gap > 0 && wholeAt(quote.length + gap)
     }
 
   /** An atom whose keys and string values are all present and lawful. */
@@ -511,17 +566,13 @@ object DetailReply:
       fields("q").flatMap(_.asString).filter(_ => sameUnit)
     }
 
-  /** Refusals that, for an `of` in the atom's own unit, an immediate repeat at the unit's start
-    * explains.
+  /** The refusal that an immediate repeat at the unit's start explains. The repeated words occur
+    * at least twice in the unit (`opensWithRepeat`), so an `of` that names exactly them is always
+    * found several times; no factory refusal can arise from it.
     */
   private def explainedByRepeat(reason: AtomRefusal): Boolean = reason match
     case AtomRefusal.OfQuoteFoundSeveral(_) => true
-    case AtomRefusal.Admission(
-          DetailRefusal.RepetitionOfOwnSupport(_, _) |
-          DetailRefusal.RepetitionTargetNotEarlier(_, _)
-        ) =>
-      true
-    case _ => false
+    case _                                  => false
 
   private def admitAtom(ctx: Context, unit: Shown, raw: RawAtom) =
     val located: ValidatedNec[AtomRefusal, TextSpan] = locate(unit, raw.q) match
@@ -681,6 +732,11 @@ object DetailReply:
       )
       found = Checksum.ofText(index.system).hex
       _ <- Either.cond(found == pinned, (), ExportRefusal.SystemDiffers(found))
+      _ <- Either.cond(
+        index.attempts == DetailStudy.Attempts,
+        (),
+        ExportRefusal.AttemptsDiffer(index.attempts)
+      )
       _ <- Vector(
         "unitLine" -> (index.unitLine == DetailStudy.UnitLine),
         "chunkLine" -> (index.chunkLine == DetailStudy.ChunkLine),
@@ -703,7 +759,7 @@ object DetailReply:
     def suffix(n: Int): String =
       if n == 0 then "" else index.retrySuffix.replace("{attempt}", n.toString)
     def attempt(ci: Int, prompt: String, n: Int): Either[ExportRefusal, (Option[String], Int)] =
-      if n == index.attempts then Right(None -> n)
+      if n == DetailStudy.Attempts then Right(None -> n)
       else
         serve(prompt + suffix(n)) match
           case Left(ExchangeFailure.RecordingMissing(_)) =>
