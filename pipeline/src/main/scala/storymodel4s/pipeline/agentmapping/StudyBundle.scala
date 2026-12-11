@@ -85,7 +85,7 @@ object StudyBundle:
   /** One unit's row from what the replay established. */
   def row(
       view: TimedSourceView,
-      protocol: StudyReplay.ReplyProtocol,
+      protocol: StudyReplay.ReplyProtocol.Scene,
       unit: StudyReplay.RecallUnit,
       unitId: String,
       reply: StudyReplay.UnitReply,
@@ -197,6 +197,15 @@ object StudyBundle:
       s"$u\t$kind\t$held\n"
     }.mkString)
 
+  /** A protocol name a mapping bundle may carry. A name this build does not know is kept as it was
+    * recorded; a known protocol must be one whose replies are scene judgements, because a bundle's
+    * records and policies are about scenes.
+    */
+  private def sceneProtocolName(protocolName: String): Either[String, Unit] =
+    StudyReplay.ReplyProtocol.named(protocolName) match
+      case None        => Right(())
+      case Some(known) => StudyReplay.ReplyProtocol.scene(known).left.map(_.message).map(_ => ())
+
   /** Both judgements' checked records for one session's rows, each bound to its stated answers. */
   def records(
       condition: RecordedCondition,
@@ -206,10 +215,8 @@ object StudyBundle:
       producer: AgentMappingRecord.Producer,
       rows: Vector[Row]
   ): Either[String, Map[String, MappingResult]] =
-    StudyExport
-      .rendered(condition)
-      .left
-      .map(_.message)
+    sceneProtocolName(protocolName)
+      .flatMap(_ => StudyExport.rendered(condition).left.map(_.message))
       .flatMap { rendered =>
         Either
           .cond(
@@ -440,6 +447,7 @@ object StudyBundle:
         "the producer's rendering is not the bundle's producer condition"
       )
       protocol <- p.get[String]("protocol").left.map(_ => "no protocol")
+      _ <- sceneProtocolName(protocol)
       _ <- Either.cond(
         p.downField("execution").focus == expected.execution.map(_.json) &&
           expected.execution.forall(profile =>
