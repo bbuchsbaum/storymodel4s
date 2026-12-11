@@ -50,6 +50,12 @@ client wrote to its standard error: a client error is described by its exit stat
 `is_error` flag and the reply's length. A refusal before any call exits 2 and a failure
 during the run exits 1, each with one line saying why; a chunk that failed every try is a
 result, not a failure of the run. Replies recorded before a failure stay in the cache.
+
+Known limit: a detail reply nested very deeply raises `RecursionError` in Python's JSON reader
+(measured between 115,625 and 116,406 levels with Python 3.14.7 on the owner's machine; the
+depth depends on the interpreter and its stack) and is refused by `detail_parsable`, while
+jawn, which `DetailReply` uses, may read it. The driver then asks again where the reader
+would have read the earlier try. No depth bound is built for this.
 """
 
 import argparse
@@ -220,6 +226,27 @@ def _refuse_constant(name):
     raise _Unreadable(f"{name} is not JSON")
 
 
+class _LongInteger:
+    """An integer literal of more than INT_DIGITS digits, kept unread.
+
+    Python refuses to read an integer literal longer than `sys.get_int_max_str_digits()` (4300
+    digits by default) and jawn reads it. No such literal fits an Int, so on both sides it names
+    no unit: Scala's `strictInteger` and `isValidInt` make its item a stray. It is not an `int`,
+    so every check here treats it as one.
+    """
+
+
+# The most digits an Int literal can have (2147483647); a longer literal is never a unit.
+INT_DIGITS = 10
+
+
+def _integer(literal):
+    """`parse_int` for a detail reply: an int, or `_LongInteger` for a literal too long for one."""
+    if len(literal.lstrip("-")) > INT_DIGITS:
+        return _LongInteger()
+    return int(literal)
+
+
 def _unit_number(value):
     """A unit number as `StudyReplay.strictInteger` reads it, or None.
 
@@ -253,12 +280,19 @@ def detail_parsable(text, asked):
     unit item with another key or no `atoms`, and every atom refusal leave the reply accepted,
     as they leave the chunk `Read` there (lines 694-713).
 
-    Where the readers could differ this is the stricter: Python's recursion limit refuses a
-    deeply nested reply that jawn may read.
+    Numbers: an integer literal longer than an Int's is read as `_LongInteger`, not an int, as
+    Python would refuse it past 4300 digits where jawn reads it. A float literal is read by
+    `float` whatever its length, and an exponent too large for a double (`1e99999`) gives an
+    infinity, not an error; jawn reads both, and neither is a unit on either side.
+
+    Known limit: see the module's "Known limit".
     """
     try:
         reply = json.loads(
-            text, object_pairs_hook=_distinct_keys, parse_constant=_refuse_constant
+            text,
+            object_pairs_hook=_distinct_keys,
+            parse_constant=_refuse_constant,
+            parse_int=_integer,
         )
     except (ValueError, RecursionError):
         return False

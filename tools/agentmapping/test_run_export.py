@@ -734,6 +734,10 @@ DETAIL = {"replyProtocol": run_export.DETAIL_PROTOCOL}
 LAWFUL = json.dumps({"units": [{"u": 1, "atoms": []}, {"u": 2, "atoms": []}]})
 
 
+# An integer literal one digit past Python's default limit on reading one.
+LONG = "9" * 4301
+
+
 def _units(*items):
     return json.dumps({"units": list(items)})
 
@@ -827,6 +831,31 @@ DETAIL_REPLIES = (
         True,
     ),
     ("atom refused", _units({"u": 1, "atoms": [{"q": "nowhere"}]}), True, "Read", True),
+    # An integer literal past Python's 4300-digit limit: jawn reads it, and as a `u` it is a
+    # stray (680-681). The scene rule's Python reader refuses it, though `parseReply` reads it.
+    (
+        "atom value of 4301 digits",
+        '{"units": [{"u": 1, "atoms": [{"q": ' + LONG + "}]}]}",
+        False,
+        "Read",
+        True,
+    ),
+    (
+        "unit number of 4301 digits",
+        '{"units": [{"u": 2, "atoms": []}, {"u": ' + LONG + ', "atoms": []}]}',
+        False,
+        "Read",
+        True,
+    ),
+    # An exponent too large for a double: jawn reads it as a decimal, Python as an infinity;
+    # as a `u` it is not an integer literal, so a stray (680-681).
+    (
+        "unit number 1e99999",
+        '{"units": [{"u": 2, "atoms": []}, {"u": 1e99999, "atoms": []}]}',
+        True,
+        "Read",
+        True,
+    ),
     # jawn, like Python's reader, allows JSON whitespace around the value.
     ("whitespace around", "\n  " + LAWFUL + "\n", True, "Read", True),
 )
@@ -850,8 +879,6 @@ class DetailProtocol(Driver):
                 self.assertEqual(run_export.accepted(text), chosen)
                 # The Python detail verdict is the Scala chunk verdict.
                 self.assertEqual(parsable, chunk == "Read")
-                # The detail rule is the stricter of the two.
-                self.assertTrue(chosen or not parsable)
 
     def test_the_asked_units_are_the_chunks_in_the_sessions_order(self):
         doc = {"units": [{"u": 1}, {"u": 3}, {"u": 2}, {"u": 4}]}
