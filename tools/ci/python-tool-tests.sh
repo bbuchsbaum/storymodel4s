@@ -30,7 +30,7 @@ python="${PYTHON:-python3}"
 if [ "$#" -gt 0 ]; then
   dirs=("$@")
 else
-  dirs=(tools/ci tools/agentmapping tools/filmfestival)
+  dirs=(tools/ci tools/agentmapping tools/filmfestival tools/preview)
 fi
 
 # The one line unittest_dir.py writes. Anything else in the file, or nothing, is "no totals".

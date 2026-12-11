@@ -580,12 +580,14 @@ private[agentmapping] def agentStudyRecordsOr(refuse: String => Nothing)(
       doc.hcursor.downField("judgements").focus.fold("")(_.noSpaces)
   )
 
-/** CLI: `agentStudyBundle SOURCE_CSV PARTS_JSON EXPORT_DIR RECORDINGS_DIR PROVIDER OUTPUT_DIR`.
+/** CLI: `agentStudyBundle SOURCE_CSV PARTS_JSON EXPORT_DIR RECORDINGS_DIR PROVIDER OUTPUT_DIR
+  * [DETAIL_EXPORT]`.
   *
   * Replays every participant-session of an exported study, with no model client, and writes one
-  * bundle per participant-session (see `StudyBundle`). Each bundle is read back and re-checked
-  * before the command reports. Bundles hold source text and unit ids; keep the output outside the
-  * repository.
+  * bundle per participant-session (see `StudyBundle`). With `DETAIL_EXPORT`, a detail export of the
+  * same study whose replies are in the same recordings, each bundle also carries its session's
+  * detail block (see `DetailBundle`). Each bundle is read back and re-checked before the command
+  * reports. Bundles hold source text and unit ids; keep the output outside the repository.
   */
 @main def agentStudyBundle(
     sourceCsv: String,
@@ -593,8 +595,15 @@ private[agentmapping] def agentStudyRecordsOr(refuse: String => Nothing)(
     exportDir: String,
     recordingsDir: String,
     provider: String,
-    outputDir: String
+    outputDir: String,
+    detailExport: String*
 ): scala.Unit =
+  if detailExport.size > 1 then
+    System.err.println(
+      "usage: agentStudyBundle SOURCE_CSV PARTS_JSON EXPORT_DIR RECORDINGS_DIR PROVIDER " +
+        "OUTPUT_DIR [DETAIL_EXPORT]"
+    )
+    sys.exit(2)
   val count = StudyExecution
     .legacy(
       Path.of(sourceCsv),
@@ -602,7 +611,8 @@ private[agentmapping] def agentStudyRecordsOr(refuse: String => Nothing)(
       Path.of(exportDir),
       Path.of(recordingsDir),
       provider,
-      Path.of(outputDir)
+      Path.of(outputDir),
+      detailExport.headOption.map(Path.of(_))
     )
     .fold(
       reason => { System.err.println(s"refused: $reason"); sys.exit(2) },

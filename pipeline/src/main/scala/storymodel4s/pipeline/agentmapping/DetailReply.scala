@@ -436,7 +436,7 @@ object DetailReply:
   /** One unit of the session as the reader needs it: the export's number, the recall identifier,
     * the text as the export gave it, and the offset of its first code unit in the transcript.
     */
-  final private case class Shown(u: Int, id: RecallUnitId, text: String, start: Int)
+  final private[agentmapping] case class Shown(u: Int, id: RecallUnitId, text: String, start: Int)
 
   /** Where a quote lies in a unit, or why it lies nowhere. */
   private enum Located:
@@ -518,7 +518,7 @@ object DetailReply:
   ): ValidatedNec[AtomRefusal, A] = table.get(value).toValidNec(unknown(value))
 
   /** The admission context of one session. */
-  final private class Context(
+  final private[agentmapping] class Context(
       val recall: RecallInventory,
       val target: EpisodeId,
       val shown: Map[Int, Shown]
@@ -639,7 +639,7 @@ object DetailReply:
     }
 
   /** Every atom of one unit's item, admitted or refused. */
-  private def admitUnit(ctx: Context, unit: Shown, atoms: Vector[Json]): UnitOutcome =
+  private[agentmapping] def admitUnit(ctx: Context, unit: Shown, atoms: Vector[Json]): UnitOutcome =
     val shaped = atoms.map(shape)
     val duplicated: Set[Int] = shaped.zipWithIndex
       .collect { case (Validated.Valid(raw), i) => (raw.q, raw.kind) -> i }

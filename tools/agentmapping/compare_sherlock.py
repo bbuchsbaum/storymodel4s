@@ -21,19 +21,12 @@ import sys
 
 import read_bundle
 import study_bundle
+from compare_bundles import sha256_file
 
 
 FIELDS = ("narrative", "referent")
 EXTRAS = (("alternatives", "alts"), ("rows", "rows"), ("confidence", "conf"))
 MAX_DIAGNOSTICS = 20
-
-
-def sha256_file(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def load_legacy_directory(directory):
