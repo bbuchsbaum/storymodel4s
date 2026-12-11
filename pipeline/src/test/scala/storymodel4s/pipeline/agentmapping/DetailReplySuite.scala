@@ -77,7 +77,9 @@ class DetailReplySuite extends FunSuite:
     "aardvarks ran",
     "I, I went home",
     "the- the dog ran",
-    "went home went home, then sat"
+    "went home went home, then sat",
+    "ant, ants ran",
+    "unit thirty-two rested"
   )
   private val numbers: Vector[Int] = texts.indices.toVector.map(101 + _)
 
@@ -218,7 +220,8 @@ class DetailReplySuite extends FunSuite:
         unit(129, atom("the dog ran", "event", "target", "repetition", of(129, "the"))),
         unit(130, atom("then sat", "event", "target", "repetition", of(105, "went home")))
       )
-    )
+    ),
+    Vector(reply(unit(131, atom("ran", "event", "target", "repetition", of(131, "ant"))), unit(132)))
   )
 
   /** A scene study export of the invented recall, then its detail export with two units per chunk,
@@ -512,6 +515,8 @@ class DetailReplySuite extends FunSuite:
   test("letters inside a word are not a repeated word"):
     // "aardvarks ran" does not open with the word "a"; the quote is simply found four times.
     assertEquals(refused(127)(0), List(AtomRefusal.OfQuoteFoundSeveral(4)))
+    // "ant, ants" says "ant" once as a word and once inside "ants": no repeat.
+    assertEquals(refused(131)(0), List(AtomRefusal.OfQuoteFoundSeveral(2)))
 
   test("a repeat at the start of the atom's unit does not explain an of in another unit"):
     // Unit 130 opens with "went home went home", but the of names unit 105.
@@ -619,7 +624,7 @@ class DetailReplySuite extends FunSuite:
     )
     assertEquals(
       reading.outcomes,
-      Map("answered" -> 5, "partial" -> 8, "omitted" -> 1, "unparsable" -> 16)
+      Map("answered" -> 6, "partial" -> 9, "omitted" -> 1, "unparsable" -> 16)
     )
 
   test("the inventory files the answered units only"):
