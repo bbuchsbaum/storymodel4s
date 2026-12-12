@@ -6,6 +6,7 @@ ablations have separate reports and are never candidates.
 """
 from collections import Counter, defaultdict
 from itertools import groupby
+import csv
 import json
 import os
 from pathlib import Path
@@ -738,15 +739,23 @@ def evaluate(root):
             report["repeat_filmfestival"], _ = measure(study, repeat, path)
     people = {s: sorted(inputs.tuning(s)) for s in score.STUDIES}
     report["transfer"] = score.transfer(rows, people, list(ff_gold.FILMS))
+    report["counts"] = score.count_rows(rows)
     return report
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: crossfilm.py NEW_REPORT.json")
+    if len(sys.argv) not in (2, 3):
+        sys.exit("usage: crossfilm.py NEW_REPORT.json [NEW_COUNTS.csv]")
     os.umask(0o077)
     result = evaluate(inputs.ROOT)
     ac.write_new(Path(sys.argv[1]), result)
+    if len(sys.argv) == 3:
+        with Path(sys.argv[2]).open("x", encoding="utf-8", newline="") as out:
+            writer = csv.DictWriter(
+                out, fieldnames=list(result["counts"][0]), lineterminator="\n"
+            )
+            writer.writeheader()
+            writer.writerows(result["counts"])
     print(
         json.dumps(
             dict(

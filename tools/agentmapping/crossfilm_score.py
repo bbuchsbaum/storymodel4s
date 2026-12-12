@@ -110,6 +110,36 @@ def distribution(cells):
     }
 
 
+def count_rows(rows):
+    """Sufficient statistics for every omission, without text, unit IDs or named people.
+
+    A person's cells stay together. Assign anonymous numbers independently within
+    each study by sorting the observed count vectors, independent of roster order.
+    """
+    counts = []
+    for study, group in grouped(rows, lambda r: r.study).items():
+        people = []
+        for own in grouped(group, lambda r: r.person).values():
+            cells = []
+            for film, cell in grouped(own, lambda r: r.film).items():
+                values = dict(
+                    film=film,
+                    units=len(cell),
+                    incumbent=sum(r.hits[BASE] for r in cell),
+                )
+                for p in VARIANTS:
+                    values[p + "_fixed"] = sum(r.delta(p) > 0 for r in cell)
+                    values[p + "_broke"] = sum(r.delta(p) < 0 for r in cell)
+                    if p != "first":
+                        values[p + "_reads"] = sum(p in r.second for r in cell)
+                cells.append(values)
+            people.append(cells)
+        people.sort(key=lambda cells: [tuple(c.values()) for c in cells])
+        for i, cells in enumerate(people, 1):
+            counts.extend(dict(study=study, person=i, **c) for c in cells)
+    return counts
+
+
 def transfer(rows, people, films):
     """Omit labels, never source candidates. Keep every session of a person together."""
     if set(people) != set(STUDIES) or not films or len(set(films)) != len(films):

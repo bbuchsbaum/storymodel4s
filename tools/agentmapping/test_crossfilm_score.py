@@ -127,6 +127,28 @@ class Comparison(unittest.TestCase):
 
 
 class Transfer(unittest.TestCase):
+    def test_count_receipt_omits_names_without_splitting_people(self):
+        rows = fixture()
+        rows[0] = replace(
+            rows[0],
+            hits=dict(incumbent=True, first=False, uncertain=True, full=False),
+            second=frozenset({"full"}),
+        )
+        original = s.count_rows(rows)
+        renamed = [
+            replace(r, person={"a": "zulu", "b": "alpha"}[r.person])
+            for r in reversed(rows)
+        ]
+        self.assertEqual(original, s.count_rows(renamed))
+        self.assertEqual(len(original), 10)
+        self.assertEqual({r["person"] for r in original}, {1, 2})
+        self.assertEqual(sum(r["full_broke"] for r in original), 1)
+        self.assertEqual(sum(r["first_fixed"] for r in original), 9)
+        self.assertEqual(sum(r["full_reads"] for r in original), 1)
+        self.assertTrue(
+            all("position" not in r and "session" not in r for r in original)
+        )
+
     def test_tie_prefers_fewer_reads_then_order(self):
         rows = fixture()
         self.assertEqual(screen(rows)["candidate_for_review"], "first")
