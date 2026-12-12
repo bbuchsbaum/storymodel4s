@@ -187,6 +187,37 @@ class SherlockAccuracy(unittest.TestCase):
         self.assertIn("side: tuning", out.getvalue())
         self.assertEqual(json.loads(output.read_text())["cohort"]["side"], "tuning")
 
+    def test_checking_file_stays_closed_in_tuning_score_and_comparison(self):
+        directory = self.f.run("inc", INCUMBENT)
+        checking = self.f.cohort_doc["split"]["checking"][0]
+        (pathlib.Path(directory) / f"{NAMES[checking]}.json").write_text("{")
+        for command in ("score", "compare-runs"):
+            report = self.f.root / f"{command}.json"
+            args = [
+                command,
+                "--cohort",
+                self.f.cohort,
+                "--support",
+                self.f.support,
+                "--gold",
+                self.f.gold,
+                "--spans",
+                str(self.f.spans),
+                "--rule",
+                self.f.rule,
+                "--output",
+                str(report),
+                directory,
+            ]
+            if command == "compare-runs":
+                args.append(directory)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(compare_sherlock.main(args), 0)
+            self.assertNotIn(
+                checking,
+                json.loads(report.read_text())["measures"]["exact"]["by_participant"],
+            )
+
     def test_span_identity_even_when_position_matches(self):
         path = self.f.spans / f"recall-map-{NAMES['NN03']}.tsv"
         path.write_text(path.read_text().replace("abc123:u0", "def456:u0"))

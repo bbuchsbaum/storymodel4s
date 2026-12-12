@@ -119,6 +119,22 @@ class Accuracy(Base):
         )
         self.assertEqual([r["participant"] for r in result], ["p1"])
 
+    def test_oracle_bound_weights_every_participant_even_if_no_targets(self):
+        from ff_tuning_bounds import bounds
+
+        records, _ = self.records(
+            [doc("p1", "run-01", P1), doc("p3", "run-01", {1: scene(6)})],
+            {"p1": ["run-01"], "p3": ["run-01"]},
+        )
+        k = ("p1", "run-01", 1)
+        self.assertEqual(
+            bounds(records, {k}, {k: {3}})["max_mean_gain_points"], 16.6667
+        )
+        self.assertEqual(bounds(records, {k}, {k: {4}})["reachable"], 0)
+        self.assertEqual(
+            bounds(records, {k, ("p3", "run-01", 1)})["max_mean_gain_points"], 66.6667
+        )
+
     def records(self, docs, expected, ranking="confidence"):
         named = {f"{d['participant']}_{d['session']}.json": d for d in docs}
         return ff_score.accuracy_records(

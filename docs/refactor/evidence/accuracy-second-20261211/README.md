@@ -40,3 +40,28 @@ applying each threshold to the omitted person gave 616/728 with 19 corrections a
 five regressions. The small gap between the two readers does not establish superiority.
 Neither was adopted. The B system prompt SHA-256 is
 `9f3f539559f4ed520afdb32e2384e1816a80f778a8f8accb9444359482b7d8aa`.
+
+## FilmFestival transfer ceiling on the saved tuning run
+
+The same duration cutoff cannot deliver a one-point participant-average gain on this
+saved first-session run. Only 36 of 1,483 scored utterances last at least 20 seconds
+by the supplied end minus start times. Only six of those are wrong across three people.
+Fixing all six while preserving every correct answer gains at most **0.4323 points**.
+This bound is specific to these saved predictions and timings. It does not bound a new
+incumbent run. FilmFestival utterance endpoints differ from Sherlock word-onset spans.
+
+A second reader below raw confidence 0.8 would reach 631 scored utterances, with 161
+of the 207 errors and 470 correct answers at risk. The mapper's narrative alternatives
+contain a correct referent on 127 of these errors. Adding the immediate valid neighbours
+of the predicted referent in its film raises that number to 141. Even perfect selection
+from this expanded set could gain at most 9.86 participant-average points. This is a
+ceiling, not a prediction. A FilmFestival trial should ask for the specific referent
+and retain the original answer when the evidence does not distinguish the alternatives.
+
+For each participant, divide the number of reachable errors by all that person's eligible
+units. Average the eight fractions, including zeros. This is the maximum gain if every
+reachable error is corrected with no regressions. No new FilmFestival calls were made.
+
+Reproduce with `python3 -I tools/filmfestival/ff_tuning_bounds.py "$SM_DATA"`.
+The saved 2026-11-09 Opus manifest SHA-256 is
+`2a8d61166a9e414b4d5474f758cc0c4babb2de07544de66a3aa4e6e0df77c047`.
