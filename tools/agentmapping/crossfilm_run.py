@@ -98,6 +98,16 @@ def check_requests(doc):
 
 def items(text):
     """Mirror Scala's whole-object parser. Never rewrite quoted row identifiers."""
+    # Accept one complete Markdown code block, with no commentary on either side.
+    # Split on LF in both languages. In particular U+2028 inside a quote is data.
+    text = text.strip(" \t\r\n")
+    lines = text.split("\n")
+    if (
+        len(lines) >= 3
+        and lines[0].rstrip("\r") in ("```", "```json")
+        and lines[-1] == "```"
+    ):
+        text = "\n".join(lines[1:-1])
     try:
         obj = parse(text)
     except (ValueError, RecursionError):
@@ -125,6 +135,21 @@ def check_record(record, model, system, prompt, binding):
         raise ERROR("recording does not match its request")
 
 
+def reserve(cache, name):
+    """Durable before launch. No repeated resumption can reset the transport limit."""
+    folder = cache / "attempts"
+    folder.mkdir(exist_ok=True)
+    for i in range(3):
+        path = folder / f"{name}.{i}.start"
+        if not path.exists():
+            with path.open("x", encoding="utf-8") as fp:
+                fp.write(str(time.time_ns()) + "\n")
+                fp.flush()
+                os.fsync(fp.fileno())
+            return i
+    raise ERROR("transport attempts exhausted for this request")
+
+
 def request(doc, job, cache, version=None):
     model, system, binding = doc["model"], doc["system"], job["binding"]
     results = []
@@ -136,7 +161,10 @@ def request(doc, job, cache, version=None):
             if version is None:
                 raise ERROR(f"missing recording {name}")
 
+            prior = reserve(cache, name)
+
             def bind(record):
+                record["previousAttempts"] = prior
                 record["binding"] = binding
 
             client.call(
@@ -144,6 +172,16 @@ def request(doc, job, cache, version=None):
             )
         record = read(path)
         check_record(record, model, system, prompt, binding)
+        prior = record.get("previousAttempts")
+        if prior is not None:
+            history = {p.name for p in (cache / "attempts").glob(f"{name}.*.start")}
+            if (
+                isinstance(prior, bool)
+                or not isinstance(prior, int)
+                or not 0 <= prior < 3
+                or history != {f"{name}.{i}.start" for i in range(prior + 1)}
+            ):
+                raise ERROR("attempt ledger differs from the recording")
         results.append((name, record))
         parsed = items(record["result"])
         if parsed is not None:
@@ -162,8 +200,8 @@ def accounting(records):
             else None
         )
 
-    return {
-        "calls": len(records),
+    failed = sum(r.get("previousAttempts", 0) for r in records)
+    known = {
         "client_seconds": round(sum(r["seconds"] for r in records), 3),
         **{
             k: measure(k)
@@ -174,6 +212,14 @@ def accounting(records):
                 "cache_read_input_tokens",
             )
         },
+    }
+    return {
+        "calls": len(records) + failed,
+        "recorded": len(records),
+        "prior_transport_failures": failed,
+        "usage_complete": failed == 0 and None not in known.values(),
+        **{k: None if failed else v for k, v in known.items()},
+        **({"successful_calls_only": known} if failed else {}),
     }
 
 
@@ -223,6 +269,14 @@ def run(path, cache, *, live=False, resume=False, jobs=1):
             raise
     records = [r for _, rs in all_results for _, r in rs]
     names = {name for _, rs in all_results for name, _ in rs}
+    starts = {p.name.split(".")[0] for p in (cache / "attempts").glob("*.start")}
+    if starts != {
+        name
+        for _, rs in all_results
+        for name, record in rs
+        if "previousAttempts" in record
+    }:
+        raise ERROR("orphan or missing invocation ledger")
     if {p.stem for p in cache.glob("*.json")} != names:
         raise ERROR("unexpected recording in pass cache")
     return {

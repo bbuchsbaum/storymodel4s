@@ -129,3 +129,42 @@ class Transport(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(studies.ac.AccuracyError, "unexpected"):
                     studies.manifest(study)
+
+    def test_fences_are_not_permission_to_extract_embedded_json(self):
+        raw = '```json\r\n{"units":[{"u":1,"quote":"r17 😀"}]}\r\n```\n'
+        self.assertEqual(r.items(raw), [{"u": 1, "quote": "r17 😀"}])
+        self.assertIsNone(r.items("x" + raw))
+        self.assertIsNone(r.items(raw + "x"))
+        self.assertIsNone(r.items(raw + raw))
+
+    def test_timeout_survives_resume_and_cost_is_explicitly_incomplete(self):
+        with patch.object(r.client, "cli_version", return_value="stub"), patch.dict(
+            r.os.environ, {}, clear=True
+        ), patch.object(
+            r.client.subprocess,
+            "run",
+            side_effect=[
+                subprocess.TimeoutExpired(["test"], 1),
+                self.reply('{"units":[]}'),
+            ],
+        ):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                r.run(self.path, self.cache, live=True)
+            resumed = r.run(self.path, self.cache, live=True, resume=True)
+            self.assertEqual(resumed["calls"], 2)
+            self.assertEqual(resumed["prior_transport_failures"], 1)
+            self.assertFalse(resumed["usage_complete"])
+            self.assertIsNone(resumed["input_tokens"])
+            self.assertEqual(resumed["successful_calls_only"]["input_tokens"], 10)
+            self.assertEqual(r.run(self.path, self.cache)["calls"], 2)
+
+    def test_transport_limit_does_not_reset_on_resume(self):
+        with patch.object(r.client, "cli_version", return_value="stub"), patch.dict(
+            r.os.environ, {}, clear=True
+        ), patch.object(r.client.subprocess, "run", side_effect=TimeoutError) as f:
+            for i in range(3):
+                with self.assertRaises(TimeoutError):
+                    r.run(self.path, self.cache, live=True, resume=i > 0)
+            with self.assertRaisesRegex(r.ERROR, "attempts exhausted"):
+                r.run(self.path, self.cache, live=True, resume=True)
+            self.assertEqual(f.call_count, 3)

@@ -138,3 +138,11 @@ class CrossFilmSuite extends FunSuite:
         )
       case _ => fail("lost independent field")
     assertEquals(inventory.plan(us, 0, UnitReply.Omitted).resolve(Full, None)._1, UnitReply.Omitted)
+
+  test("admit exactly one fenced object and preserve quote bytes"):
+    val body = """{"units":[{"u":1,"quote":"r17 😀"}]}"""
+    val fenced = "```json\r\n" + body + "\r\n```\n"
+    assertEquals(CrossFilmStudy.items(fenced), Some(Vector(json("""{"u":1,"quote":"r17 😀"}"""))))
+    assertEquals(CrossFilmStudy.items("x" + fenced), None)
+    assertEquals(CrossFilmStudy.items(fenced + "x"), None)
+    assertEquals(CrossFilmStudy.items("""{"units":[],"units":[]}"""), None)

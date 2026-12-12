@@ -129,6 +129,20 @@ private[agentmapping] object CrossFilmStudy:
     )
     new CrossFilmInput(view, source, model, size, sessions, sha(raw), sourceHash)
 
+  // A single fenced JSON response is a presentation variant. No surrounding commentary,
+  // extraction of substrings or rewriting of quoted row identifiers is permitted.
+  def items(raw: String): Option[Vector[Json]] =
+    val whitespace = Set(' ', '\r', '\n', '\t')
+    val text = raw.dropWhile(whitespace).reverse.dropWhile(whitespace).reverse
+    val lines = text.split("\n", -1)
+    val body =
+      if lines.length >= 3 && Set("```", "```json")(
+          lines.head.stripSuffix("\r")
+        ) && lines.last == "```"
+      then lines.slice(1, lines.length - 1).mkString("\n")
+      else text
+    parser.parse(body).toOption.flatMap(_.hcursor.get[Vector[Json]]("units").toOption)
+
   private def suffix(n: Int): String =
     if n == 0 then "" else s"\n\nReply with strictly valid JSON only (attempt $n)."
 
@@ -165,8 +179,7 @@ private[agentmapping] object CrossFilmStudy:
           "recording does not match the requested session, prompt or model"
         )
         val text = string(record, "result")
-        accepted =
-          parser.parse(text).toOption.flatMap(_.hcursor.get[Vector[Json]]("units").toOption)
+        accepted = CrossFilmStudy.items(text)
         used = used :+ Json.obj(
           "key" -> str(key(i)),
           "resultSha256" -> str(sha(text)),
