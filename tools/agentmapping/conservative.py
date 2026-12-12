@@ -32,15 +32,17 @@ these two different scenes in this one target? Return the opening action and the
 later action in order of narration, with the source row for each. The first action
 must start the retelling here, allowing fillers. Copy a short prefix of the target
 starting at character zero through that action, then a separate, later, unique
-phrase for the other action. Each quote must include the action itself. A change of
+phrase for the other action. Inside each quote, also copy the shortest verb phrase
+that states the action in the action field. Fillers cannot serve as action evidence. A change of
 setting alone, a recap of a single action, an aside or a contextual inference fails.
 move is "advance" or "revisit". If both actions are not clear, answer null.
 
 referent: Which scene does this unit specifically describe? Find an explicit detail
 that fits one scene and RULES OUT the other. Name the conflicting feature (action,
 actor, object, outcome, state or dialogue). Cite a matching row in one scene and a
-row showing an incompatible fact in its rival. Explain the contradiction in one short
-sentence. Missing information in a sparse annotation is not a contradiction. If the
+row showing an incompatible fact in its rival. For each source excerpt copy a short
+literal value from within it for the conflicting feature. Use also_fits=false only if
+the detail rules out the rival. Omitted details are not contradictions. If the
 speaker could mean both, only names a film, or just matches the setting, answer null.
 
 Every quote must be an exact contiguous substring of the original, including case
@@ -49,10 +51,10 @@ For source give exact distinctive words copied from one row's text or aligned
 dialogue. Do not cite titles, summaries or context. Use the row number as an integer.
 Return only one JSON object, one item for the supplied target u. Use null for fields
 without a pair or sufficient evidence. Shape with placeholder numbers and strings:
-{"units":[{"u":1,"narrative":{"opening":{"quote":"...","row":4,"source":"..."},
-"later":{"quote":"...","row":9,"source":"..."},"move":"advance"},
-"referent":{"quote":"...","match":{"row":4,"source":"..."},
-"excluded":{"row":9,"source":"..."},"feature":"action","why":"..."}}]}
+{"units":[{"u":1,"narrative":{"opening":{"quote":"...","action":"...","row":4,"source":"..."},
+"later":{"quote":"...","action":"...","row":9,"source":"..."},"move":"advance"},
+"referent":{"quote":"...","match":{"row":4,"source":"...","value":"..."},
+"excluded":{"row":9,"source":"...","value":"..."},"feature":"action","also_fits":false}}]}
 """
 SYSTEM = {"propose": PROPOSE + COMMON, "challenge": CHALLENGE + COMMON}
 
@@ -178,6 +180,31 @@ def cite(case, pair, citation):
     return None
 
 
+def anchored(item, source, key):
+    """Refuse filler alone, even if the reader supplies a longer surrounding quote."""
+    phrase = item.get(key)
+    if not words(phrase) or phrase not in item[source]:
+        return None
+    if set(normalized(phrase).split()) <= {
+        "ah",
+        "and",
+        "er",
+        "hmm",
+        "like",
+        "oh",
+        "ok",
+        "okay",
+        "so",
+        "then",
+        "uh",
+        "um",
+        "well",
+        "yeah",
+    }:
+        return None
+    return phrase
+
+
 def interpret(case, field, answer):
     """A mechanically valid verdict can support either side. Semantics remain model judgements."""
     if answer is None:
@@ -213,14 +240,26 @@ def interpret(case, field, answer):
             return dict(reason="unverified-order")
         if normalized(x["quote"]) == normalized(y["quote"]):
             return dict(reason="repeated-phrase")
-        evidence = dict(opening=first, later=later, move=answer["move"])
+        actions = [anchored(item, "quote", "action") for item in (x, y)]
+        if not all(actions) or normalized(actions[0]) == normalized(actions[1]):
+            return dict(reason="no-distinct-actions")
+        evidence = dict(
+            opening=first, later=later, move=answer["move"], actions=actions
+        )
     else:
         quote = locate(case.text, answer.get("quote"))
         if not quote:
             return dict(reason="unverified-detail")
-        if answer.get("feature") not in FEATURES or not words(answer.get("why")):
+        values = [anchored(item, "source", "value") for item in (x, y)]
+        if (
+            set(answer) != {"quote", "feature", "match", "excluded", "also_fits"}
+            or answer.get("feature") not in FEATURES
+            or answer.get("also_fits") is not False
+            or not all(values)
+            or normalized(values[0]) == normalized(values[1])
+        ):
             return dict(reason="no-conflict")
-        evidence = dict(quote=quote, feature=answer["feature"], why=answer["why"])
+        evidence = dict(quote=quote, feature=answer["feature"], values=values)
     return dict(
         reason="supports-change" if a["scene"] == pair[1] else "supports-current",
         winner=a,

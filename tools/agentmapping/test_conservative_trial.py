@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import conservative_trial as t
+import conservative_score as score
 from test_conservative import row, sample, response
 
 d = t.driver
@@ -136,3 +137,16 @@ class Trial(unittest.TestCase):
             "propose",
         )
         self.assertEqual(a, b)
+
+    def test_incomplete_cache_blocks_scoring_before_the_first_endpoint(self):
+        p = self.run_stage("propose")
+        self.run_stage("challenge", p)
+        _, audit = t.replay(self.root, self.trial)
+        d.write(self.root / "decisions.json", audit)
+        next((self.root / "cache/challenge").glob("*.json")).unlink()
+        with patch.object(t, "ROOT", self.root), patch.object(
+            t, "load", return_value=self.trial
+        ), patch.object(
+            score, "evaluate", side_effect=AssertionError
+        ), self.assertRaisesRegex(d.ERROR, "missing recording"):
+            score.verified_report()

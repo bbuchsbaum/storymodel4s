@@ -36,16 +36,16 @@ def response():
     return dict(
         u=1,
         narrative=dict(
-            opening=dict(row=1, quote="DO_A", source="MOVE_A"),
-            later=dict(row=5, quote="DO_B", source="MOVE_B"),
+            opening=dict(row=1, quote="DO_A", action="DO_A", source="MOVE_A"),
+            later=dict(row=5, quote="DO_B", action="DO_B", source="MOVE_B"),
             move="advance",
         ),
         referent=dict(
             quote="DO_A",
-            match=dict(row=1, source="MOVE_A"),
-            excluded=dict(row=5, source="MOVE_B"),
+            match=dict(row=1, source="MOVE_A", value="MOVE_A"),
+            excluded=dict(row=5, source="MOVE_B", value="MOVE_B"),
             feature="action",
-            why="A conflicts with B",
+            also_fits=False,
         ),
     )
 
@@ -63,7 +63,9 @@ class Contrast(unittest.TestCase):
         self.assertEqual(r.supported(first), r.FIELDS)
         self.assertEqual(
             first["narrative"]["evidence"],
-            dict(opening=[0, 4], later=[10, 14], move="advance"),
+            dict(
+                opening=[0, 4], later=[10, 14], move="advance", actions=["DO_A", "DO_B"]
+            ),
         )
         self.assertEqual(first["referent"]["rival"]["scene"], 3)
         self.assertEqual(
@@ -100,13 +102,13 @@ class Contrast(unittest.TestCase):
         self.assertEqual(self.reason(case=case), "unverified-source")
 
     def test_referent_requires_two_verified_rows_and_a_positive_conflict(self):
-        for key in ("why", "feature", "excluded", "match", "quote"):
+        for key in ("also_fits", "feature", "excluded", "match", "quote"):
             self.item = response()
             del self.item["referent"][key]
             self.assertEqual(
                 self.reason("referent"),
                 {
-                    "why": "no-conflict",
+                    "also_fits": "no-conflict",
                     "feature": "no-conflict",
                     "excluded": "unverified-source",
                     "match": "unverified-source",
@@ -222,3 +224,26 @@ class Contrast(unittest.TestCase):
         result["alts"][0][0] = 99
         self.assertEqual(full, row(12))
         self.assertEqual(old, row(3))
+
+    def test_filler_alone_does_not_introduce_a_second_action(self):
+        case = replace(self.case, text="Well DO_B")
+        self.item["narrative"]["opening"].update(quote="Well", action="Well")
+        self.assertEqual(self.reason(case=case), "no-distinct-actions")
+
+    def test_a_model_cannot_supply_a_verb_from_outside_its_quote(self):
+        self.item["narrative"]["opening"]["action"] = "OTHER"
+        self.assertEqual(self.reason(), "no-distinct-actions")
+
+    def test_an_ambiguous_referent_or_uncited_feature_is_refused(self):
+        for value in (True, 0, None, "false"):
+            self.item["referent"]["also_fits"] = value
+            self.assertEqual(self.reason("referent"), "no-conflict")
+        self.item = response()
+        self.item["referent"]["excluded"]["value"] = "NOT_CITED"
+        self.assertEqual(self.reason("referent"), "no-conflict")
+
+    def test_an_unstructured_explanation_cannot_substitute_for_contradictory_values(
+        self,
+    ):
+        self.item["referent"]["why"] = "Both"
+        self.assertEqual(self.reason("referent"), "no-conflict")
