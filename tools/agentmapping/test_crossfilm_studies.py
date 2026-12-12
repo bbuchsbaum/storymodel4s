@@ -1,0 +1,109 @@
+"""Paired-arm reconciliation and control populations, without any private inputs."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import crossfilm as cf  # noqa: E402
+import accuracy as ac  # noqa: E402
+
+
+def record(i, scene):
+    return ac.unit("x", "a", i, [scene], [2], [2], "scene", 1.0)
+
+
+class PairedIntegration(unittest.TestCase):
+    def test_dropped_regression_in_every_arm_does_not_silently_change_rank(self):
+        targets = {("x", "a", 1): 1, ("x", "a", 2): 1}
+        arms = {
+            p: [record(1, 2), record(2, 2 if p == "incumbent" else 1)]
+            for p in cf.POLICIES
+        }
+        audits = {p: {k: {"second": False} for k in targets} for p in cf.score.VARIANTS}
+        complete = cf.selection_rows("sherlock", arms, audits, targets)
+        self.assertEqual([r.delta("full") for r in complete], [0, -1])
+        with self.assertRaisesRegex(ac.AccuracyError, "omitted"):
+            cf.selection_rows(
+                "sherlock", {p: rows[:1] for p, rows in arms.items()}, audits, targets
+            )
+
+    def test_duplicate_and_changed_reference_are_refused(self):
+        targets = {("x", "a", 1): 1}
+        arms = {p: [record(1, 2)] for p in cf.POLICIES}
+        audits = {p: {k: {"second": False} for k in targets} for p in cf.score.VARIANTS}
+        arms["full"].append(record(1, 3))
+        with self.assertRaisesRegex(ac.AccuracyError, "duplicated"):
+            cf.selection_rows("sherlock", arms, audits, targets)
+        arms["full"] = [dict(record(1, 2), exact_targets=[3])]
+        with self.assertRaisesRegex(ac.AccuracyError, "endpoints"):
+            cf.selection_rows("sherlock", arms, audits, targets)
+
+    def test_control_regression_does_not_credit_a_scene_in_the_right_film(self):
+        gold = [
+            dict(participant="x", session="a", row=i, cls=c, film=1 if i == 1 else None)
+            for i, c in enumerate(["nonfilm", "film_only", "film_search"])
+        ]
+        docs = {}
+        for policy in cf.POLICIES:
+            docs[policy] = {}
+            for u in gold:
+                prediction = (
+                    {"kind": "none"} if u["row"] != 1 else {"kind": "film", "film": 1}
+                )
+                if policy == "full":
+                    prediction = {"kind": "scene", "scene": 11}
+                docs[policy]["x", "a", u["row"]] = {
+                    "referent": dict(prediction, status="answered")
+                }
+        out = cf.controls(gold, {11: 1}, {11}, docs)
+        self.assertEqual(out["film_only"]["full"]["regressions"], 1)
+        self.assertEqual(out["nonfilm"]["full"]["false_scenes"], 1)
+        self.assertNotIn("correct", out["film_search"]["full"])
+
+    def test_field_ablation_freezes_opening_weights_even_when_referent_changes(self):
+        first = [record(i, 1) for i in range(2)]
+        full = [record(0, 2), record(1, 1)]
+        docs = {
+            "first": {("x", "a", i): dict(alts=[[1, 1]]) for i in range(2)},
+            "full": {("x", "a", i): dict(alts=[[2, 1]]) for i in range(2)},
+        }
+        disabled = cf.ablate(full, first, docs, "full", "narrative", "referent")
+        self.assertEqual(disabled["exact"]["hits"], 1)
+        self.assertEqual(disabled["coverage"]["0.50"]["exact"]["hits"], 0)
+        self.assertEqual(
+            cf.ablate(full, first, docs, "full", "referent", "referent")["exact"][
+                "hits"
+            ],
+            0,
+        )
+
+    def test_duplicate_old_answer_does_not_move_to_another_unit(self):
+        rows, _, issues = cf.baseline(
+            "sherlock",
+            dict(units=[dict(u=0, row=0), dict(u=1, row=1)]),
+            [dict(units=[0, 1], key="k")],
+            {
+                "k": (
+                    [
+                        dict(u=0, narrative=8),
+                        dict(u=0, narrative=9),
+                        dict(u=2, narrative=1),
+                        dict(u=1, narrative=None),
+                    ],
+                    [],
+                )
+            },
+        )
+        self.assertEqual(issues["outside"], 1)
+        self.assertEqual(issues["repeated"], 1)
+        self.assertEqual(rows[0]["narrative"]["status"], "failed")
+        self.assertEqual(rows[1]["narrative"]["kind"], "none")
+
+    def test_a_wrong_first_answer_is_distinct_from_a_missing_second_call(self):
+        with self.assertRaisesRegex(ac.AccuracyError, "different number"):
+            cf.check_receipts([], [{"key": "x"}], {})
+        receipt = {"keys": [dict(key="k", resultSha256="0" * 64)]}
+        with self.assertRaisesRegex(ac.AccuracyError, "did not use"):
+            cf.check_receipts(
+                [receipt], [{"key": "x"}], {"x": ([], [("k", {"result": "{}"})])}
+            )

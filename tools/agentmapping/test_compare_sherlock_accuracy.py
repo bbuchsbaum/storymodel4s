@@ -45,6 +45,37 @@ def unit_id(position):
     return f"story:abc123:u{position}"
 
 
+class CrossFilmBundle(unittest.TestCase):
+    def test_short_identity_is_exact_and_does_not_accept_a_prefix(self):
+        self.assertEqual(compare_sherlock.short_name("NN03"), "NN03")
+        self.assertIsNone(compare_sherlock.short_name("NN031"))
+
+    def test_ordered_mentions_are_not_alternatives_or_a_missing_opening(self):
+        row = {
+            "u": 0,
+            "row": 0,
+            "extras": {"alts": [[1, 0.9], [5, 0.1]], "path": [1, 2, 1]},
+            "narrative": {
+                "stated": {"status": "answered", "kind": "scene", "scene": 1}
+            },
+        }
+        doc = {
+            "schema": compare_sherlock.study_bundle.SCHEMA,
+            "units": [row],
+            "provenance": {"session": "recall", "protocol": "cross-film/v1"},
+        }
+
+        def read():
+            return compare_sherlock.run_units(doc, "narrative")[0][1]
+
+        self.assertEqual(read()["scenes"], (1, 2))
+        row["extras"]["path"] = [2]
+        with self.assertRaises(accuracy.AccuracyError):
+            read()
+        row["narrative"]["stated"] = {"status": "answered", "kind": "none"}
+        self.assertEqual(read(), {"status": "null"})
+
+
 class Fixture:
     def __init__(self, root):
         self.root = pathlib.Path(root)

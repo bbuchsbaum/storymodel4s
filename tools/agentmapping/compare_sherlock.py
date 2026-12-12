@@ -252,7 +252,7 @@ def compare(legacy, v2, legacy_hashes=None, v2_hashes=None):
 
 # --- accuracy against the scene gold (score, compare-runs) ------------------------------------
 
-SHORT_NAME = re.compile(r"^(NN[0-9]{2})(?=[_.])")
+SHORT_NAME = re.compile(r"^(NN[0-9]{2})(?=[_.]|\Z)")
 UNIT_ID = re.compile(r"^story:[0-9a-f]+:u([0-9]+)$")
 SCENES = range(1, 51)
 RULE_PATH = os.path.join(
@@ -467,10 +467,18 @@ def run_units(document, field):
                 raise accuracy.AccuracyError(
                     f"v2 unit {unit['u']} has row {unit['row']}"
                 )
+            prediction = v2_prediction(unit, field)
+            # The cross-film recipe records ordered mentions separately from
+            # alternatives. A later mention never fills a missing opening.
+            if (
+                document["provenance"].get("protocol") == "cross-film/v1"
+                and prediction["status"] == "choice"
+            ):
+                prediction = raw_scenes(unit["extras"], field, prediction)
             out.append(
                 (
                     unit["u"],
-                    v2_prediction(unit, field),
+                    prediction,
                     unit["extras"].get("alts"),
                     unit["extras"].get("conf"),
                 )
