@@ -8,7 +8,11 @@ earlier event in an aside. The bundle preserves both answers and the ordered men
 This is the `cross-film/v1` recipe. It needs a scene inventory, no reference labels or
 recall times. It does not extract scenes from raw video. The
 [existing preview](preview-quickstart.md) and its packs keep their own recipes.
-See [the decision rule](../plans/2026-12-12-cross-film-mapping.md) for how to compare readers.
+In the [matched tuning comparison](../refactor/evidence/cross-film-20261212/README.md),
+the new reader improved opening agreement on Sherlock and reduced referent agreement
+on nine of ten FilmFestival titles. No variant met the
+[selection rule](../plans/2026-12-12-cross-film-mapping.md). Use the existing preview
+for milestone 1 and this route to study the experimental reader.
 
 ## Try it offline
 
@@ -110,8 +114,11 @@ python3 tools/preview/run_crossfilm.py PACK OUT --live --policy full
   include the proposed scenes, eligible same-film neighbours in source order, alternatives
   and mentioned scenes. Fewer than two distinct candidates means no extra call.
 
-Budget for up to one second request per input unit plus retries. The default is one
-client at a time. `--jobs 4` permits up to four. To resume an interrupted live run,
+Budget for up to one second request per input unit plus retries. With `full`, the
+[tuning runs](../refactor/evidence/cross-film-20261212/diagnostics.md#review-load-and-cost)
+sent 298 of 802 Sherlock units and 791 of 1,687 first-session FilmFestival units for
+a second reading. Other films and unit boundaries may change that share.
+The default is one client at a time. `--jobs 4` permits up to four. To resume an interrupted live run,
 repeat the command with `--resume`. The driver checks the request list and prior attempts.
 Use a fresh pack for a new experiment. Changing policy can change the second request list.
 
