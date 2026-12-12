@@ -511,6 +511,31 @@ def paired_bootstrap(changes, draws=BOOTSTRAP_DRAWS, seed=BOOTSTRAP_SEED):
     }
 
 
+def paired_changes(pairs):
+    """Count primary-choice changes. An added mention is not a change of opening."""
+    pairs = list(pairs)
+
+    def primary(r):
+        return (r["kind"], r["predicted"][:1], r.get("film_only"))
+
+    def hit(r):
+        return r["flags"]["exact"]
+
+    return {
+        "units": len(pairs),
+        "incumbent_hits": sum(hit(a) for a, _ in pairs),
+        "challenger_hits": sum(hit(b) for _, b in pairs),
+        "corrections": sum(not hit(a) and hit(b) for a, b in pairs),
+        "regressions": sum(hit(a) and not hit(b) for a, b in pairs),
+        "wrong_to_wrong": sum(
+            not hit(a) and not hit(b) and primary(a) != primary(b) for a, b in pairs
+        ),
+        "right_to_right": sum(
+            hit(a) and hit(b) and primary(a) != primary(b) for a, b in pairs
+        ),
+    }
+
+
 def compare(incumbent, challenger, ranking):
     """Compare two record lists over the same rows. Returns the comparison report."""
 
@@ -536,12 +561,7 @@ def compare(incumbent, challenger, ranking):
     sa, sb = summarise(incumbent, ranking), summarise(challenger, ranking)
     out = {
         "measures": {},
-        "corrections": sum(
-            not a[k]["flags"]["exact"] and b[k]["flags"]["exact"] for k in a
-        ),
-        "regressions": sum(
-            a[k]["flags"]["exact"] and not b[k]["flags"]["exact"] for k in a
-        ),
+        **paired_changes((a[k], b[k]) for k in a),
     }
     for key in MEASURES:
         ma, mb = sa["measures"][key], sb["measures"][key]

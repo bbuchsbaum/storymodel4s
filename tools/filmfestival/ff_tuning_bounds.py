@@ -36,6 +36,51 @@ def key(r):
     return r["participant"], r["session"], r["position"]
 
 
+def error_profile(records, films, uncertain):
+    """Group by reference film. Distinguish a missing scene from a distant one."""
+    by_film = {}
+    for r in records:
+        targets = {films[t] for t in r["exact_targets"]}
+        if len(targets) != 1:
+            raise ValueError("reference spans multiple films")
+        film = targets.pop()
+        counts = by_film.setdefault(film, collections.Counter())
+        multi = "multi" if len(r["exact_targets"]) > 1 else "single"
+        counts[multi] += 1
+        low = key(r) in uncertain
+        if r["flags"]["exact"]:
+            counts["correct_below_08"] += int(low)
+            continue
+        counts[multi + "_miss"] += 1
+        if not r["predicted"]:
+            counts["no_scene"] += 1
+        elif films[r["predicted"][0]] != film:
+            counts["wrong_film"] += 1
+        elif r["flags"]["within_one"]:
+            counts["adjacent"] += 1
+            counts["adjacent_below_08"] += int(low)
+        else:
+            counts["far_same_film"] += 1
+    keys = (
+        "single",
+        "multi",
+        "single_miss",
+        "multi_miss",
+        "correct_below_08",
+        "adjacent",
+        "adjacent_below_08",
+        "far_same_film",
+        "wrong_film",
+        "no_scene",
+    )
+    return {
+        "by_film": {
+            film: {k: row[k] for k in keys} for film, row in sorted(by_film.items())
+        },
+        "total": {k: sum(row[k] for row in by_film.values()) for k in keys},
+    }
+
+
 def run(data):
     arm = data / "study/filmfestival/llm-transfer-arms-20261109/opus"
     source = data / "filmfestival/derived"
@@ -87,6 +132,7 @@ def run(data):
         "side": "tuning",
         "manifest": f.file_sha(manifest),
         "all": bounds(records, set(rows)),
+        "errors": error_profile(records, films, uncertain),
         "duration20": bounds(records, {k for k, t in lengths.items() if t >= 20}),
         "below_08": bounds(records, uncertain),
         "narrative_alternatives_below_08": bounds(records, uncertain, alternatives),
