@@ -1,4 +1,4 @@
-"""Run one versioned Scala request list via the existing subscription driver.
+"""Run one versioned cross-film request list via the existing subscription driver.
 
 No call without --live. Each pass has its own cache and pins its input before
 the first call. A partial tuning run can resume against the identical list.
@@ -22,6 +22,7 @@ import subscription_cli as client  # noqa: E402
 SCHEMA = "storymodel4s.agentmapping.cross-film-requests/v1"
 RECIPE = "cross-film/v1"
 BASE = "prior-scene-reader/v1"
+CONSERVATIVE = "cross-film/conservative-v1"
 HEX = re.compile("[0-9a-f]{64}")
 ERROR = client.ProtocolFailure
 
@@ -64,7 +65,7 @@ def check_requests(doc):
     if (
         not isinstance(doc, dict)
         or doc.get("schema") != SCHEMA
-        or doc.get("recipe") not in (RECIPE, BASE)
+        or doc.get("recipe") not in (RECIPE, BASE, CONSERVATIVE)
         or doc.get("attempts") != client.ATTEMPTS
         or not isinstance(doc.get("requests"), list)
         or not isinstance(doc.get("model"), str)
