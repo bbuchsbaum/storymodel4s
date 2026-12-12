@@ -145,27 +145,28 @@ for that film. Give each film equal weight in the film mean. List the worst loss
 the counts improving, unchanged and declining. Report missing cells and denominators.
 Keep the plan's participant average within each study as the adoption measure.
 
-For each of the ten short films, omit its labels for **all people and sessions** when
-choosing among the fixed rules above. Choose on the remaining films by mean film gain,
-breaking ties by fewer second reads on those films, then the listed variant order.
-Apply the choice unchanged to the omitted film. Keep all films available as source
-candidates at inference, since identifying the film is part of the task. In mixed
-sessions remove the omitted film's rows from selection and recompute all summaries.
-Never use whole-session scores to choose the rule. Repeat separately leaving out
-each participant with all their sessions, selecting by mean participant gain on the
-others within each study. Keep the prompts fixed across folds and report how often
-the preferred rule changes. Sherlock supplies only one film.
+**Use the same selection rule in every fold and at the final freeze.** On the tuning
+rows available for selection, require positive participant-average gains in both
+studies and a positive FilmFestival film mean even after removing the film with the
+largest gain. Of the survivors choose the variant with the largest gain on its weaker
+study. Break ties by fewer second reads on the selection rows, then listed order.
+If none qualifies, choose the incumbent and count zero change on the omitted rows.
 
-**Proposed screen before using the checking split.** First require a positive average
-gain across the ten omitted films. This tests the selection procedure. Then evaluate
-each fixed variant on all tuning data. Require positive participant-average gains in
-both studies and a positive film mean even after removing the film with the largest
-gain. Of the survivors, choose the one with the largest gain on its weaker study,
-breaking ties by fewer second reads and then listed order. Inspect worst losses,
-false scene assignments and review burden before freezing. If the screen fails,
-ship the incumbent for milestone 1 and preserve the checking comparison. These are
-development diagnostics on familiar material. They cannot establish unfamiliar-film
-accuracy.
+For each of the ten short films, omit its labels for **all people and sessions**.
+Apply the rule using Sherlock tuning and the other nine films. Score the choice
+unchanged on the omitted film. Keep all films available as source candidates at
+inference, since identifying the film is part of the task. In mixed sessions remove
+the omitted film's rows from selection and recompute all summaries. Never use
+whole-session scores to choose the rule. Repeat separately leaving out each
+participant with all their sessions. Keep prompts fixed across folds and report how
+often the preferred rule changes. Sherlock supplies only one film.
+
+**Proposed screen before using the checking split.** Require positive average gain
+across the ten omitted films. Then apply the selection rule to all tuning data.
+Inspect worst losses, false scene assignments and review burden before freezing.
+If the screen fails or no variant qualifies, ship the incumbent for milestone 1
+and preserve the checking comparison. These are development diagnostics on familiar
+material. They cannot establish unfamiliar-film accuracy.
 
 ### 4. Freeze once and ship through the ordinary study path
 
