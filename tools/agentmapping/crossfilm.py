@@ -46,6 +46,44 @@ def checked(keys, observed, what):
     ac.require_complete(ac.reconcile(keys, observed), what)
 
 
+def live_elapsed(root, stage, replay):
+    """Recover wall time only from the matching live driver receipt.
+
+    An interrupted invocation has no terminal receipt. A later resume still
+    reports the cost of all recordings, but measures only its own elapsed time.
+    """
+    completed = []
+    for path in sorted(root.glob(f"{stage}*.log")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        if not lines:
+            continue
+        try:
+            final = driver.parse(lines[-1])
+        except ValueError:
+            continue  # e.g. the initial interrupted queue
+        if not isinstance(final, dict) or final.get("mode") != "live":
+            continue
+        require(
+            all(
+                final.get(k) == v
+                for k, v in replay.items()
+                if k not in ("mode", "elapsed_seconds")
+            ),
+            "live timing report and replay disagree",
+        )
+        duration = final.get("elapsed_seconds")
+        require(ac.is_number(duration) and duration >= 0, "invalid live elapsed time")
+        completed.append((path.name == stage + ".log", duration))
+    require(len(completed) <= 1, "multiple live timing receipts")
+    if not completed:
+        return {"wall_seconds": None, "resumed_seconds": None}
+    original, seconds = completed[0]
+    return {
+        "wall_seconds": seconds if original else None,
+        "resumed_seconds": None if original else seconds,
+    }
+
+
 def recorded(root, stage):
     path = root / f"{stage}.json"
     cache = root / "cache" / stage
@@ -57,7 +95,23 @@ def recorded(root, stage):
     for job in doc["requests"]:
         body, records = driver.request(doc, job, cache)
         results[job["key"]] = (body, records)
-    return doc, results, summary["requestsSha256"]
+    recordings = sorted(
+        (key, driver.client.sha(record["result"]))
+        for _, rs in results.values()
+        for key, record in rs
+    )
+    receipt = dict(
+        request_list=summary["requestsSha256"],
+        system=driver.client.sha(doc["system"]),
+        results=driver.client.sha(json.dumps(recordings, separators=(",", ":"))),
+        **live_elapsed(root, stage, summary),
+        **{
+            k: v
+            for k, v in summary.items()
+            if k not in ("requestsSha256", "mode", "elapsed_seconds")
+        },
+    )
+    return doc, results, receipt
 
 
 def check_receipts(receipts, jobs, responses):
@@ -669,13 +723,16 @@ def evaluate(root):
     }
     for study in score.STUDIES:
         path = root / study
-        sessions, hashes = unpack(study, path)
+        sessions, passes = unpack(study, path)
         primary = {k: x for k, x in sessions.items() if k[1] != "run-02"}
         repeat = {k: x for k, x in sessions.items() if k[1] == "run-02"}
         result, observations = measure(study, primary, path)
         rows.extend(observations)
         report["studies"][study] = dict(
-            result, requests=hashes, unused_formatting_retries=formatting_retries(path)
+            result,
+            passes=passes,
+            manifest=inputs.sha(path / "input/manifest.json"),
+            unused_formatting_retries=formatting_retries(path),
         )
         if repeat:
             report["repeat_filmfestival"], _ = measure(study, repeat, path)

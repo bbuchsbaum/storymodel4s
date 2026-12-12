@@ -1,6 +1,7 @@
 """Paired-arm reconciliation and control populations, without any private inputs."""
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -124,6 +125,32 @@ class PairedIntegration(unittest.TestCase):
         item["candidates"] = [1, 2]
         with self.assertRaisesRegex(ac.AccuracyError, "first reading"):
             cf.validate_decisions(arms)
+
+    def test_live_wall_time_is_not_client_time_or_offline_replay_time(self):
+        replay = dict(
+            requestsSha256="w",
+            calls=2,
+            client_seconds=10,
+            mode="replay",
+            elapsed_seconds=0.125,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIsNone(cf.live_elapsed(root, "first", replay)["wall_seconds"])
+            log = root / "first.log"
+            cf.driver.write(log, dict(replay, mode="live", elapsed_seconds=6))
+            self.assertEqual(
+                cf.live_elapsed(root, "first", replay),
+                dict(wall_seconds=6, resumed_seconds=None),
+            )
+            log.rename(root / "first-continued.log")
+            log.write_text("interrupted")
+            self.assertEqual(
+                cf.live_elapsed(root, "first", replay),
+                dict(wall_seconds=None, resumed_seconds=6),
+            )
+            with self.assertRaisesRegex(ac.AccuracyError, "timing"):
+                cf.live_elapsed(root, "first", dict(replay, requestsSha256="different"))
 
     def test_duplicate_old_answer_does_not_move_to_another_unit(self):
         rows, _, issues = cf.baseline(
