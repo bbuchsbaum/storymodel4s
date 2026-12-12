@@ -214,6 +214,21 @@ class ExactlyOnce(unittest.TestCase):
 
 
 class Comparison(unittest.TestCase):
+    def test_equal_target_counts_do_not_prove_identical_targets(self):
+        for b in [u("a", 0, (1,), {2}, {1, 2}), u("a", 0, (1,), {1}, {1, 3})]:
+            with self.assertRaisesRegex(accuracy.AccuracyError, "targets"):
+                accuracy.compare([u("a", 0, (1,), {1}, {1, 2})], [b], "confidence")
+
+    def test_no_coverage_is_unmeasured_and_ties_are_counted(self):
+        rows = [u("a", i, (1,), {1}, score=0.9) for i in range(4)]
+        cut = accuracy.coverage(rows)["0.50"]
+        self.assertEqual((cut["tied_at_cut"], cut["tied_kept"]), (4, 2))
+        comparison = accuracy.compare(rows[:1], rows[:1], "confidence")
+        self.assertIsNone(comparison["coverage"]["0.50"]["change"])
+        self.assertIn(
+            "coverage 0.50: exact n/a", accuracy.comparison_headline(comparison)
+        )
+
     def runs(self):
         incumbent = [
             u("a", 0, (1,), {1}),

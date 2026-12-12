@@ -63,7 +63,7 @@ tools/agentmapping/cohorts/filmfestival-development.json. Scene answers only (an
 condition). The scored units are the scene-specific utterances; the exact and span targets are
 the utterance's reference scene set, so span-aware equals exact here.
 
-    ff_score.py accuracy --cohort COHORT [--side all|tuning|checking] [--session run-01]
+    ff_score.py accuracy --cohort COHORT [--side tuning|checking|all] [--acknowledge-checking] [--session run-01]
         [--field referent] [--rank-by alternative-probability|confidence]
         --gold GOLD --codes CODES --annotation ANNOTATION --manifest MANIFEST
         --output NEW.json PREDICTIONS_DIR
@@ -71,8 +71,8 @@ the utterance's reference scene set, so span-aware equals exact here.
         --incumbent-manifest MANIFEST --challenger-manifest MANIFEST
         --output NEW.json INCUMBENT_DIR CHALLENGER_DIR
 
-For example, the 2026-11-09 Opus transfer arm, first sessions, referent field (the 86.9%
-baseline), with D the data root and A=$D/study/filmfestival/llm-transfer-arms-20261109/opus:
+For example, the 2026-11-09 Opus transfer arm, first sessions, referent field (tuning subset),
+with D the data root and A=$D/study/filmfestival/llm-transfer-arms-20261109/opus:
 
     python3 tools/filmfestival/ff_score.py accuracy \
         --cohort tools/agentmapping/cohorts/filmfestival-development.json --session run-01 \
@@ -80,6 +80,7 @@ baseline), with D the data root and A=$D/study/filmfestival/llm-transfer-arms-20
         --annotation $D/filmfestival/derived/annotation-JL.tsv --manifest $A/manifest.json \
         --output report.json $A/replies
 
+Default side is tuning. Both checking and all require --acknowledge-checking.
 The report (JSON, ids and numbers only) is written to a new path; refusals exit 2.
 """
 
@@ -475,7 +476,7 @@ def score(gold, film_of, valid, predictions, table=None):
     return report
 
 
-def reply_documents(directory):
+def reply_documents(directory, *, allowed_names=None):
     """The reply documents in a directory, by file name.
 
     A directory of mapping bundles (`*.bundle.json`, see tools/agentmapping/study_bundle.py) is
@@ -483,12 +484,14 @@ def reply_documents(directory):
     records. A directory may hold bundles or reply files, not both.
     """
     names = sorted(n for n in os.listdir(directory) if n.endswith(".json"))
+    if allowed_names is not None:
+        names = [n for n in names if n in allowed_names]
     bundles = [n for n in names if n.endswith(".bundle.json")]
     if bundles:
         if len(bundles) != len(names):
             raise ScoreError("the directory mixes bundles and reply files")
         try:
-            loaded = study_bundle.load_directory(directory)
+            loaded = study_bundle.load_directory(directory, allowed_names=allowed_names)
         except study_bundle.BundleError as error:
             raise ScoreError(f"bundle refused: {error}")
         return {name: study_bundle.reply_document(b) for name, b in loaded.items()}
@@ -499,11 +502,12 @@ def reply_documents(directory):
     return docs
 
 
-def check_bundle_judgements(directory, film_of, valid):
+def check_bundle_judgements(directory, film_of, valid, *, allowed_names=None):
     """A bundle's judgements, made by the library against its source export, must be the kinds
     this scorer gives the same stated answers against the annotation. Reply files pass unchecked.
     """
-    if not any(n.endswith(".bundle.json") for n in os.listdir(directory)):
+    if not any(n.endswith(".bundle.json") and (allowed_names is None or n in allowed_names)
+               for n in os.listdir(directory)):
         return
     same = {
         "scene": "scene",
@@ -512,7 +516,7 @@ def check_bundle_judgements(directory, film_of, valid):
         "invalid-scene": "invalid_scene",
         "time-outside": "invalid_scene",
     }
-    for name, bundle in study_bundle.load_directory(directory).items():
+    for name, bundle in study_bundle.load_directory(directory, allowed_names=allowed_names).items():
         for unit in bundle["units"]:
             for field in FIELDS:
                 judgement = unit[field]["judgement"]
@@ -595,8 +599,12 @@ def check_times(manifest, annotation_path, replies):
 
 def check_replies(directory, manifest, manifest_sha):
     """Every reply file must come from the run the manifest froze (see the module text)."""
+    check_reply_documents(reply_documents(directory), manifest, manifest_sha)
+
+
+def check_reply_documents(documents, manifest, manifest_sha):
     condition = manifest.get("condition", ANNOTATION)
-    for name, reply in reply_documents(directory).items():
+    for name, reply in documents.items():
         if reply.get("model") != manifest.get("model"):
             raise ScoreError(
                 f"{name} is from the model {reply.get('model')}, "
@@ -700,18 +708,37 @@ def accuracy_records(gold, film_of, valid, docs, field, expected, ranking):
         "rows": {k: v for k, v in rows.items() if k != "complete"},
         "exclusions": {p: dict(sorted(v.items())) for p, v in sorted(exclusions.items())},
         "scene_specific_units": len(records),
+        "fully_excluded": sorted(set(expected) - set(accuracy.by_participant(records))),
     }
     return records, report
+
+
+def selected_replies(directory, expected, film_of, valid):
+    """Select canonical file names before parsing any reply or validating any bundle."""
+    allowed = {}
+    for p, sessions in expected.items():
+        for session in sessions:
+            for suffix in (".json", ".bundle.json"):
+                name = f"{p}_{session}{suffix}"
+                if name in allowed:
+                    raise ScoreError("ambiguous participant-session file name")
+                allowed[name] = (p, session)
+    docs = reply_documents(directory, allowed_names=allowed)
+    for name, doc in docs.items():
+        if (doc["participant"], doc["session"]) != allowed[name]:
+            raise ScoreError(f"{name} does not match its declared session")
+    check_bundle_judgements(directory, film_of, valid, allowed_names=allowed)
+    return docs
 
 
 def accuracy_run(args, manifest_path, directory, expected, film_of, valid, gold):
     manifest = check_inputs(manifest_path, args.gold, args.codes, args.annotation)
     if manifest.get("condition", ANNOTATION) != ANNOTATION:
         raise ScoreError("accuracy mode scores scene answers; this manifest answers with times")
-    check_replies(directory, manifest, file_sha(manifest_path))
-    check_bundle_judgements(directory, film_of, valid)
+    docs = selected_replies(directory, expected, film_of, valid)
+    check_reply_documents(docs, manifest, file_sha(manifest_path))
     records, report = accuracy_records(
-        gold, film_of, valid, reply_documents(directory), args.field, expected, args.rank_by
+        gold, film_of, valid, docs, args.field, expected, args.rank_by
     )
     report["model"] = manifest.get("model")
     report["manifestSha256"] = file_sha(manifest_path)
@@ -721,7 +748,7 @@ def accuracy_run(args, manifest_path, directory, expected, film_of, valid, gold)
 def accuracy_parser(command):
     parser = argparse.ArgumentParser(prog=f"ff_score.py {command}")
     parser.add_argument("--cohort", required=True)
-    parser.add_argument("--side", choices=accuracy.SIDES, default="all")
+    accuracy.side_arguments(parser)
     parser.add_argument("--session", help="score only this session, e.g. run-01")
     parser.add_argument("--field", choices=FIELDS, default="referent")
     parser.add_argument("--rank-by", choices=accuracy.RANKINGS, default=accuracy.RANKINGS[0])
@@ -743,13 +770,15 @@ def accuracy_parser(command):
 def accuracy_main(command, argv):
     args = accuracy_parser(command).parse_args(argv)
     try:
+        accuracy.check_side(args)
         if os.path.exists(args.output):
             raise ScoreError("output exists")
         cohort = accuracy.load_cohort(args.cohort)
         if cohort.get("dataset") != "filmfestival":
             raise ScoreError("the cohort is not a FilmFestival cohort")
         expected = accuracy.expected_sessions(cohort, args.side, args.session)
-        gold = ff_gold.load_gold(args.gold, args.codes)
+        sessions = {(p, s) for p, group in expected.items() for s in group}
+        gold = ff_gold.load_gold(args.gold, args.codes, sessions=sessions)
         film_of, valid = ff_gold.load_dictionary(args.annotation)
         ff_gold.check_join(gold, film_of)
         receipt = {
@@ -783,6 +812,7 @@ def accuracy_main(command, argv):
                 **comparison,
             }
             lines = accuracy.comparison_headline(comparison)
+        lines.insert(0, f"side: {args.side}")
         accuracy.write_new(args.output, report)
     except (ScoreError, ff_gold.GoldError, accuracy.AccuracyError, OSError, KeyError,
             TypeError, ValueError) as error:

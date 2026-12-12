@@ -8,6 +8,10 @@ Keep the manifest, transcripts, export, recordings and bundles in private ignore
 The export contains raw recall text; automatic-input bundles contain canonical recall text.
 Preparing a file does not establish permission to redistribute it or send it to a provider.
 
+For opening and referent answers with evidence, alternative weights and an optional second
+reading, use the [cross-film recipe](cross-film-mapping.md). It accepts these same transcript
+files with a separate versioned manifest. The commands below retain their original format.
+
 ## Prepare files
 
 Use the existing timed-annotation CSV and parts formats described in

@@ -45,6 +45,37 @@ def unit_id(position):
     return f"story:abc123:u{position}"
 
 
+class CrossFilmBundle(unittest.TestCase):
+    def test_short_identity_is_exact_and_does_not_accept_a_prefix(self):
+        self.assertEqual(compare_sherlock.short_name("NN03"), "NN03")
+        self.assertIsNone(compare_sherlock.short_name("NN031"))
+
+    def test_ordered_mentions_are_not_alternatives_or_a_missing_opening(self):
+        row = {
+            "u": 0,
+            "row": 0,
+            "extras": {"alts": [[1, 0.9], [5, 0.1]], "path": [1, 2, 1]},
+            "narrative": {
+                "stated": {"status": "answered", "kind": "scene", "scene": 1}
+            },
+        }
+        doc = {
+            "schema": compare_sherlock.study_bundle.SCHEMA,
+            "units": [row],
+            "provenance": {"session": "recall", "protocol": "cross-film/v1"},
+        }
+
+        def read():
+            return compare_sherlock.run_units(doc, "narrative")[0][1]
+
+        self.assertEqual(read()["scenes"], (1, 2))
+        row["extras"]["path"] = [2]
+        with self.assertRaises(accuracy.AccuracyError):
+            read()
+        row["narrative"]["stated"] = {"status": "answered", "kind": "none"}
+        self.assertEqual(read(), {"status": "null"})
+
+
 class Fixture:
     def __init__(self, root):
         self.root = pathlib.Path(root)
@@ -86,8 +117,12 @@ class Fixture:
         self.spans = self.root / "spans"
         self.spans.mkdir()
         for p, units in SUPPORT.items():
-            table = "unit\trecallOnsetSeconds\trecallLastWordOnsetSeconds\n" + "".join(
-                f"{pos}\t{lo}\t{hi}\n" for pos, _, _, lo, hi in units
+            table = (
+                "unit\tunitId\trecallOnsetSeconds\trecallLastWordOnsetSeconds\n"
+                + "".join(
+                    f"{pos}\t{unit_id(pos)}\t{lo}\t{hi}\n"
+                    for pos, _, _, lo, hi in units
+                )
             )
             (self.spans / f"recall-map-{NAMES[p]}.tsv").write_text(
                 table, encoding="utf-8"
@@ -154,6 +189,132 @@ class SherlockAccuracy(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.f = Fixture(self.tmp.name)
+
+    def test_default_side_and_checking_acknowledgement(self):
+        output = pathlib.Path(self.tmp.name) / "receipt.json"
+        args = [
+            "score",
+            "--cohort",
+            self.f.cohort,
+            "--support",
+            self.f.support,
+            "--gold",
+            self.f.gold,
+            "--spans",
+            str(self.f.spans),
+            "--rule",
+            self.f.rule,
+            "--output",
+            str(output),
+            self.f.run("inc", INCUMBENT),
+        ]
+        for side in ("all", "checking"):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(compare_sherlock.main(args + ["--side", side]), 2)
+            self.assertIn("--acknowledge-checking", err.getvalue())
+            self.assertFalse(output.exists())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(compare_sherlock.main(args), 0)
+        self.assertIn("side: tuning", out.getvalue())
+        self.assertEqual(json.loads(output.read_text())["cohort"]["side"], "tuning")
+
+    def test_checking_file_stays_closed_in_tuning_score_and_comparison(self):
+        directory = self.f.run("inc", INCUMBENT)
+        checking = self.f.cohort_doc["split"]["checking"][0]
+        (pathlib.Path(directory) / f"{NAMES[checking]}.json").write_text("{")
+        for command in ("score", "compare-runs"):
+            report = self.f.root / f"{command}.json"
+            args = [
+                command,
+                "--cohort",
+                self.f.cohort,
+                "--support",
+                self.f.support,
+                "--gold",
+                self.f.gold,
+                "--spans",
+                str(self.f.spans),
+                "--rule",
+                self.f.rule,
+                "--output",
+                str(report),
+                directory,
+            ]
+            if command == "compare-runs":
+                args.append(directory)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(compare_sherlock.main(args), 0)
+            self.assertNotIn(
+                checking,
+                json.loads(report.read_text())["measures"]["exact"]["by_participant"],
+            )
+
+    def test_span_identity_even_when_position_matches(self):
+        path = self.f.spans / f"recall-map-{NAMES['NN03']}.tsv"
+        path.write_text(path.read_text().replace("abc123:u0", "def456:u0"))
+        with self.assertRaisesRegex(accuracy.AccuracyError, "span identity"):
+            self.f.score(self.f.run("inc", INCUMBENT))
+
+    def test_stage_trace_is_bound_to_table_bytes(self):
+        path = self.f.spans / f"recall-map-{NAMES['NN03']}.tsv"
+        path.write_text(
+            "".join(
+                line.split("\t")[0] + "\t" + line.split("\t", 2)[2]
+                for line in path.read_text().splitlines(True)
+            )
+        )
+        trace = {
+            "reportSha256": compare_sherlock.sha256_file(path),
+            "units": [{"unit": i, "unitId": unit_id(i)} for i in range(4)],
+        }
+        sidecar = pathlib.Path(str(path) + ".stages.json")
+        sidecar.write_text(json.dumps(trace))
+        directory = self.f.run("inc", INCUMBENT)
+        self.assertEqual(len(self.f.score(directory)[0]), 5)
+        path.write_text(path.read_text() + "\n")
+        with self.assertRaisesRegex(accuracy.AccuracyError, "span table digest"):
+            self.f.score(directory)
+
+    def test_onset_gold_is_never_added_to_an_unrelated_span(self):
+        path = self.f.spans / f"recall-map-{NAMES['NN03']}.tsv"
+        path.write_text(path.read_text().replace("u0\t1\t5", "u0\t14\t15"))
+        with self.assertRaisesRegex(accuracy.AccuracyError, "onset gold outside"):
+            self.f.score(self.f.run("inc", INCUMBENT))
+
+    def test_scene_path_counts_revisits_once_and_rejects_wrong_opening(self):
+        directory = self.f.run("inc", INCUMBENT)
+        file = pathlib.Path(directory) / f"{NAMES['NN03']}.json"
+        doc = json.loads(file.read_text())
+        row = doc["units"][1]
+        row["path"] = [2, 1, 2, 5]
+        file.write_text(json.dumps(doc))
+        record = self.f.score(directory)[0][1]
+        self.assertEqual(record["predicted"], [2, 1, 5])
+        self.assertEqual(record["excess"], 1)
+        self.assertFalse(record["flags"]["exact"])
+        row["path"] = [1, 2]
+        file.write_text(json.dumps(doc))
+        with self.assertRaisesRegex(accuracy.AccuracyError, "scene path"):
+            self.f.score(directory)
+
+    def test_bundle_readers_keep_original_unit_numbers(self):
+        from test_compare_sherlock import V1_FIXTURE, v2_unit
+
+        legacy = compare_sherlock.read_bundle.load(V1_FIXTURE)
+        records = compare_sherlock.run_units(legacy, "narrative")
+        self.assertEqual([r[0] for r in records], [u["index"] for u in legacy["units"]])
+        v2 = {
+            "schema": compare_sherlock.study_bundle.SCHEMA,
+            "provenance": {"session": "recall"},
+            "units": [v2_unit(0)],
+        }
+        self.assertEqual(
+            compare_sherlock.run_units(v2, "narrative")[0][:2],
+            (0, {"status": "choice", "scene": 3}),
+        )
+        v2["units"][0]["row"] = 1
+        with self.assertRaisesRegex(accuracy.AccuracyError, "has row"):
+            compare_sherlock.run_units(v2, "narrative")
 
     def test_the_three_measures_on_a_hand_built_run(self):
         records, report = self.f.score(self.f.run("inc", INCUMBENT))
@@ -261,6 +422,9 @@ class SherlockAccuracy(unittest.TestCase):
         output = pathlib.Path(self.tmp.name) / "comparison.json"
         args = [
             "compare-runs",
+            "--side",
+            "all",
+            "--acknowledge-checking",
             "--cohort",
             self.f.cohort,
             "--support",

@@ -18,16 +18,16 @@ are defined in ``accuracy.py``; the cohort and its tuning/checking split are in
 bundles, or the research harness's map_llm outputs (``NNxx_*.json``).  Units join the frozen
 evaluation support by position (legacy ``index``, v2 ``u == row``, the support id's ``:uN``).
 Gold is the scene at each unit's onset; the span targets are every gold scene whose interval
-overlaps [recall onset, last word onset] in the frozen recall-map table, plus that scene.
+overlaps [recall onset, last word onset] in the frozen recall-map table, which must include that scene.
 The reserved participants are refused in a cohort, and their files are never opened.
 
-    compare_sherlock.py score --cohort COHORT [--side all|tuning|checking]
+    compare_sherlock.py score --cohort COHORT [--side tuning|checking|all] [--acknowledge-checking]
         [--field narrative] [--rank-by alternative-probability|confidence]
         --support SUPPORT.json --gold ONSETS.csv --spans RECALL_MAP_DIR
         --output NEW.json RUN_DIR
     compare_sherlock.py compare-runs [same options] --output NEW.json INCUMBENT CHALLENGER
 
-For example, the v2 Opus development run (the 81.39% baseline), with D the data root and
+For example, the v2 Opus development run (tuning subset), with D the data root and
 R=$D/study/recall-to-video:
 
     python3 tools/agentmapping/compare_sherlock.py score \
@@ -36,6 +36,7 @@ R=$D/study/recall-to-video:
         --gold $D/sherlock/Sherlock_Recall_Scene_n50_Onsets.csv \
         --spans $R/development-20260923/A --output report.json $R/llm-mapper/a1v2-opus
 
+Default side is tuning. Both checking and all require --acknowledge-checking.
 The report (JSON, ids and numbers only) is written to a new path; refusals exit 2.
 """
 
@@ -251,7 +252,7 @@ def compare(legacy, v2, legacy_hashes=None, v2_hashes=None):
 
 # --- accuracy against the scene gold (score, compare-runs) ------------------------------------
 
-SHORT_NAME = re.compile(r"^(NN[0-9]{2})(?=[_.])")
+SHORT_NAME = re.compile(r"^(NN[0-9]{2})(?=[_.]|\Z)")
 UNIT_ID = re.compile(r"^story:[0-9a-f]+:u([0-9]+)$")
 SCENES = range(1, 51)
 RULE_PATH = os.path.join(
@@ -301,7 +302,9 @@ def load_support(path, participants):
         short = short_name(row.get("participant"))
         if short not in participants:
             continue
-        entry = out.setdefault(short, {"name": row["participant"], "rows": {}})
+        entry = out.setdefault(
+            short, {"name": row["participant"], "rows": {}, "ids": {}}
+        )
         if entry["name"] != row["participant"]:
             raise accuracy.AccuracyError(f"two support names for {short}")
         match = UNIT_ID.match(row["id"]) if isinstance(row.get("id"), str) else None
@@ -317,6 +320,7 @@ def load_support(path, participants):
             raise accuracy.AccuracyError(
                 f"support row {short} {position} has no valid gold"
             )
+        entry["ids"][position] = row["id"]
         entry["rows"][position] = (gold if exclusion is None else None, exclusion)
     missing = sorted(set(participants) - set(out))
     if missing:
@@ -356,10 +360,10 @@ def load_gold_intervals(path, subjects, tr):
     return {s: sorted(v) for s, v in out.items()}
 
 
-def load_spans(directory, name):
+def load_spans(directory, name, expected_ids=None, *, hashes=None):
     """{position: (onset s, last word onset s)} from a frozen recall-map table; timing only."""
     path = os.path.join(directory, f"recall-map-{name}.tsv")
-    out = {}
+    out, ids = {}, {}
     with open(path, encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE):
             position = int(row["unit"])
@@ -376,6 +380,31 @@ def load_spans(directory, name):
                     f"at unit {position}"
                 )
             out[position] = (lo, hi)
+            if "unitId" in row:
+                ids[position] = row["unitId"]
+    if hashes is not None:
+        hashes["table"] = sha256_file(path)
+    if expected_ids is not None:
+        # Original frozen reports have no unitId column. Their stage trace binds
+        # the complete TSV bytes to an explicit position -> unitId mapping.
+        if not ids:
+            with open(path + ".stages.json", encoding="utf-8") as handle:
+                trace = json.load(handle)
+            if hashes is not None:
+                hashes["trace"] = sha256_file(path + ".stages.json")
+            if trace["reportSha256"] != sha256_file(path):
+                raise accuracy.AccuracyError(
+                    "span table digest differs from stage trace"
+                )
+            for unit in trace["units"]:
+                pos = unit["unit"]
+                if not is_int(pos) or pos in ids:
+                    raise accuracy.AccuracyError("invalid stage trace unit position")
+                ids[pos] = unit["unitId"]
+        if set(out) != set(expected_ids) or ids != expected_ids:
+            raise accuracy.AccuracyError(
+                f"span identity mismatch for {short_name(name)}"
+            )
     return out
 
 
@@ -389,6 +418,24 @@ def raw_prediction(unit, field, missing):
     if is_int(value):
         return {"status": "choice", "scene": value}
     return {"status": "invalid"}
+
+
+def raw_scenes(unit, field, prediction):
+    """Paths retain revisits on disk. Count each scene once, in first-mention order."""
+    if field != "narrative" or "path" not in unit or prediction["status"] == "failed":
+        return prediction
+    path = unit["path"]
+    if path == [] and prediction["status"] == "null":
+        return prediction
+    if (
+        not isinstance(path, list)
+        or not path
+        or not all(is_int(s) and s in SCENES for s in path)
+        or prediction["status"] != "choice"
+        or path[0] != prediction["scene"]
+    ):
+        raise accuracy.AccuracyError("invalid narrative scene path")
+    return dict(prediction, scenes=tuple(dict.fromkeys(path)))
 
 
 def run_units(document, field):
@@ -416,14 +463,22 @@ def run_units(document, field):
             raise accuracy.AccuracyError("a v2 bundle is not from the recall session")
         out = []
         for unit in document["units"]:
-            if unit["row"] != unit["u"]:
+            if not is_int(unit["row"]) or unit["row"] != unit["u"]:
                 raise accuracy.AccuracyError(
                     f"v2 unit {unit['u']} has row {unit['row']}"
                 )
+            prediction = v2_prediction(unit, field)
+            # The cross-film recipe records ordered mentions separately from
+            # alternatives. A later mention never fills a missing opening.
+            if (
+                document["provenance"].get("protocol") == "cross-film/v1"
+                and prediction["status"] == "choice"
+            ):
+                prediction = raw_scenes(unit["extras"], field, prediction)
             out.append(
                 (
                     unit["u"],
-                    v2_prediction(unit, field),
+                    prediction,
                     unit["extras"].get("alts"),
                     unit["extras"].get("conf"),
                 )
@@ -434,7 +489,7 @@ def run_units(document, field):
         return [
             (
                 u["index"],
-                raw_prediction(u, field, missing),
+                raw_scenes(u, field, raw_prediction(u, field, missing)),
                 u.get("alts"),
                 u.get("conf"),
             )
@@ -520,15 +575,28 @@ def score_run(
         for position in support[short]["rows"]:
             expected.add((short, position))
         for position, prediction, alts, conf in run_units(documents[short][0], field):
+            if not is_int(position):
+                raise accuracy.AccuracyError("invalid run unit position")
             observed.append((short, position))
             answers[(short, position)] = (prediction, alts, conf)
     rows = accuracy.reconcile(expected, observed)
     accuracy.require_complete(rows, "unit rows")
 
-    records, exclusions = [], {}
+    records, exclusions, span_hashes = [], {}, {}
     for short in sorted(participants):
         subject = subjects[short]
-        spans = load_spans(spans_dir, support[short]["name"])
+        entry = support[short]
+        span_hashes[short] = {}
+        spans = load_spans(
+            spans_dir, entry["name"], entry["ids"], hashes=span_hashes[short]
+        )
+        doc = documents[short][0]
+        if doc.get("schema") is None:
+            for u in doc["units"]:
+                if u.get("id") != entry["ids"][u["index"]]:
+                    raise accuracy.AccuracyError(
+                        f"run unit identity mismatch for {short}"
+                    )
         for position, (gold, exclusion) in sorted(support[short]["rows"].items()):
             if exclusion is not None:
                 exclusions.setdefault(short, {}).setdefault(exclusion, 0)
@@ -542,10 +610,14 @@ def score_run(
                 raise accuracy.AccuracyError(f"no span for {short} unit {position}")
             lo, hi = spans[position]
             span = {scene for a, b, scene in intervals[subject] if a <= hi and b >= lo}
+            if gold not in span:
+                raise accuracy.AccuracyError(
+                    f"onset gold outside span for {short} unit {position}"
+                )
             prediction, alts, conf = answers[(short, position)]
             status = prediction["status"]
             scene = prediction.get("scene") if status == "choice" else None
-            if scene is not None and scene not in SCENES:
+            if status == "choice" and (not is_int(scene) or scene not in SCENES):
                 scene, status = None, "invalid"
             kind = {"choice": "scene", "null": "none"}.get(status, status)
             neighbours = () if scene is None else (scene - 1, scene + 1)
@@ -554,9 +626,9 @@ def score_run(
                     short,
                     "recall",
                     position,
-                    () if scene is None else (scene,),
+                    () if scene is None else prediction.get("scenes", (scene,)),
                     {gold},
-                    span | {gold},
+                    span,
                     kind,
                     accuracy.ranking_score(ranking, scene, alts, conf),
                     reason=prediction.get("reason"),
@@ -570,6 +642,8 @@ def score_run(
             p: dict(sorted(v.items())) for p, v in sorted(exclusions.items())
         },
         "eligible_units": len(records),
+        "spans_sha256": span_hashes,
+        "fully_excluded": sorted(participants - set(accuracy.by_participant(records))),
     }
     return records, row_report
 
@@ -577,7 +651,7 @@ def score_run(
 def accuracy_parser(command):
     parser = argparse.ArgumentParser(prog=f"compare_sherlock.py {command}")
     parser.add_argument("--cohort", required=True)
-    parser.add_argument("--side", choices=accuracy.SIDES, default="all")
+    accuracy.side_arguments(parser)
     parser.add_argument("--field", choices=FIELDS, default="narrative")
     parser.add_argument(
         "--rank-by", choices=accuracy.RANKINGS, default=accuracy.RANKINGS[0]
@@ -604,6 +678,7 @@ def accuracy_parser(command):
 def accuracy_main(command, argv):
     args = accuracy_parser(command).parse_args(argv)
     try:
+        accuracy.check_side(args)
         cohort = accuracy.load_cohort(args.cohort)
         if cohort.get("dataset") != "sherlock":
             raise accuracy.AccuracyError("the cohort is not a Sherlock cohort")
@@ -634,7 +709,7 @@ def accuracy_main(command, argv):
                 "rule": sha256_file(args.rule),
             },
             "span_aware_rule": "span targets: gold scenes whose interval overlaps "
-            "[recall onset, last word onset], plus the onset gold scene",
+            "[recall onset, last word onset], including the onset gold scene",
         }
         if command == "score":
             records, rows = one(args.run)
@@ -659,6 +734,7 @@ def accuracy_main(command, argv):
                 **comparison,
             }
             lines = accuracy.comparison_headline(comparison)
+        lines.insert(0, f"side: {args.side}")
         accuracy.write_new(args.output, report)
     except (
         accuracy.AccuracyError,

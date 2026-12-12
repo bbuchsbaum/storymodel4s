@@ -14,6 +14,9 @@ by participants `demo01`, `demo02` and `demo03`. Its recorded replies are hand-w
 model output. Its [`ADMISSION.txt`](../../examples/agent-study/ADMISSION.txt) records where every
 file came from. A result on it shows that the software runs, not that a mapping is accurate.
 
+For an experimental reader that separates the opening from the main referent and compares
+competing scenes, see [Try the same mapper on an annotated film or collection](cross-film-mapping.md).
+
 ## Install
 
 - **A JDK**, 17 or newer. Hosted CI uses JDK 17 and 21. Every run needs it, because sbt runs
