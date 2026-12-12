@@ -289,9 +289,22 @@ def execute(pack, out, policy, *, mode="offline", jobs=1, resume=False, sbt=None
 
 def compare(saved, fresh):
     def digests(folder):
-        return {
-            str(p.relative_to(folder)): sha(p) for p in folder.rglob("*") if p.is_file()
-        }
+        # Walk explicitly so inaccessible directories, dangling links, and extra
+        # subtrees cannot disappear from one side of the comparison.
+        require(folder.is_dir() and not folder.is_symlink(), "expected saved directory")
+        pending = [folder]
+        files = {}
+        while pending:
+            for p in pending.pop().iterdir():
+                name = str(p.relative_to(folder))
+                require(not p.is_symlink(), "unexpected link in result")
+                if p.is_dir():
+                    files[name] = None
+                    pending.append(p)
+                else:
+                    require(p.is_file(), "unexpected non-file in result")
+                    files[name] = sha(p)
+        return files
 
     require(
         digests(saved) == digests(fresh), "saved run differs from regenerated artifacts"
@@ -316,8 +329,15 @@ def main(argv=None):
     try:
         pack = args.pack.resolve()
         if args.verify:
-            saved = args.verify.resolve()
-            policy = driver.read(saved / "preview.json")["policy"]
+            saved = args.verify.absolute()
+            proof_file = saved / "preview.json"
+            require(
+                not saved.is_symlink()
+                and not proof_file.is_symlink()
+                and proof_file.is_file(),
+                "expected a regular preview receipt",
+            )
+            policy = driver.read(proof_file)["policy"]
             require(args.policy in (None, policy), "saved policy differs")
             with tempfile.TemporaryDirectory(dir=saved.parent) as folder:
                 fresh = Path(folder) / "regenerated"

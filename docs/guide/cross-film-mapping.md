@@ -25,7 +25,7 @@ python3 tools/preview/run_crossfilm.py "$work/pack" --verify "$work/run"
 
 Expect three sessions, 14 units, zero processing failures and 14 flags for optional review.
 The verifier regenerates the requests, decisions, bundles, receipts and both tables with
-no model access. It checks every saved result file byte for byte and rejects extra files.
+no model access. It checks the result files byte for byte and rejects extra entries or symbolic links.
 To run the same example with pre-existing units, use new paths.
 
 ```sh

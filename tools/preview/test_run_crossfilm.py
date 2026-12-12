@@ -134,6 +134,26 @@ class CrossFilmPreview(unittest.TestCase):
         with self.assertRaises(c.FAIL):
             c.compare(self.out, fresh)
 
+    def test_extra_link_is_not_invisible_to_verification(self):
+        c.write_tables(self.fixture(), self.out)
+        fresh = self.root / "new"
+        shutil.copytree(self.out, fresh)
+        c.compare(self.out, fresh)
+        link = self.out / "extras"
+        link.symlink_to(self.pack, target_is_directory=True)
+        with self.assertRaises(c.FAIL):
+            c.compare(self.out, fresh)
+        link.unlink()
+        link.symlink_to(self.root / "absent")
+        with self.assertRaises(c.FAIL):
+            c.compare(self.out, fresh)
+        link.unlink()
+        review = self.out / "review.tsv"
+        review.unlink()
+        review.symlink_to(fresh / "review.tsv")
+        with self.assertRaises(c.FAIL):
+            c.compare(self.out, fresh)
+
     def test_default_is_offline_and_does_not_retry_live_after_refusal(self):
         study = self.pack / "input"
         study.mkdir(parents=True)
