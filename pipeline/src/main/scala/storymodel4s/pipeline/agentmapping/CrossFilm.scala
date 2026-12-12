@@ -229,8 +229,12 @@ private[agentmapping] final class CrossFilm private (
         integer(x)
           .filter(positions.contains)
           .filter { id =>
-            film.contains(films.get(id).fold(Json.Null)(Json.fromInt)) &&
-            film.forall(f => f.isNull || integer(f).isDefined)
+            // A source with no collection level has no film link to validate. As in
+            // StudyRecord.judge, a valid scene resolves from the dictionary. Preserve
+            // the redundant number in the audit without inventing a collection.
+            films.get(id) match
+              case Some(expected) => film.flatMap(integer).contains(expected)
+              case None           => film.exists(f => f.isNull || integer(f).exists(_ > 0))
           }
           .map(Destination.Scene(_))
     }
@@ -409,6 +413,9 @@ private[agentmapping] final class CrossFilm private (
         "u" -> Json.fromInt(unit.u),
         "row" -> unit.row,
         "opening" -> opening.fold(Json.Null)(span),
+        "initialFilmNumbers" -> Json.fromFields(Reading.values.toVector.flatMap { field =>
+          at(item, field.key + "_film").flatMap(integer).map(n => field.key -> Json.fromInt(n))
+        }),
         "mentions" -> Json.fromValues(path),
         "initialEvidenceIncomplete" -> Json.fromBoolean(
           unsupported || opening.isEmpty || mentions.isEmpty

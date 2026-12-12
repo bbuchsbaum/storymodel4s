@@ -146,3 +146,23 @@ class CrossFilmSuite extends FunSuite:
     assertEquals(CrossFilmStudy.items("x" + fenced), None)
     assertEquals(CrossFilmStudy.items(fenced + "x"), None)
     assertEquals(CrossFilmStudy.items("""{"units":[],"units":[]}"""), None)
+
+  test("a redundant film number cannot erase a real scene or create a film level"):
+    val csv = "ordinal,text,part,onset,end,group,group_label,locations,characters\n" +
+      "11,X1,p,0,1,40,X,,\n"
+    val view =
+      right(TimedSourceArtifactCodec.prepareChecked(csv.getBytes(UTF_8), parts.getBytes(UTF_8)))
+    val source = right(CrossFilm.prepare(view, Json.obj(), json(parts)))
+    val (reply, audit) = source.plan(us, 0, UnitReply.Answered(base)).resolve(First, None)
+    reply match
+      case UnitReply.Answered(item) =>
+        assertEquals(get(item, "narrative"), Json.fromInt(40))
+        assertEquals(get(item, "narrative_film"), Json.Null)
+      case _ => fail("lost valid scene")
+    assertEquals(get(get(audit, "initialFilmNumbers"), "narrative"), Json.fromInt(7))
+    val only = base.deepMerge(json("""{"narrative":null}"""))
+    val (_, invalid) = source.plan(us, 0, UnitReply.Answered(only)).resolve(First, None)
+    assertEquals(
+      get(get(get(invalid, "fields"), "narrative"), "reason"),
+      Json.fromString("invalid-first")
+    )
