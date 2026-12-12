@@ -476,7 +476,7 @@ def score(gold, film_of, valid, predictions, table=None):
     return report
 
 
-def reply_documents(directory):
+def reply_documents(directory, *, allowed_names=None):
     """The reply documents in a directory, by file name.
 
     A directory of mapping bundles (`*.bundle.json`, see tools/agentmapping/study_bundle.py) is
@@ -484,12 +484,14 @@ def reply_documents(directory):
     records. A directory may hold bundles or reply files, not both.
     """
     names = sorted(n for n in os.listdir(directory) if n.endswith(".json"))
+    if allowed_names is not None:
+        names = [n for n in names if n in allowed_names]
     bundles = [n for n in names if n.endswith(".bundle.json")]
     if bundles:
         if len(bundles) != len(names):
             raise ScoreError("the directory mixes bundles and reply files")
         try:
-            loaded = study_bundle.load_directory(directory)
+            loaded = study_bundle.load_directory(directory, allowed_names=allowed_names)
         except study_bundle.BundleError as error:
             raise ScoreError(f"bundle refused: {error}")
         return {name: study_bundle.reply_document(b) for name, b in loaded.items()}
@@ -500,11 +502,12 @@ def reply_documents(directory):
     return docs
 
 
-def check_bundle_judgements(directory, film_of, valid):
+def check_bundle_judgements(directory, film_of, valid, *, allowed_names=None):
     """A bundle's judgements, made by the library against its source export, must be the kinds
     this scorer gives the same stated answers against the annotation. Reply files pass unchecked.
     """
-    if not any(n.endswith(".bundle.json") for n in os.listdir(directory)):
+    if not any(n.endswith(".bundle.json") and (allowed_names is None or n in allowed_names)
+               for n in os.listdir(directory)):
         return
     same = {
         "scene": "scene",
@@ -513,7 +516,7 @@ def check_bundle_judgements(directory, film_of, valid):
         "invalid-scene": "invalid_scene",
         "time-outside": "invalid_scene",
     }
-    for name, bundle in study_bundle.load_directory(directory).items():
+    for name, bundle in study_bundle.load_directory(directory, allowed_names=allowed_names).items():
         for unit in bundle["units"]:
             for field in FIELDS:
                 judgement = unit[field]["judgement"]
@@ -596,8 +599,12 @@ def check_times(manifest, annotation_path, replies):
 
 def check_replies(directory, manifest, manifest_sha):
     """Every reply file must come from the run the manifest froze (see the module text)."""
+    check_reply_documents(reply_documents(directory), manifest, manifest_sha)
+
+
+def check_reply_documents(documents, manifest, manifest_sha):
     condition = manifest.get("condition", ANNOTATION)
-    for name, reply in reply_documents(directory).items():
+    for name, reply in documents.items():
         if reply.get("model") != manifest.get("model"):
             raise ScoreError(
                 f"{name} is from the model {reply.get('model')}, "
@@ -706,14 +713,32 @@ def accuracy_records(gold, film_of, valid, docs, field, expected, ranking):
     return records, report
 
 
+def selected_replies(directory, expected, film_of, valid):
+    """Select canonical file names before parsing any reply or validating any bundle."""
+    allowed = {}
+    for p, sessions in expected.items():
+        for session in sessions:
+            for suffix in (".json", ".bundle.json"):
+                name = f"{p}_{session}{suffix}"
+                if name in allowed:
+                    raise ScoreError("ambiguous participant-session file name")
+                allowed[name] = (p, session)
+    docs = reply_documents(directory, allowed_names=allowed)
+    for name, doc in docs.items():
+        if (doc["participant"], doc["session"]) != allowed[name]:
+            raise ScoreError(f"{name} does not match its declared session")
+    check_bundle_judgements(directory, film_of, valid, allowed_names=allowed)
+    return docs
+
+
 def accuracy_run(args, manifest_path, directory, expected, film_of, valid, gold):
     manifest = check_inputs(manifest_path, args.gold, args.codes, args.annotation)
     if manifest.get("condition", ANNOTATION) != ANNOTATION:
         raise ScoreError("accuracy mode scores scene answers; this manifest answers with times")
-    check_replies(directory, manifest, file_sha(manifest_path))
-    check_bundle_judgements(directory, film_of, valid)
+    docs = selected_replies(directory, expected, film_of, valid)
+    check_reply_documents(docs, manifest, file_sha(manifest_path))
     records, report = accuracy_records(
-        gold, film_of, valid, reply_documents(directory), args.field, expected, args.rank_by
+        gold, film_of, valid, docs, args.field, expected, args.rank_by
     )
     report["model"] = manifest.get("model")
     report["manifestSha256"] = file_sha(manifest_path)
@@ -752,7 +777,8 @@ def accuracy_main(command, argv):
         if cohort.get("dataset") != "filmfestival":
             raise ScoreError("the cohort is not a FilmFestival cohort")
         expected = accuracy.expected_sessions(cohort, args.side, args.session)
-        gold = ff_gold.load_gold(args.gold, args.codes)
+        sessions = {(p, s) for p, group in expected.items() for s in group}
+        gold = ff_gold.load_gold(args.gold, args.codes, sessions=sessions)
         film_of, valid = ff_gold.load_dictionary(args.annotation)
         ff_gold.check_join(gold, film_of)
         receipt = {

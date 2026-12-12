@@ -360,7 +360,7 @@ def load_gold_intervals(path, subjects, tr):
     return {s: sorted(v) for s, v in out.items()}
 
 
-def load_spans(directory, name, expected_ids=None):
+def load_spans(directory, name, expected_ids=None, *, hashes=None):
     """{position: (onset s, last word onset s)} from a frozen recall-map table; timing only."""
     path = os.path.join(directory, f"recall-map-{name}.tsv")
     out, ids = {}, {}
@@ -382,12 +382,16 @@ def load_spans(directory, name, expected_ids=None):
             out[position] = (lo, hi)
             if "unitId" in row:
                 ids[position] = row["unitId"]
+    if hashes is not None:
+        hashes["table"] = sha256_file(path)
     if expected_ids is not None:
         # Original frozen reports have no unitId column. Their stage trace binds
         # the complete TSV bytes to an explicit position -> unitId mapping.
         if not ids:
             with open(path + ".stages.json", encoding="utf-8") as handle:
                 trace = json.load(handle)
+            if hashes is not None:
+                hashes["trace"] = sha256_file(path + ".stages.json")
             if trace["reportSha256"] != sha256_file(path):
                 raise accuracy.AccuracyError(
                     "span table digest differs from stage trace"
@@ -570,11 +574,14 @@ def score_run(
     rows = accuracy.reconcile(expected, observed)
     accuracy.require_complete(rows, "unit rows")
 
-    records, exclusions = [], {}
+    records, exclusions, span_hashes = [], {}, {}
     for short in sorted(participants):
         subject = subjects[short]
         entry = support[short]
-        spans = load_spans(spans_dir, entry["name"], entry["ids"])
+        span_hashes[short] = {}
+        spans = load_spans(
+            spans_dir, entry["name"], entry["ids"], hashes=span_hashes[short]
+        )
         doc = documents[short][0]
         if doc.get("schema") is None:
             for u in doc["units"]:
@@ -627,6 +634,7 @@ def score_run(
             p: dict(sorted(v.items())) for p, v in sorted(exclusions.items())
         },
         "eligible_units": len(records),
+        "spans_sha256": span_hashes,
         "fully_excluded": sorted(participants - set(accuracy.by_participant(records))),
     }
     return records, row_report

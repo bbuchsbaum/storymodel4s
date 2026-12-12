@@ -69,6 +69,56 @@ class Accuracy(Base):
                     )
                 self.assertIn("--acknowledge-checking", err.getvalue())
 
+    def test_select_before_opening_replies_or_bundles(self):
+        import json
+        from unittest.mock import patch
+
+        directory = os.path.join(self.dir.name, "pred")
+        expected = {"p1": ["run-01"]}
+        self.write("pred/p2_run-01.json", "{")
+        self.write("pred/p2_run-02.bundle.json", "{")
+        path = self.write("pred/p1_run-01.json", json.dumps(doc("p1", "run-01", P1)))
+
+        def selected():
+            return ff_score.selected_replies(
+                directory, expected, self.film_of, self.valid
+            )
+
+        self.assertEqual(list(selected()), ["p1_run-01.json"])
+        self.write("pred/p1_run-01.json", json.dumps(doc("p2", "run-01", P1)))
+        with self.assertRaisesRegex(ff_score.ScoreError, "declared session"):
+            selected()
+        os.rename(path, path.replace(".json", ".bundle.json"))
+        bundle = {
+            "provenance": dict(
+                participant="p1",
+                session="run-01",
+                protocol="p",
+                condition="annotation",
+                model="m",
+                manifestSha256="x",
+            ),
+            "units": [],
+        }
+        with patch.object(ff_score.study_bundle, "load", return_value=bundle) as loader:
+            self.assertEqual(list(selected()), ["p1_run-01.bundle.json"])
+            self.assertTrue(
+                all(
+                    call.args[0].endswith("p1_run-01.bundle.json")
+                    for call in loader.call_args_list
+                )
+            )
+
+    def test_reference_filter_precedes_decoding(self):
+        rows = [
+            ("p1", "run-01", 1, 1, "3", "3"),
+            ("p2", "run-01", 1, "invalid", "?", "?"),
+        ]
+        result = ff_score.ff_gold.load_gold(
+            *self.files(rows), expected_rows=2, sessions={("p1", "run-01")}
+        )
+        self.assertEqual([r["participant"] for r in result], ["p1"])
+
     def records(self, docs, expected, ranking="confidence"):
         named = {f"{d['participant']}_{d['session']}.json": d for d in docs}
         return ff_score.accuracy_records(

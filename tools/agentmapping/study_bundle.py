@@ -616,9 +616,11 @@ def reply_document(bundle):
     }
 
 
-def load_directory(directory):
+def load_directory(directory, *, allowed_names=None):
     """Every bundle in a directory, checked, by file name. Refuses a directory with none."""
     names = sorted(n for n in os.listdir(directory) if n.endswith(".bundle.json"))
+    if allowed_names is not None:
+        names = [name for name in names if name in allowed_names]
     if not names:
         raise BundleError("no bundles in the directory")
     bundles = {name: load(os.path.join(directory, name)) for name in names}
