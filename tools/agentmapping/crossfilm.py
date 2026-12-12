@@ -22,6 +22,7 @@ import crossfilm_studies as inputs  # noqa: E402
 import ff_gold  # noqa: E402
 import ff_map  # noqa: E402
 import ff_score as ff  # noqa: E402
+import ff_tuning_bounds as bounds  # noqa: E402
 import study_bundle  # noqa: E402
 import tuning_analysis as sherlock  # noqa: E402
 
@@ -521,14 +522,30 @@ def cost(sessions, policy):
     )
 
 
-def groups_by_target(study, base, rows):
+def groups_by_target(study, base, rows, reading):
+    """Descriptive only. Group every policy by the same first-pass move reports."""
     a, b = ({row_key(r): r for r in seq} for seq in (base, rows))
-    sets = {"single": [], "multi": []}
+    sets = {
+        k: []
+        for k in (
+            "single",
+            "multi",
+            "single_move",
+            "multi_move",
+            "single_no_move",
+            "multi_no_move",
+            "different",
+            "same_or_unknown",
+        )
+    }
     if study == "sherlock":
         sets.update(cluster=[], outside=[])
     for k, r in a.items():
         pair = (r, b[k])
-        sets["multi" if r["span_scenes"] > 1 else "single"].append(pair)
+        size = "multi" if r["span_scenes"] > 1 else "single"
+        sets[size].append(pair)
+        sets[size + ("_move" if reading[k]["shift"] else "_no_move")].append(pair)
+        sets["different" if reading[k]["different"] else "same_or_unknown"].append(pair)
         if study == "sherlock":
             cluster = {30, 31, 33}.intersection(r["predicted"][:1] + r["exact_targets"])
             sets["cluster" if cluster else "outside"].append(pair)
@@ -621,6 +638,7 @@ def measure(study, sessions, root):
             if ex is None
         }
         control = None
+        films = {n: 1 for n in inputs.sherlock.cs.SCENES}
     paired = selection_rows(study, records, audits, targets)
     base = records[score.BASE]
     first = records["first"]
@@ -650,7 +668,7 @@ def measure(study, sessions, root):
         ]
         results[policy] = dict(
             comparison=assessment,
-            slices=groups_by_target(study, base, rows),
+            slices=groups_by_target(study, base, rows, audits["first"]),
             stages=score.stages(
                 first,
                 rows,
@@ -678,6 +696,20 @@ def measure(study, sessions, root):
         exclusions=excluded,
         controls=control,
         labels_for_other_field=False,
+        # As in the historical profile, below_08 uses the reported narrative
+        # confidence. This is not the two-field trigger.
+        error_profile={
+            p: bounds.error_profile(
+                records[p],
+                films,
+                {
+                    k
+                    for k, v in docs[p].items()
+                    if ac.is_number(v.get("conf")) and 0 <= v["conf"] < 0.8
+                },
+            )
+            for p in POLICIES
+        },
         usage={p: cost(sessions, p) for p in POLICIES},
         policies=results,
     ), paired

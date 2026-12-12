@@ -45,7 +45,9 @@ def error_profile(records, films, uncertain):
             raise ValueError("reference spans multiple films")
         film = targets.pop()
         counts = by_film.setdefault(film, collections.Counter())
-        multi = "multi" if len(r["exact_targets"]) > 1 else "single"
+        # FilmFestival's reference set is also its span. Sherlock scores a
+        # single onset even when the reference changes within the unit.
+        multi = "multi" if r["span_scenes"] > 1 else "single"
         counts[multi] += 1
         low = key(r) in uncertain
         if r["flags"]["exact"]:

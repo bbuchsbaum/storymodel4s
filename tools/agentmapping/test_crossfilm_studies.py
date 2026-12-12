@@ -152,6 +152,22 @@ class PairedIntegration(unittest.TestCase):
             with self.assertRaisesRegex(ac.AccuracyError, "timing"):
                 cf.live_elapsed(root, "first", dict(replay, requestsSha256="different"))
 
+    def test_reported_move_is_not_an_inferred_reference_boundary(self):
+        base = [record(0, 2), record(1, 1), record(2, 1)]
+        final = [record(0, 3), record(1, 2), record(2, 1)]
+        for arm in (base, final):
+            arm[1] = dict(arm[1], span_targets=[2, 3], span_scenes=2)
+        first = {
+            cf.row_key(r): dict(shift=i == 0, different=i != 2)
+            for i, r in enumerate(base)
+        }
+        slices = cf.groups_by_target("sherlock", base, final, first)
+        self.assertEqual(slices["single_move"]["regressions"], 1)
+        self.assertEqual(slices["multi_no_move"]["corrections"], 1)
+        self.assertEqual(slices["multi_move"]["units"], 0)
+        self.assertEqual(slices["different"]["units"], 2)
+        self.assertEqual(slices["same_or_unknown"]["units"], 1)
+
     def test_duplicate_old_answer_does_not_move_to_another_unit(self):
         rows, _, issues = cf.baseline(
             "sherlock",

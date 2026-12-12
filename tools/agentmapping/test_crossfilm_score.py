@@ -77,6 +77,11 @@ class Comparison(unittest.TestCase):
         )
         self.assertEqual(profile["by_film"][8]["wrong_film"], 1)
 
+    def test_one_onset_in_a_two_scene_span_remains_a_multi_scene_miss(self):
+        item = ac.unit("x", "a", 1, [2], [1], [1, 2], "scene", None, neighbours=[1])
+        out = ff.error_profile([item], {1: 1, 2: 1}, set())["total"]
+        self.assertEqual((out["multi_miss"], out["single"], out["adjacent"]), (1, 0, 1))
+
     def test_paired_wrong_to_wrong_and_right_to_right_exclude_unchanged(self):
         a = [record(i, [2, 3], n) for i, n in enumerate([1, 2, 3, 4, 5])]
         b = [record(i, [2, 3], n) for i, n in enumerate([2, 3, None, 1, 5])]
