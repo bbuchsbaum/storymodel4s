@@ -69,6 +69,8 @@ class PairedIntegration(unittest.TestCase):
         }
         disabled = cf.ablate(full, first, docs, "full", "narrative", "referent")
         self.assertEqual(disabled["exact"]["hits"], 1)
+        self.assertEqual(disabled["participant_average"], 0.5)
+        self.assertEqual(disabled["change_from_first"], 0.5)
         self.assertEqual(disabled["coverage"]["0.50"]["exact"]["hits"], 0)
         self.assertEqual(
             cf.ablate(full, first, docs, "full", "referent", "referent")["exact"][
@@ -76,6 +78,14 @@ class PairedIntegration(unittest.TestCase):
             ],
             0,
         )
+
+    def test_ablation_weights_people_equally_when_unit_counts_differ(self):
+        first = [record(i, 1) for i in range(2)] + [dict(record(0, 1), participant="y")]
+        full = [*first[:2], dict(record(0, 2), participant="y")]
+        docs = {"first": {cf.row_key(r): dict(alts=[]) for r in first}}
+        result = cf.ablate(full, first, docs, "full", "narrative", "referent")
+        self.assertEqual(result["exact"]["rate"], 1 / 3)
+        self.assertEqual(result["change_from_first"], 1 / 2)
 
     def test_duplicate_old_answer_does_not_move_to_another_unit(self):
         rows, _, issues = cf.baseline(

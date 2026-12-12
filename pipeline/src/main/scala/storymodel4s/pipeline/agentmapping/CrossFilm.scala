@@ -404,7 +404,24 @@ private[agentmapping] final class CrossFilm private (
     def resolve(policy: CrossFilmPolicy, second: Option[UnitReply]): (UnitReply, Json) =
       val results = Reading.values.toVector.map(f => f -> decide(f, policy, second))
       val outcomes = results.map { case (f, (_, reason, evidence)) =>
-        f.key -> Json.obj("reason" -> str(reason), "evidence" -> evidence)
+        val initialChoice = proposals.get(f).fold(Json.Null) { p =>
+          val (kind, film) = p.dest match
+            case Destination.Scene(n)   => "scene" -> films.get(n)
+            case Destination.Film(n)    => "film" -> Some(n)
+            case Destination.Unassigned => "none" -> None
+          Json.obj(
+            "kind" -> str(kind),
+            "scene" -> p.dest.scene.fold(Json.Null)(Json.fromInt),
+            "film" -> film.fold(Json.Null)(Json.fromInt),
+            "row" -> p.row.fold(Json.Null)(Json.fromInt),
+            "confidence" -> p.confidence.fold(Json.Null)(Json.fromBigDecimal)
+          )
+        }
+        f.key -> Json.obj(
+          "initial" -> initialChoice,
+          "reason" -> str(reason),
+          "evidence" -> evidence
+        )
       }
       val unsupported = a.exists(p => p.dest.scene.nonEmpty && (p.row.isEmpty || p.weights.isEmpty))
       val unresolved = opening.isEmpty || mentions.isEmpty || unsupported ||

@@ -202,7 +202,7 @@ def accounting(records):
 
     failed = sum(r.get("previousAttempts", 0) for r in records)
     known = {
-        "client_seconds": round(sum(r["seconds"] for r in records), 3),
+        "client_seconds": round(math.fsum(r["seconds"] for r in records), 3),
         **{
             k: measure(k)
             for k in (

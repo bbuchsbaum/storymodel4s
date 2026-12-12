@@ -467,7 +467,14 @@ def ablate(arm, first, docs, policy, disabled, endpoint):
         weights = docs["first" if disabled == "narrative" else policy][k].get("alts")
         scene = next(iter(keep["predicted"]), None)
         values.append(dict(keep, score=ac.chosen_probability(scene, weights)))
-    return dict(exact=ac.measure(values, "exact")["pooled"], **coverage(values))
+    exact = ac.measure(values, "exact")
+    avg = exact["participant_average"]
+    return dict(
+        exact=exact["pooled"],
+        participant_average=avg,
+        change_from_first=avg - ac.measure(first, "exact")["participant_average"],
+        **coverage(values),
+    )
 
 
 def measure(study, sessions, root):

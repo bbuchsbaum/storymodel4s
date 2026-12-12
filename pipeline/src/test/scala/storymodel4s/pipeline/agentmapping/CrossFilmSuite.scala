@@ -2,7 +2,10 @@ package storymodel4s.pipeline.agentmapping
 
 import io.circe.Json
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import scala.jdk.CollectionConverters.*
 import munit.FunSuite
+import storymodel4s.core.Checksum
 import storymodel4s.codec.TimedSourceArtifactCodec
 import storymodel4s.pipeline.agentmapping.CrossFilm.CrossFilmPolicy.*
 import storymodel4s.pipeline.agentmapping.StudyReplay.{RecallUnit, UnitReply}
@@ -102,6 +105,11 @@ class CrossFilmSuite extends FunSuite:
     assertEquals(get(item, "referent"), Json.fromInt(40))
     assertEquals(get(item, "referent_alts"), get(base, "referent_alts"))
     assertEquals(get(item, "path"), json("[9]"))
+    val opening = get(get(get(item, "crossFilm"), "fields"), "narrative")
+    assertEquals(
+      get(opening, "initial"),
+      json("""{"kind":"scene","scene":40,"film":7,"row":11,"confidence":0.4}""")
+    )
 
   test("a swapped row refuses the opening but retains valid referent evidence"):
     val (item, reason) = compareWith("""{"row":11}""", change.deepMerge(json("""{"quote":"B"}""")))
@@ -123,6 +131,9 @@ class CrossFilmSuite extends FunSuite:
     assertEquals(plan.secondPrompt(Full), None)
     val (reply, doc) = plan.resolve(Full, None)
     assert(get(doc, "review").asBoolean.contains(true))
+    def kind(field: String) = get(get(get(get(doc, "fields"), field), "initial"), "kind")
+    assertEquals(kind("narrative"), Json.fromString("film"))
+    assertEquals(kind("referent"), Json.fromString("none"))
     val p = StudyReplay.ReplyProtocol.StrictChunked
     reply match
       case UnitReply.Answered(item) =>
@@ -166,3 +177,76 @@ class CrossFilmSuite extends FunSuite:
       get(get(get(invalid, "fields"), "narrative"), "reason"),
       Json.fromString("invalid-first")
     )
+
+  test(
+    "study labels and gold cannot change either request or decision, but a row change invalidates replay"
+  ):
+    val root = Files.createTempDirectory("cross-film-input-")
+    try
+      val csv =
+        "ordinal,text,part,onset,end,group,group_label,locations,characters,collection,collection_label,target\n" +
+          "11,X1,p,0,1,40,X,,,7,P,\n15,X3,p,1,3,9,X,,,7,P,\n"
+      def write(p: Path, text: String): Unit =
+        Files.writeString(p, text): Unit
+      write(root.resolve("source.csv"), csv)
+      write(root.resolve("parts.json"), parts)
+      val cache = root.resolve("cache")
+      def input(study: String, field: String, gold: Int, row: Int): Unit =
+        write(
+          root.resolve("manifest.json"),
+          s"""{
+          "schema":"${CrossFilmStudy.Schema}","model":"test","chunkSize":1,
+          "study":"$study","scoreField":"$field","gold":$gold,
+          "sessions":[{"participant":"x","session":"y","units":[{"u":3,"row":$row,
+          "text":"A😀 B C"}]}]}"""
+        )
+      def run(op: String, name: String): Path =
+        val out = root.resolve(name)
+        val result = right(CrossFilmStudy.run(op, root, cache, "full", out))
+        assertEquals(get(result, "modelCalls"), Json.fromInt(0))
+        out
+      def requests(op: String, name: String): Json = json(Files.readString(run(op, name)))
+      def save(doc: Json, stage: String, response: Json): Unit =
+        val directory = Files.createDirectories(cache.resolve(stage))
+        val jobs = right(doc.hcursor.get[Vector[Json]]("requests"))
+        assertEquals(jobs.size, 1)
+        val job = jobs.head
+        def string(j: Json, k: String) = right(j.hcursor.get[String](k))
+        def hash(s: String) = Json.fromString(Checksum.ofText(s).hex)
+        val reply = Json.obj(
+          "model" -> get(doc, "model"),
+          "modelUsage" -> Json.arr(get(doc, "model")),
+          "binding" -> get(job, "binding"),
+          "promptSha" -> hash(string(job, "prompt")),
+          "systemSha" -> hash(string(doc, "system")),
+          "result" -> Json.fromString(Json.obj("units" -> Json.arr(response)).noSpaces)
+        )
+        write(directory.resolve(string(job, "key") + ".json"), reply.noSpaces)
+      def decisions(name: String): Json =
+        val bundle = json(Files.readString(run("replay", name).resolve("bundles/x_y.bundle.json")))
+        get(bundle, "units")
+      input("labelA", "narrative", 40, 70)
+      val a = requests("prepare", "first-a")
+      save(a, "first", base.deepMerge(json("""{"conf":0.3}""")))
+      val b = requests("rivals", "second-a")
+      save(
+        b,
+        "second",
+        Json.obj("u" -> Json.fromInt(3), "narrative" -> change, "referent" -> Json.Null)
+      )
+      val observed = decisions("a")
+      val firstUnit = observed.asArray.getOrElse(fail("no units")).head
+      assertEquals(get(get(get(firstUnit, "narrative"), "judgement"), "scene"), Json.fromInt(9))
+      input("labelB", "referent", 9, 70)
+      assertEquals(requests("prepare", "first-b"), a)
+      assertEquals(requests("rivals", "second-b"), b)
+      assertEquals(decisions("b"), observed)
+      input("labelB", "referent", 9, 71)
+      assertNotEquals(requests("prepare", "first-c"), a)
+      val refused = CrossFilmStudy.run("replay", root, cache, "full", root.resolve("c"))
+      assert(refused.left.exists(_.startsWith("missing recording")))
+      assert(!Files.exists(root.resolve("c")))
+    finally
+      val paths = Files.walk(root)
+      try paths.iterator.asScala.toVector.reverse.foreach(p => { Files.delete(p); () })
+      finally paths.close()
