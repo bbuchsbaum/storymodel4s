@@ -65,7 +65,7 @@ def classify(movie, scenes, raw):
     return "multi_contig" if contiguous else "multi_noncontig"
 
 
-def load_gold(path, codes_path, expected_rows=EXPECTED_ROWS):
+def load_gold(path, codes_path, expected_rows=EXPECTED_ROWS, *, sessions=None):
     """Utterances as dicts: participant, session, row, film, scenes, cls. Recall text is dropped.
 
     `codes_path` is the raw-code table from `ff_codes.py`. It must list the same utterances with
@@ -76,12 +76,16 @@ def load_gold(path, codes_path, expected_rows=EXPECTED_ROWS):
         raise GoldError(f"expected {expected_rows} utterances, read {len(rows)}")
     codes = {}
     for r in read_tsv(codes_path):
+        if sessions is not None and (r["participant"], r["run"]) not in sessions:
+            continue
         key = (r["participant"], r["run"], int(r["gold_row"]))
         if key in codes:
             raise GoldError(f"raw code repeated for {key}")
         codes[key] = (int(r["movie"]), r["scenes_raw"])
     out = []
     for r in rows:
+        if sessions is not None and (r["participant"], r["run"]) not in sessions:
+            continue
         movie = int(r["movie"])
         scenes = [int(s) for s in r["scenes"].split()]
         key = (r["participant"], r["run"], int(r["gold_row"]))
