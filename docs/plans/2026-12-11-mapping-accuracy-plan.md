@@ -6,6 +6,9 @@ manual review, and any review focal and targeted. This plan was revised after an
 of its first draft the same day. It runs beside milestone 1 and does not change that
 milestone's exit test.
 
+The [cross-film proposal](2026-12-12-cross-film-mapping.md) describes how to turn the
+results of steps 3 and 4 into one candidate before step 6. The adoption rule below stands.
+
 ## Where the mapper stands
 
 The incumbent is the v2 Opus prompt (`tools/sherlock_mapper/map_llm.py`, `SYSTEM_V2`) replayed
