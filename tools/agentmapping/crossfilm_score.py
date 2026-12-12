@@ -192,10 +192,31 @@ def stages(first, final, candidates, decisions):
         or any(a[k]["exact_targets"] != b[k]["exact_targets"] for k in a)
     ):
         raise ac.AccuracyError("different stage populations or targets")
+
+    def primary(r):
+        return (r["kind"], r["predicted"][:1], r.get("film_only"))
+
+    for k in a:
+        changed = primary(a[k]) != primary(b[k])
+        if changed != (decisions.get(k) == "changed"):
+            raise ac.AccuracyError("change without a matching second decision")
+        if changed and not (
+            b[k]["predicted"] and b[k]["predicted"][0] in candidates[k]
+        ):
+            raise ac.AccuracyError("replacement outside candidate set")
     errors = [k for k in candidates if not a[k]["flags"]["exact"]]
+    missed = [k for k in a if k not in candidates and not a[k]["flags"]["exact"]]
+    reachable = [
+        k for k in errors if set(a[k]["exact_targets"]).intersection(candidates[k])
+    ]
+    recovered = sum(b[k]["flags"]["exact"] for k in reachable)
     return {
         "eligible": len(a),
         "sent": len(candidates),
+        "initial_errors_not_sent": len(missed),
+        "initial_errors_reachable": len(reachable),
+        "recovered": recovered,
+        "reachable_not_recovered": len(reachable) - recovered,
         "correct_at_risk": len(candidates) - len(errors),
         "initial_errors_sent": len(errors),
         "absent_from_candidates": sum(

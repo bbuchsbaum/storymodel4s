@@ -87,6 +87,44 @@ class PairedIntegration(unittest.TestCase):
         self.assertEqual(result["exact"]["rate"], 1 / 3)
         self.assertEqual(result["change_from_first"], 1 / 2)
 
+    def test_replaying_a_smaller_set_cannot_alter_a_shared_second_decision(self):
+        def review(policy):
+            row = dict(
+                u=1,
+                row=1,
+                opening=None,
+                initialFilmNumbers={},
+                mentions=[],
+                initialEvidenceIncomplete=True,
+                uncertain=True,
+                shift=False,
+                different=False,
+                candidates=[2, 1],
+                second=policy != "first",
+            )
+            row["fields"] = {
+                f: dict(
+                    initial=dict(kind="scene", scene=1),
+                    reason="confirmed" if row["second"] else "not-requested",
+                )
+                for f in cf.FIELDS
+            }
+            return row
+
+        arms = {p: dict(review=[review(p)]) for p in cf.score.VARIANTS}
+        cf.validate_decisions(arms)
+        item = arms["uncertain"]["review"][0]
+        item["second"] = False
+        with self.assertRaisesRegex(ac.AccuracyError, "trigger"):
+            cf.validate_decisions(arms)
+        item["second"] = True
+        item["fields"]["referent"]["reason"] = "changed"
+        with self.assertRaisesRegex(ac.AccuracyError, "shared comparison"):
+            cf.validate_decisions(arms)
+        item["candidates"] = [1, 2]
+        with self.assertRaisesRegex(ac.AccuracyError, "first reading"):
+            cf.validate_decisions(arms)
+
     def test_duplicate_old_answer_does_not_move_to_another_unit(self):
         rows, _, issues = cf.baseline(
             "sherlock",

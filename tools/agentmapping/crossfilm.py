@@ -178,6 +178,59 @@ def verified_bundles(root, policy, manifest):
     return results
 
 
+def validate_decisions(arms):
+    """One first response and one comparison per unit across all three policies."""
+    first = arms["first"]["review"]
+    full = arms["full"]["review"]
+    for policy in score.VARIANTS:
+        audit = arms[policy]["review"]
+        require(len(audit) == len(first), "different decision inventory")
+        for original, item, union in zip(first, audit, full, strict=True):
+            # Neither a scoring field nor a policy can alter the initial reading.
+            shared = (
+                "u",
+                "row",
+                "opening",
+                "initialFilmNumbers",
+                "mentions",
+                "initialEvidenceIncomplete",
+                "uncertain",
+                "shift",
+                "different",
+                "candidates",
+            )
+            require(
+                all(item[k] == original[k] for k in shared)
+                and all(
+                    item["fields"][f]["initial"] == original["fields"][f]["initial"]
+                    for f in FIELDS
+                ),
+                "different first reading",
+            )
+            eligible = policy != "first" and (
+                item["uncertain"]
+                or (policy == "full" and (item["different"] or item["shift"]))
+            )
+            second = eligible and len(item["candidates"]) >= 2
+            require(item["second"] is second, "inconsistent second-pass trigger")
+            if second:
+                require(
+                    item["fields"] == union["fields"], "different shared comparison"
+                )
+            for f in FIELDS:
+                result = item["fields"][f]
+                if result["initial"] is None:
+                    require(
+                        result["reason"] == "invalid-first", "unsupported first choice"
+                    )
+                elif not second:
+                    require(
+                        result["reason"]
+                        == ("no-rival" if eligible else "not-requested"),
+                        "unrequested second decision",
+                    )
+
+
 def groups(doc):
     return [
         (b, list(g)) for b, g in groupby(doc["requests"], key=lambda r: r["binding"])
@@ -251,6 +304,7 @@ def unpack(study, root):
                 records=first_records + second_records,
                 issues=issues,
             )
+        validate_decisions(arms)
         sessions[identity(session)] = arms
     require(used == union.keys(), "second pass differs from the trigger union")
     return sessions, dict(first=fh, incumbent=oh, second=sh)
@@ -383,6 +437,16 @@ def cost(sessions, policy):
         details = dict(
             incomplete_first_evidence=sum(r["initialEvidenceIncomplete"] for r in rows),
             inspection=ac.rate(r["review"] for r in rows),
+            no_distinct_rival=sum(
+                policy != "first"
+                and len(r["candidates"]) < 2
+                and (
+                    r["uncertain"]
+                    or (policy == "full" and (r["different"] or r["shift"]))
+                )
+                for r in rows
+            ),
+            extra_over_uncertain=sum(r["second"] and not r["uncertain"] for r in rows),
             uncertain=sum(r["uncertain"] for r in rows),
             moves=sum(r["shift"] for r in rows),
             different=sum(r["different"] for r in rows),

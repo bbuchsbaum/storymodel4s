@@ -112,6 +112,16 @@ class Comparison(unittest.TestCase):
             [4, 3, 1, 2, 1],
         )
         self.assertEqual(result["changes_on_sent"]["wrong_to_wrong"], 1)
+        self.assertEqual(result["initial_errors_not_sent"], 1)
+        self.assertEqual(result["initial_errors_reachable"], 1)
+        self.assertEqual(result["reachable_not_recovered"], 0)
+        self.assertEqual(result["recovered"], 1)
+        with self.assertRaisesRegex(ac.AccuracyError, "outside candidate"):
+            s.stages(
+                a, b, {**sent, ("x", "a", 0): [1, 3]}, {k: "changed" for k in sent}
+            )
+        with self.assertRaisesRegex(ac.AccuracyError, "without a matching"):
+            s.stages(a, b, {}, {})
         with self.assertRaises(ac.AccuracyError):
             s.stages(a, b[1:], sent, {k: "changed" for k in sent})
 
