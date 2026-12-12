@@ -98,6 +98,38 @@ class Comparison(unittest.TestCase):
             ),
         )
 
+    def test_unrecovered_decisions_exclude_unreachable_and_unsent_misses(self):
+        # Fix an adjacent error, lose a correct answer to a neighbour, confirm a
+        # reachable miss, reject another, and change a distant miss to another
+        # wrong answer. Omit an unreachable and an unsent miss from the reasons.
+        def rows(scenes):
+            near = {3: [7], 7: [3, 9], 9: [7, 12], 12: [9]}
+            return [record(i, [7], n, near[n]) for i, n in enumerate(scenes)]
+
+        first = rows([3, 7, 3, 3, 12, 3, 3])
+        final = rows([7, 3, 3, 3, 9, 3, 3])
+        reasons = (
+            "changed",
+            "changed",
+            "confirmed",
+            "row-mismatch",
+            "changed",
+            "confirmed",
+        )
+        rivals = [[3, 7]] * 4 + [[7, 9, 12], [3, 9]]
+        sent = {("x", "a", i): v for i, v in enumerate(rivals)}
+        result = s.stages(first, final, sent, dict(zip(sent, reasons)))
+        self.assertEqual(
+            result["adjacent"],
+            dict(
+                initial_misses=5, sent=4, reachable=3, recovered=1, lost_to_neighbour=1
+            ),
+        )
+        self.assertEqual(
+            result["unrecovered_reasons"],
+            {"confirmed": 1, "row-mismatch": 1, "changed": 1},
+        )
+
     def test_candidate_denominator_is_errors_actually_sent(self):
         a = [record(i, [2], n) for i, n in enumerate([1, 2, 3, 4])]
         b = [record(i, [2], n) for i, n in enumerate([2, 3, 1, 4])]

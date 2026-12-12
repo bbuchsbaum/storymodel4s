@@ -240,6 +240,13 @@ def stages(first, final, candidates, decisions):
         k for k in errors if set(a[k]["exact_targets"]).intersection(candidates[k])
     ]
     recovered = sum(b[k]["flags"]["exact"] for k in reachable)
+
+    # These are descriptions of the recorded decisions only. A nearby initial
+    # miss can be repaired, but a different, initially correct unit can be lost
+    # to a neighbour. Neither belongs in the other's denominator.
+    def adjacent(row):
+        return not row["flags"]["exact"] and row["flags"]["within_one"]
+
     return {
         "eligible": len(a),
         "sent": len(candidates),
@@ -247,6 +254,24 @@ def stages(first, final, candidates, decisions):
         "initial_errors_reachable": len(reachable),
         "recovered": recovered,
         "reachable_not_recovered": len(reachable) - recovered,
+        "unrecovered_reasons": dict(
+            sorted(
+                Counter(
+                    decisions[k] for k in reachable if not b[k]["flags"]["exact"]
+                ).items()
+            )
+        ),
+        "adjacent": {
+            "initial_misses": sum(adjacent(r) for r in a.values()),
+            "sent": sum(adjacent(a[k]) for k in errors),
+            "reachable": sum(adjacent(a[k]) for k in reachable),
+            "recovered": sum(
+                adjacent(a[k]) and b[k]["flags"]["exact"] for k in reachable
+            ),
+            "lost_to_neighbour": sum(
+                a[k]["flags"]["exact"] and adjacent(b[k]) for k in candidates
+            ),
+        },
         "correct_at_risk": len(candidates) - len(errors),
         "initial_errors_sent": len(errors),
         "absent_from_candidates": sum(
