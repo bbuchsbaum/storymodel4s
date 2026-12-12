@@ -286,6 +286,7 @@ def run(path, cache, *, live=False, resume=False, jobs=1):
         "unparsable": sum(x is None for x, _ in all_results),
         "elapsed_seconds": round(time.monotonic() - start, 2),
         "mode": "live" if live else "replay",
+        **({"resumed": resume} if live else {}),
         **accounting(records),
     }
 

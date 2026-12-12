@@ -75,15 +75,13 @@ def live_elapsed(root, stage, replay):
         )
         duration = final.get("elapsed_seconds")
         require(ac.is_number(duration) and duration >= 0, "invalid live elapsed time")
-        completed.append((path.name == stage + ".log", duration))
+        # Legacy logs do not say whether the invocation resumed. A filename
+        # cannot establish that its timer covered the entire run.
+        resumed = final.get("resumed")
+        require(resumed is None or isinstance(resumed, bool), "invalid resume marker")
+        completed.append(dict(invocation_seconds=duration, resumed=resumed))
     require(len(completed) <= 1, "multiple live timing receipts")
-    if not completed:
-        return {"wall_seconds": None, "resumed_seconds": None}
-    original, seconds = completed[0]
-    return {
-        "wall_seconds": seconds if original else None,
-        "resumed_seconds": None if original else seconds,
-    }
+    return completed[0] if completed else dict(invocation_seconds=None, resumed=None)
 
 
 def recorded(root, stage):

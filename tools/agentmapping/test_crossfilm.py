@@ -74,6 +74,7 @@ class Transport(unittest.TestCase):
             side_effect=[self.reply('{"units":[],"units":[]}'), self.reply(raw)],
         ) as mock:
             result = r.run(self.path, self.cache, live=True)
+            self.assertIs(result["resumed"], False)
             self.assertEqual(result["retries"], 1)
             self.assertEqual(result["input_tokens"], 20)
             self.assertEqual(mock.call_args.kwargs["input"], "P" + r.client.suffix(1))
@@ -151,6 +152,7 @@ class Transport(unittest.TestCase):
             with self.assertRaises(subprocess.TimeoutExpired):
                 r.run(self.path, self.cache, live=True)
             resumed = r.run(self.path, self.cache, live=True, resume=True)
+            self.assertIs(resumed["resumed"], True)
             self.assertEqual(resumed["calls"], 2)
             self.assertEqual(resumed["prior_transport_failures"], 1)
             self.assertFalse(resumed["usage_complete"])

@@ -257,7 +257,9 @@ def execute(pack, out, policy, *, mode="offline", jobs=1, resume=False, sbt=None
             resume=resume and (cache / name).exists(),
         )
         summary[name] = {
-            k: v for k, v in result.items() if k not in ("mode", "elapsed_seconds")
+            k: v
+            for k, v in result.items()
+            if k not in ("mode", "elapsed_seconds", "resumed")
         }
     if mode != "offline":
         stage(program, [replay], partial / "replay.log")

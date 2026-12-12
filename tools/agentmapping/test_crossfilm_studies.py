@@ -136,18 +136,27 @@ class PairedIntegration(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertIsNone(cf.live_elapsed(root, "first", replay)["wall_seconds"])
+            self.assertIsNone(
+                cf.live_elapsed(root, "first", replay)["invocation_seconds"]
+            )
             log = root / "first.log"
             cf.driver.write(log, dict(replay, mode="live", elapsed_seconds=6))
             self.assertEqual(
                 cf.live_elapsed(root, "first", replay),
-                dict(wall_seconds=6, resumed_seconds=None),
+                dict(invocation_seconds=6, resumed=None),
+            )
+            log.write_text(
+                '{"mode":"live","elapsed_seconds":6,"resumed":true,"requestsSha256":"w","calls":2,"client_seconds":10}'
+            )
+            self.assertEqual(
+                cf.live_elapsed(root, "first", replay),
+                dict(invocation_seconds=6, resumed=True),
             )
             log.rename(root / "first-continued.log")
             log.write_text("interrupted")
             self.assertEqual(
                 cf.live_elapsed(root, "first", replay),
-                dict(wall_seconds=None, resumed_seconds=6),
+                dict(invocation_seconds=6, resumed=True),
             )
             with self.assertRaisesRegex(ac.AccuracyError, "timing"):
                 cf.live_elapsed(root, "first", dict(replay, requestsSha256="different"))
