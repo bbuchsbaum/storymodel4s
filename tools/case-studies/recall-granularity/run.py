@@ -29,9 +29,11 @@ import measures  # noqa: E402
 SCHEMA = "storymodel4s.case-study.recall-granularity/v1"
 TICKET = "bd-01MA56ZDX1GZCMGZ3HFSGZCRDJ"
 STOP_RULE = (
-    "Set before any record was read: where more than half of a cell's unit extents are one row "
-    "at the cell's grain, granularity is reported as not measurable there and measures 2 to 4 "
-    "are not computed."
+    "The ticket: if most extents sit at the annotation grain, report granularity as not "
+    "measurable from these records and stop. 'Most' was fixed as more than half before any "
+    "record was opened. Applying it cell by cell, and still reporting measure 1, was decided "
+    "while the loaders were written and before the first run; stopRuleOtherReadings gives the "
+    "rule's outcome when the records are grouped differently."
 )
 
 
@@ -96,6 +98,27 @@ def multi_scene_agreement(human: loaders.Cell, mapper: loaders.Cell) -> dict:
     }
 
 
+def stop_rule_readings(cells: list[dict]) -> dict:
+    """The stop rule when the same extents are grouped by study, by source, or not at all."""
+    groups: dict[str, list[int]] = {}
+    for cell in cells:
+        rule = cell["results"]["stopRule"]
+        source = "human" if cell["source"].startswith("human") else "mapper"
+        for key in ("all records", f"study {cell['study']}", f"source {source}"):
+            total = groups.setdefault(key, [0, 0])
+            total[0] += rule["oneRow"]
+            total[1] += rule["unitsWithStoryReference"]
+    return {
+        key: {
+            "oneRow": one,
+            "unitsWithStoryReference": units,
+            "shareOneRow": one / units if units else None,
+            "trips": one / units > 0.5 if units else None,
+        }
+        for key, (one, units) in sorted(groups.items())
+    }
+
+
 def build(args) -> dict:
     cells, context = loaders.load_cells(args.data, args.cohorts)
     out = {
@@ -131,6 +154,7 @@ def build(args) -> dict:
         c for c in cells if (c.study, c.source) == ("filmfestival", "mapper-fine")
     )
     out["filmfestivalMultiSceneAgreement"] = multi_scene_agreement(human, mapper)
+    out["stopRuleOtherReadings"] = stop_rule_readings(out["cells"])
     return out
 
 
@@ -250,6 +274,12 @@ def headline(results: dict) -> str:
                 f"  random tree on the same films ({ref['sims']} draws): "
                 + ", ".join(parts)
             )
+    for key, reading in results["stopRuleOtherReadings"].items():
+        lines.append(
+            f"stop rule over {key}: {reading['oneRow']} of "
+            f"{reading['unitsWithStoryReference']} one row "
+            f"({_fmt(reading['shareOneRow'])}); trips: {reading['trips']}"
+        )
     a = results["filmfestivalMultiSceneAgreement"]
     lines.append(
         f"filmfestival multi-scene agreement: {a['joined']} units joined, both {a['both']}, "

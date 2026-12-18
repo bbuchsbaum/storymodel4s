@@ -248,10 +248,11 @@ def _binned(lengths: Sequence[int]) -> dict[str, float]:
 
 
 def stop_rule(units: Sequence[Unit]) -> dict:
-    """The ticket's rule, on hull length at the cell's grain. Set before any data were read."""
+    """The ticket's rule read for one cell, on hull length at the cell's grain."""
     hulls = [u.hull for u in _mapped(units)]
     return {
         "unitsWithStoryReference": len(hulls),
+        "oneRow": sum(1 for h in hulls if h == 1),
         "shareOneRow": g.share_at_grain(hulls),
         "trips": g.stop_rule_trips(hulls),
     }

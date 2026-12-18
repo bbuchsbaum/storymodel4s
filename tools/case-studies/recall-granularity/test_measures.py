@@ -207,6 +207,7 @@ class Extent(unittest.TestCase):
     def test_stop_rule_on_this_cell(self):
         rule = m.stop_rule(UNITS)
         self.assertEqual(rule["unitsWithStoryReference"], 6)
+        self.assertEqual(rule["oneRow"], 1)
         self.assertAlmostEqual(rule["shareOneRow"], 1 / 6)
         self.assertFalse(rule["trips"])
 

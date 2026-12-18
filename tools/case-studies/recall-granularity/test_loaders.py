@@ -326,6 +326,36 @@ class Files(unittest.TestCase):
             self.assertEqual(loaders.tuning_side("unused"), ["NN03", "NN05"])
 
 
+class StopRuleReadings(unittest.TestCase):
+    def test_groupings(self):
+        def cell(study, source, one, units):
+            rule = {"oneRow": one, "unitsWithStoryReference": units}
+            return {"study": study, "source": source, "results": {"stopRule": rule}}
+
+        readings = run.stop_rule_readings(
+            [
+                cell("s", "human-fine", 6, 10),
+                cell("s", "mapper-fine", 1, 10),
+                cell("f", "human-scene", 9, 10),
+                cell("f", "mapper-fine", 4, 10),
+            ]
+        )
+        # 20 of 40 is not more than half; the human sources are 15 of 20.
+        self.assertEqual(readings["all records"]["oneRow"], 20)
+        self.assertFalse(readings["all records"]["trips"])
+        self.assertEqual(readings["source human"]["shareOneRow"], 0.75)
+        self.assertTrue(readings["source human"]["trips"])
+        self.assertFalse(readings["source mapper"]["trips"])
+        self.assertFalse(readings["study s"]["trips"])
+        self.assertTrue(readings["study f"]["trips"])
+        self.assertEqual(readings["study f"]["unitsWithStoryReference"], 20)
+
+    def test_no_units_is_unmeasured(self):
+        rule = {"oneRow": 0, "unitsWithStoryReference": 0}
+        cells = [{"study": "s", "source": "human-fine", "results": {"stopRule": rule}}]
+        self.assertIsNone(run.stop_rule_readings(cells)["all records"]["trips"])
+
+
 class Agreement(unittest.TestCase):
     def test_multi_scene_agreement(self):
         c = loaders.composition_from_source(source(), 10)
