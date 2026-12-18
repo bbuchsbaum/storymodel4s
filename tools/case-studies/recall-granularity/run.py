@@ -153,13 +153,19 @@ def headline(results: dict) -> str:
         )
         length = r["length"]
         totals = [s["unitsWithStoryReference"] for s in length["sessions"].values()]
+        ci = (length["participantBootstrap"] or {}).get("slope")
+        gap = (length["participantBootstrap"] or {}).get("slopeMinusTree")
         lines.append(
-            f"  sessions {len(totals)}, units per session {min(totals)} to {max(totals)}, "
-            f"above the tree ceiling of {length['treeCeiling']}: "
-            f"{length['sessionsAboveTreeCeiling']}; "
-            f"slope of units on rows covered {_fmt(length['slopeUnitsOnRowsCovered'])} "
-            f"(tree {_fmt(length['treeSlopeUnitsOnRowsCovered'])}) over "
-            f"{length['filmsWithData']} films"
+            f"  sessions {len(totals)}, units per session {min(totals)} to {max(totals)}; "
+            f"participant-films above the tree ceiling of {length['treeCeiling']}: "
+            f"{length['participantFilmsAboveTreeCeiling']} of {length['participantFilms']}"
+        )
+        lines.append(
+            f"  slope of units on rows covered {_fmt(length['slopeUnitsOnRowsCovered'])}"
+            + (f" [{_fmt(ci['lo'])}, {_fmt(ci['hi'])}]" if ci else "")
+            + f", tree {_fmt(length['treeSlopeUnitsOnRowsCovered'])}"
+            + (f", difference [{_fmt(gap['lo'])}, {_fmt(gap['hi'])}]" if gap else "")
+            + f", over {length['filmsWithData']} films"
         )
         for key in ("extent", "boundaries", "tree"):
             if not r[key]["measured"]:

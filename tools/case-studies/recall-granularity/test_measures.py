@@ -71,7 +71,9 @@ class Length(unittest.TestCase):
         self.assertEqual(f["maxUnits"], 3)
         self.assertEqual(f["meanRowsCovered"], 7)
         self.assertAlmostEqual(f["meanShareCovered"], 0.7)
-        self.assertEqual(r["sessionsAboveTreeCeiling"], 0)
+        self.assertEqual(r["participantFilms"], 2)
+        self.assertEqual(r["participantFilmsAboveTreeCeiling"], 0)
+        self.assertIsNone(r["participantBootstrap"])
         # One film cannot give a slope.
         self.assertIsNone(r["slopeUnitsOnRowsCovered"])
 
@@ -87,6 +89,25 @@ class Length(unittest.TestCase):
         ]
         self.assertAlmostEqual(
             m.measure_length(films, units)["slopeUnitsOnRowsCovered"], 1.0
+        )
+
+    def test_slope_interval_and_ceiling_count(self):
+        # Two participants who each emit one unit per row in films of 20, 40 and 80 rows.
+        # Units equal rows covered in every film, so the slope is 1 in every resample.
+        sizes = (("x", 20), ("y", 40), ("z", 80))
+        films = {n: m.Film(n, r, None, None) for n, r in sizes}
+        units = [
+            m.Unit(p, "s", i, n, (i,)) for p in "ab" for n, r in sizes for i in range(r)
+        ]
+        r = m.measure_length(films, units, reps=30, seed=3)
+        self.assertAlmostEqual(r["participantBootstrap"]["slope"]["lo"], 1.0)
+        self.assertAlmostEqual(r["participantBootstrap"]["slope"]["hi"], 1.0)
+        # The tree saturates, so its slope is below 1 and the difference is positive.
+        self.assertLess(r["treeSlopeUnitsOnRowsCovered"], 1.0)
+        self.assertGreater(r["participantBootstrap"]["slopeMinusTree"]["lo"], 0.0)
+        # Only the 80-row film has more than 64 units, once for each participant.
+        self.assertEqual(
+            (r["participantFilms"], r["participantFilmsAboveTreeCeiling"]), (6, 2)
         )
 
 

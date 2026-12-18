@@ -114,8 +114,35 @@ def _mapped(units: Sequence[Unit]) -> list[Unit]:
 # --------------------------------------------------------------------------------------------
 
 
-def measure_length(films: dict[str, Film], units: Sequence[Unit]) -> dict:
-    """Units per participant and film (C), story rows they cover (N), and the film's rows (L)."""
+def _length_slopes(
+    films: dict[str, Film],
+    count: dict[tuple[str, str], int],
+    covered: dict[tuple[str, str], set[int]],
+    participants: Sequence[str],
+) -> tuple[float | None, float | None]:
+    """Across films: slope of mean units on mean rows covered, observed and for the tree.
+
+    ``participants`` may repeat an id; a repeat counts as often as it is drawn.
+    """
+    xs, ys, tree = [], [], []
+    for name in sorted(films):
+        keys = [(p, name) for p in participants if (p, name) in count]
+        if not keys:
+            continue
+        ns = [len(covered[k]) for k in keys]
+        xs.append(_mean(ns))
+        ys.append(_mean([count[k] for k in keys]))
+        tree.append(_mean([tree_length(n) for n in ns]))
+    return g.loglog_slope(xs, ys), g.loglog_slope(xs, tree)
+
+
+def measure_length(
+    films: dict[str, Film], units: Sequence[Unit], reps: int = 0, seed: int = 0
+) -> dict:
+    """Units per participant and film (C), story rows they cover (N), and the film's rows (L).
+
+    With ``reps`` above zero the slopes also get a participant-bootstrap interval.
+    """
     per_session: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
     covered: dict[tuple[str, str], set[int]] = defaultdict(set)
     count: dict[tuple[str, str], int] = defaultdict(int)
@@ -143,27 +170,40 @@ def measure_length(films: dict[str, Film], units: Sequence[Unit]) -> dict:
             "treeMeanUnits": _mean([tree_length(n) for n in ns]),
         }
 
-    usable = [f for f in by_film.values() if f["participants"] > 0]
-    slope = g.loglog_slope(
-        [f["meanRowsCovered"] for f in usable], [f["meanUnits"] for f in usable]
-    )
-    tree_slope = g.loglog_slope(
-        [f["meanRowsCovered"] for f in usable], [f["treeMeanUnits"] for f in usable]
-    )
+    participants = sorted({p for p, _ in count})
+    slope, tree_slope = _length_slopes(films, count, covered, participants)
+    intervals = None
+    if reps > 0 and slope is not None and tree_slope is not None:
+
+        def observed(draw: Sequence[str]) -> float | None:
+            return _length_slopes(films, count, covered, draw)[0]
+
+        def excess(draw: Sequence[str]) -> float | None:
+            a, b = _length_slopes(films, count, covered, draw)
+            return None if a is None or b is None else a - b
+
+        intervals = {
+            "slope": g.participant_bootstrap(participants, observed, reps, seed),
+            "slopeMinusTree": g.participant_bootstrap(participants, excess, reps, seed),
+        }
     sessions = {
         f"{p}/{s}": {"units": v[0], "unitsWithStoryReference": v[1]}
         for (p, s), v in sorted(per_session.items())
     }
-    totals = [v["unitsWithStoryReference"] for v in sessions.values()]
+    ceiling = TREE_BRANCHING ** (TREE_DEPTH - 1)
     return {
         "measured": True,
-        "treeCeiling": TREE_BRANCHING ** (TREE_DEPTH - 1),
+        "treeCeiling": ceiling,
         "sessions": sessions,
-        "sessionsAboveTreeCeiling": sum(1 for t in totals if t > 64),
+        "participantFilms": len(count),
+        "participantFilmsAboveTreeCeiling": sum(
+            1 for c in count.values() if c > ceiling
+        ),
         "films": by_film,
-        "filmsWithData": len(usable),
+        "filmsWithData": sum(1 for f in by_film.values() if f["participants"] > 0),
         "slopeUnitsOnRowsCovered": slope,
         "treeSlopeUnitsOnRowsCovered": tree_slope,
+        "participantBootstrap": intervals,
         "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
     }
 
@@ -411,7 +451,7 @@ def measure_all(
     """All four measures for one cell. Measures 2 to 4 are skipped when the stop rule trips."""
     _check(films, units)
     rule = stop_rule(units)
-    out = {"stopRule": rule, "length": measure_length(films, units)}
+    out = {"stopRule": rule, "length": measure_length(films, units, reps, seed)}
     if rule["trips"] is None:
         skipped = {"measured": False, "reason": "no unit has a story reference"}
     elif rule["trips"]:

@@ -304,7 +304,9 @@ def stop_rule_trips(lengths: Sequence[int]) -> bool | None:
     return None if share is None else share > 0.5
 
 
-def kappa_2x2(both: int, first_only: int, second_only: int, neither: int) -> float | None:
+def kappa_2x2(
+    both: int, first_only: int, second_only: int, neither: int
+) -> float | None:
     """Cohen's kappa of two yes/no codings. ``None`` when chance agreement is complete."""
     n = both + first_only + second_only + neither
     if n == 0:
