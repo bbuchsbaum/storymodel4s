@@ -21,6 +21,12 @@
      "precise": 682,
      "summary": 298
     },
+    "typesWithStoryReference": {
+     "commentary": 63,
+     "confabulation": 31,
+     "precise": 682,
+     "summary": 298
+    },
     "uncoded": 149,
     "utterances": 1223
    },
@@ -34,6 +40,7 @@
      "reason": "stop rule: more than half of the extents are one row at this grain"
     },
     "length": {
+     "conditioning": "a participant enters a film's means only with a unit placed in it",
      "films": {
       "media-part-a": {
        "durationSeconds": 1426.0,
@@ -88,16 +95,24 @@
       }
      },
      "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+     "slopeReason": "fewer than three films with data, or no spread across them",
+     "slopeUnitsOnDuration": null,
+     "slopeUnitsOnFilmRows": null,
      "slopeUnitsOnRowsCovered": null,
      "treeCeiling": 64,
      "treeSlopeUnitsOnRowsCovered": null
     },
     "stopRule": {
+     "oneRow": 555,
      "shareOneRow": 0.5167597765363129,
      "trips": true,
      "unitsWithStoryReference": 1074
     },
     "tree": {
+     "measured": false,
+     "reason": "stop rule: more than half of the extents are one row at this grain"
+    },
+    "treeReference": {
      "measured": false,
      "reason": "stop rule: more than half of the extents are one row at this grain"
     }
@@ -126,12 +141,16 @@
     ],
     "referent:none": 32,
     "referent:scene": 838,
+    "referentNoneWithCitedRows": 16,
     "units": 870
    },
    "results": {
     "boundaries": {
      "expected": 160.71624384171116,
      "informative": 534,
+     "informativeExpected": 127.71624384171125,
+     "informativeObserved": 85,
+     "informativeObservedOverExpected": 0.6655378943444905,
      "measured": true,
      "observed": 118,
      "observedOverExpected": 0.7342132766381584,
@@ -194,6 +213,7 @@
      "withGapsAmongThose": 376
     },
     "length": {
+     "conditioning": "a participant enters a film's means only with a unit placed in it",
      "films": {
       "media-part-a": {
        "durationSeconds": 1426.0,
@@ -248,11 +268,15 @@
       }
      },
      "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+     "slopeReason": "fewer than three films with data, or no spread across them",
+     "slopeUnitsOnDuration": null,
+     "slopeUnitsOnFilmRows": null,
      "slopeUnitsOnRowsCovered": null,
      "treeCeiling": 64,
      "treeSlopeUnitsOnRowsCovered": null
     },
     "stopRule": {
+     "oneRow": 283,
      "shareOneRow": 0.33294117647058824,
      "trips": false,
      "unitsWithStoryReference": 850
@@ -279,6 +303,12 @@
       },
       "measured": true,
       "observedOverExpected": 0.8866725946851229,
+      "placementNull": {
+       "mean": 0.9950430058803229,
+       "p025": 0.9541607618015908,
+       "p975": 1.0360458496863896,
+       "usable": 200
+      },
       "reading": "0 = one tree fits every participant; 1 = spans placed without regard to one another",
       "shareCrossing": 0.30258647553755064
      },
@@ -287,6 +317,37 @@
      "nested": 2238,
      "pairs": 3209,
      "participants": 6
+    },
+    "treeReference": {
+     "boundaryObservedOverExpected": {
+      "mean": 1.008487122784114,
+      "p025": 0.9364955899426322,
+      "p975": 1.0723522313418348,
+      "usable": 200
+     },
+     "branching": 4,
+     "crossingOverExpected": {
+      "mean": 0.9742186369302273,
+      "p025": 0.9403640401283249,
+      "p975": 1.0079116997101167,
+      "usable": 200
+     },
+     "depth": 4,
+     "measured": true,
+     "reading": "the same statistics when each participant's units are the nodes of an independent random tree over the same film",
+     "shareCrossing": {
+      "mean": 0.400188678107431,
+      "p025": 0.3671876574757711,
+      "p975": 0.43231548425365457,
+      "usable": 200
+     },
+     "sims": 200,
+     "splitHalfRho": {
+      "mean": 0.021260595208328334,
+      "p025": -0.025073682047508112,
+      "p975": 0.08284761353153677,
+      "usable": 200
+     }
     }
    },
    "source": "mapper-fine",
@@ -319,6 +380,7 @@
      "reason": "stop rule: more than half of the extents are one row at this grain"
     },
     "length": {
+     "conditioning": "a participant enters a film's means only with a unit placed in it",
      "films": {
       "run-01/film-01": {
        "durationSeconds": 350.0,
@@ -484,16 +546,24 @@
       }
      },
      "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+     "slopeReason": null,
+     "slopeUnitsOnDuration": 0.7267590422019061,
+     "slopeUnitsOnFilmRows": 0.8334460746723059,
      "slopeUnitsOnRowsCovered": 0.9477274630448678,
      "treeCeiling": 64,
      "treeSlopeUnitsOnRowsCovered": 0.7356854247036139
     },
     "stopRule": {
+     "oneRow": 1479,
      "shareOneRow": 0.8189368770764119,
      "trips": true,
      "unitsWithStoryReference": 1806
     },
     "tree": {
+     "measured": false,
+     "reason": "stop rule: more than half of the extents are one row at this grain"
+    },
+    "treeReference": {
      "measured": false,
      "reason": "stop rule: more than half of the extents are one row at this grain"
     }
@@ -522,12 +592,16 @@
     "referent:film": 133,
     "referent:none": 61,
     "referent:scene": 1432,
+    "referentNoneWithCitedRows": 1,
     "units": 1626
    },
    "results": {
     "boundaries": {
      "expected": 499.03878164048626,
      "informative": 840,
+     "informativeExpected": 449.0387816404863,
+     "informativeObserved": 340,
+     "informativeObservedOverExpected": 0.7571729077784066,
      "measured": true,
      "observed": 390,
      "observedOverExpected": 0.7815023888884067,
@@ -662,6 +736,7 @@
      "withGapsAmongThose": 347
     },
     "length": {
+     "conditioning": "a participant enters a film's means only with a unit placed in it",
      "films": {
       "run-01/film-01": {
        "durationSeconds": 350.0,
@@ -819,11 +894,15 @@
       }
      },
      "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+     "slopeReason": null,
+     "slopeUnitsOnDuration": 0.7113943763291357,
+     "slopeUnitsOnFilmRows": 0.8041775613994966,
      "slopeUnitsOnRowsCovered": 0.953576092920713,
      "treeCeiling": 64,
      "treeSlopeUnitsOnRowsCovered": 0.5824427376090641
     },
     "stopRule": {
+     "oneRow": 613,
      "shareOneRow": 0.4078509647371923,
      "trips": false,
      "unitsWithStoryReference": 1503
@@ -850,6 +929,12 @@
       },
       "measured": true,
       "observedOverExpected": 0.8781385147293864,
+      "placementNull": {
+       "mean": 0.9893942104947843,
+       "p025": 0.9569195489242847,
+       "p975": 1.024368423106634,
+       "usable": 200
+      },
       "reading": "0 = one tree fits every participant; 1 = spans placed without regard to one another",
       "shareCrossing": 0.4484304932735426
      },
@@ -858,6 +943,37 @@
      "nested": 1722,
      "pairs": 3122,
      "participants": 6
+    },
+    "treeReference": {
+     "boundaryObservedOverExpected": {
+      "mean": 1.0076229745852416,
+      "p025": 0.9591512038227499,
+      "p975": 1.0543078080119896,
+      "usable": 200
+     },
+     "branching": 4,
+     "crossingOverExpected": {
+      "mean": 0.9761591686120116,
+      "p025": 0.9406427249946752,
+      "p975": 1.0199003963356126,
+      "usable": 200
+     },
+     "depth": 4,
+     "measured": true,
+     "reading": "the same statistics when each participant's units are the nodes of an independent random tree over the same film",
+     "shareCrossing": {
+      "mean": 0.4750086677083123,
+      "p025": 0.44448899824026233,
+      "p975": 0.5044160080201304,
+      "usable": 200
+     },
+     "sims": 200,
+     "splitHalfRho": {
+      "mean": 0.0835441257223082,
+      "p025": 0.02762482391255975,
+      "p975": 0.14417639964602763,
+      "usable": 200
+     }
     }
    },
    "source": "mapper-fine",
@@ -866,7 +982,7 @@
  ],
  "commit": {
   "codeIsCommitted": true,
-  "head": "a9f8bce3de5d60423530a1d3b890f5bd8418a7d4"
+  "head": "7d805f9cf80088dac8fbfc88e3150877c9be79a9"
  },
  "filmfestivalMultiSceneAgreement": {
   "both": 175,
@@ -904,7 +1020,39 @@
   "seed": 20261218
  },
  "schema": "storymodel4s.case-study.recall-granularity/v1",
- "stopRule": "Set before any record was read: where more than half of a cell's unit extents are one row at the cell's grain, granularity is reported as not measurable there and measures 2 to 4 are not computed.",
+ "stopRule": "The ticket: if most extents sit at the annotation grain, report granularity as not measurable from these records and stop. 'Most' was fixed as more than half before any record was opened. Applying it cell by cell, and still reporting measure 1, was decided while the loaders were written and before the first run; stopRuleOtherReadings gives the rule's outcome when the records are grouped differently.",
+ "stopRuleOtherReadings": {
+  "all records": {
+   "oneRow": 2930,
+   "shareOneRow": 0.559908274412383,
+   "trips": true,
+   "unitsWithStoryReference": 5233
+  },
+  "source human": {
+   "oneRow": 2034,
+   "shareOneRow": 0.70625,
+   "trips": true,
+   "unitsWithStoryReference": 2880
+  },
+  "source mapper": {
+   "oneRow": 896,
+   "shareOneRow": 0.38079048023799406,
+   "trips": false,
+   "unitsWithStoryReference": 2353
+  },
+  "study filmfestival": {
+   "oneRow": 2092,
+   "shareOneRow": 0.6322151707464491,
+   "trips": true,
+   "unitsWithStoryReference": 3309
+  },
+  "study sherlock": {
+   "oneRow": 838,
+   "shareOneRow": 0.43555093555093555,
+   "trips": false,
+   "unitsWithStoryReference": 1924
+  }
+ },
  "ticket": "bd-01MA56ZDX1GZCMGZ3HFSGZCRDJ",
  "treeReference": {
   "branching": 4,
