@@ -183,6 +183,15 @@ class Statistics(unittest.TestCase):
         self.assertIsNone(g.stop_rule_trips([]))
         self.assertAlmostEqual(g.share_at_grain([1, 1, 1, 2]), 0.75)
 
+    def test_kappa_2x2(self):
+        # 50 items: agree on 35 (0.7). First says yes on 25 (0.5), second on 30 (0.6).
+        # Chance = 0.5 * 0.6 + 0.5 * 0.4 = 0.5. Kappa = (0.7 - 0.5) / 0.5 = 0.4.
+        self.assertAlmostEqual(g.kappa_2x2(20, 5, 10, 15), 0.4)
+        self.assertAlmostEqual(g.kappa_2x2(10, 0, 0, 10), 1.0)
+        # Everyone says yes to everything: chance agreement is complete, kappa is undefined.
+        self.assertIsNone(g.kappa_2x2(7, 0, 0, 0))
+        self.assertIsNone(g.kappa_2x2(0, 0, 0, 0))
+
     def test_percentile(self):
         self.assertEqual(g.percentile([1, 2, 3, 4, 5], 50), 3)
         self.assertAlmostEqual(g.percentile([0, 10], 25), 2.5)

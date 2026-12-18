@@ -17,6 +17,7 @@ Every test in test_granularity.py states its expected value from first principle
 
 from __future__ import annotations
 
+import functools
 import itertools
 import math
 import random
@@ -37,10 +38,11 @@ def weak_compositions(parts: int, n: int) -> int:
     return math.comb(n + parts - 1, parts - 1)
 
 
-def _child_weights(branching: int, n: int) -> list[float]:
+@functools.lru_cache(maxsize=None)
+def _child_weights(branching: int, n: int) -> tuple[float, ...]:
     """P(a given child holds m rows | its parent holds n), for m = 0..n (their Eq. 2)."""
     total = weak_compositions(branching, n)
-    return [weak_compositions(branching - 1, n - m) / total for m in range(n + 1)]
+    return tuple(weak_compositions(branching - 1, n - m) / total for m in range(n + 1))
 
 
 def tree_size_counts(branching: int, depth: int, n: int) -> list[float]:
@@ -300,6 +302,20 @@ def stop_rule_trips(lengths: Sequence[int]) -> bool | None:
     """The ticket's stop rule: more than half of the extents sit at the annotation grain."""
     share = share_at_grain(lengths)
     return None if share is None else share > 0.5
+
+
+def kappa_2x2(both: int, first_only: int, second_only: int, neither: int) -> float | None:
+    """Cohen's kappa of two yes/no codings. ``None`` when chance agreement is complete."""
+    n = both + first_only + second_only + neither
+    if n == 0:
+        return None
+    agree = (both + neither) / n
+    first_yes = (both + first_only) / n
+    second_yes = (both + second_only) / n
+    chance = first_yes * second_yes + (1 - first_yes) * (1 - second_yes)
+    if chance == 1.0:
+        return None
+    return (agree - chance) / (1 - chance)
 
 
 def percentile(values: Sequence[float], q: float) -> float:
