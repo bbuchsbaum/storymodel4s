@@ -1,0 +1,2137 @@
+{
+ "analyses": {
+  "allTypes": {
+   "description": {
+    "enteringSpans": {
+     "media-part-a": {
+      "NN03": 29,
+      "NN05": 29,
+      "NN06": 44,
+      "NN07": 33,
+      "NN13": 70,
+      "NN16": 36
+     },
+     "media-part-b": {
+      "NN03": 53,
+      "NN05": 36,
+      "NN06": 28,
+      "NN07": 23,
+      "NN13": 62,
+      "NN16": 30
+     }
+    },
+    "lengths": {
+     "11-20": 48,
+     "2": 171,
+     "3-5": 140,
+     "6-10": 83,
+     "over 20": 31
+    },
+    "longest": 73,
+    "meanLength": 6.858350951374208,
+    "rows": {
+     "media-part-a": 482,
+     "media-part-b": 518
+    },
+    "total": 473
+   },
+   "labels": [
+    "precise",
+    "summary",
+    "commentary",
+    "confabulation"
+   ],
+   "reading": {
+    "againstFlatScene": "mixed",
+    "n1OverFlatMean": 0.6767449682487618,
+    "n1Passes": 6,
+    "n2Passes": 4,
+    "outcome": "mixed",
+    "qualified": "mixed"
+   },
+   "result": {
+    "check": {
+     "measurable": true,
+     "overlappingPairs": 1289,
+     "participantsHoldingEnough": {
+      "media-part-a": 6,
+      "media-part-b": 6
+     },
+     "reasons": []
+    },
+    "measured": true,
+    "observed": {
+     "n1": {
+      "crossing": 237,
+      "expectedCrossing": 530.4584665511317,
+      "nested": 1052,
+      "pairs": 1289,
+      "ratio": 0.4467833297880923
+     },
+     "n1ByPart": {
+      "media-part-a": {
+       "crossing": 125,
+       "expectedCrossing": 289.35401978029546,
+       "nested": 583,
+       "pairs": 708,
+       "ratio": 0.43199676332442744
+      },
+      "media-part-b": {
+       "crossing": 112,
+       "expectedCrossing": 241.10444677083657,
+       "nested": 469,
+       "pairs": 581,
+       "ratio": 0.46452896866913884
+      }
+     },
+     "n1ByParticipant": {
+      "NN03": {
+       "crossing": 75,
+       "expectedCrossing": 192.7498269794271,
+       "nested": 381,
+       "pairs": 456,
+       "ratio": 0.38910540764327134
+      },
+      "NN05": {
+       "crossing": 69,
+       "expectedCrossing": 171.81730365506755,
+       "nested": 295,
+       "pairs": 364,
+       "ratio": 0.40158935411139496
+      },
+      "NN06": {
+       "crossing": 72,
+       "expectedCrossing": 162.85402415194892,
+       "nested": 340,
+       "pairs": 412,
+       "ratio": 0.44211372961113504
+      },
+      "NN07": {
+       "crossing": 72,
+       "expectedCrossing": 142.36669426176906,
+       "nested": 273,
+       "pairs": 345,
+       "ratio": 0.5057362634803748
+      },
+      "NN13": {
+       "crossing": 100,
+       "expectedCrossing": 214.84316430784372,
+       "nested": 458,
+       "pairs": 558,
+       "ratio": 0.46545581434796013
+      },
+      "NN16": {
+       "crossing": 86,
+       "expectedCrossing": 176.2859197462076,
+       "nested": 357,
+       "pairs": 443,
+       "ratio": 0.48784383984728363
+      }
+     },
+     "n2": {
+      "byParticipant": {
+       "NN03": 0.8025817162266233,
+       "NN05": 0.8055228105228106,
+       "NN06": 0.7729797218151123,
+       "NN07": 0.7343193001906098,
+       "NN13": 0.7208873701129135,
+       "NN16": 0.7046298085558707
+      },
+      "mean": 0.7568201212373235,
+      "participantsScored": 6,
+      "spansScored": {
+       "NN03": 81,
+       "NN05": 65,
+       "NN06": 71,
+       "NN07": 55,
+       "NN13": 115,
+       "NN16": 66
+      }
+     },
+     "n2ByPart": {
+      "media-part-a": {
+       "byParticipant": {
+        "NN03": 0.777716464569913,
+        "NN05": 0.8101619644723094,
+        "NN06": 0.7969767480804463,
+        "NN07": 0.7000004399394645,
+        "NN13": 0.7314023168189836,
+        "NN16": 0.694941625640155
+       },
+       "mean": 0.7518665932535452,
+       "participantsScored": 6,
+       "spansScored": {
+        "NN03": 29,
+        "NN05": 29,
+        "NN06": 44,
+        "NN07": 33,
+        "NN13": 63,
+        "NN16": 36
+       }
+      },
+      "media-part-b": {
+       "byParticipant": {
+        "NN03": 0.8164488758044038,
+        "NN05": 0.8017857142857143,
+        "NN06": 0.7338734567901234,
+        "NN07": 0.7857975905673275,
+        "NN13": 0.7081481077574827,
+        "NN16": 0.7162556280547295
+       },
+       "mean": 0.7603848955432969,
+       "participantsScored": 6,
+       "spansScored": {
+        "NN03": 52,
+        "NN05": 36,
+        "NN06": 27,
+        "NN07": 22,
+        "NN13": 52,
+        "NN16": 30
+       }
+      }
+     },
+     "nodeShare": {
+      "fullyMeasured": 412,
+      "nodes": 160,
+      "share": 0.3883495145631068
+     },
+     "pairKinds": {
+      "crossing": 237,
+      "crossingShareOfDifferent": 0.20555073720728534,
+      "identical": 136,
+      "properlyNested": 916
+     },
+     "pairKindsByParticipant": {
+      "NN03": {
+       "crossing": 75,
+       "crossingShareOfDifferent": 0.18472906403940886,
+       "identical": 50,
+       "properlyNested": 331
+      },
+      "NN05": {
+       "crossing": 69,
+       "crossingShareOfDifferent": 0.21835443037974683,
+       "identical": 48,
+       "properlyNested": 247
+      },
+      "NN06": {
+       "crossing": 72,
+       "crossingShareOfDifferent": 0.1945945945945946,
+       "identical": 42,
+       "properlyNested": 298
+      },
+      "NN07": {
+       "crossing": 72,
+       "crossingShareOfDifferent": 0.2376237623762376,
+       "identical": 42,
+       "properlyNested": 231
+      },
+      "NN13": {
+       "crossing": 100,
+       "crossingShareOfDifferent": 0.1976284584980237,
+       "identical": 52,
+       "properlyNested": 406
+      },
+      "NN16": {
+       "crossing": 86,
+       "crossingShareOfDifferent": 0.2123456790123457,
+       "identical": 38,
+       "properlyNested": 319
+      }
+     },
+     "spans": 473
+    },
+    "participants": [
+     "NN03",
+     "NN05",
+     "NN06",
+     "NN07",
+     "NN13",
+     "NN16"
+    ],
+    "references": {
+     "flat": {
+      "byParticipant": {
+       "NN03": {
+        "crossingShareOfDifferent": {
+         "mean": 0.2666159151226728,
+         "p025": 0.21863839285714284,
+         "p975": 0.3100596125186289,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6165153498388762,
+         "p025": 0.49801831070567393,
+         "p975": 0.7081196033766428,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7417299030501374,
+         "p025": 0.6985959266063758,
+         "p975": 0.7833372093696871,
+         "usable": 200
+        }
+       },
+       "NN05": {
+        "crossingShareOfDifferent": {
+         "mean": 0.2672016530752035,
+         "p025": 0.22183861301369864,
+         "p975": 0.3154105529359079,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.5758215351212445,
+         "p025": 0.47384815757048254,
+         "p975": 0.6803110325652734,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7395768508721322,
+         "p025": 0.6915142097503331,
+         "p975": 0.7885264783785989,
+         "usable": 200
+        }
+       },
+       "NN06": {
+        "crossingShareOfDifferent": {
+         "mean": 0.26773129947757285,
+         "p025": 0.21934507366482503,
+         "p975": 0.31907763267961714,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6723198929934378,
+         "p025": 0.5695492499328816,
+         "p975": 0.8070575254991572,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.6992645467160024,
+         "p025": 0.6550495703881573,
+         "p975": 0.7508699222563486,
+         "usable": 200
+        }
+       },
+       "NN07": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3092223942170233,
+         "p025": 0.2549577459066347,
+         "p975": 0.37282650100272247,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6776359313348879,
+         "p025": 0.5485264325570521,
+         "p975": 0.8153444041274213,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7085216053683048,
+         "p025": 0.6650793002508193,
+         "p975": 0.7573996925456402,
+         "usable": 200
+        }
+       },
+       "NN13": {
+        "crossingShareOfDifferent": {
+         "mean": 0.29307187635546256,
+         "p025": 0.24870701522929992,
+         "p975": 0.34259494587160394,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.715272866502539,
+         "p025": 0.6114945930780363,
+         "p975": 0.8075116269888087,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.6298893557225831,
+         "p025": 0.5903540107372315,
+         "p975": 0.6622422863139205,
+         "usable": 200
+        }
+       },
+       "NN16": {
+        "crossingShareOfDifferent": {
+         "mean": 0.28595255796873376,
+         "p025": 0.23091344185094184,
+         "p975": 0.33756884343036986,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6871595341081513,
+         "p025": 0.5500229268715799,
+         "p975": 0.7931723494103866,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.6935313103651579,
+         "p025": 0.6563222389635306,
+         "p975": 0.7341436292084426,
+         "usable": 200
+        }
+       }
+      },
+      "pooledMean": {
+       "n1": 0.6601945352386589,
+       "n1ByPart": {
+        "media-part-a": 0.6751428877844182,
+        "media-part-b": 0.6408070725113341
+       },
+       "n2": 0.702085595349053,
+       "n2ByPart": {
+        "media-part-a": 0.6920361524043851,
+        "media-part-b": 0.7128443978702085
+       },
+       "nodeShare": 0.31628708506860553,
+       "pairKinds": {
+        "crossing": 355.845,
+        "crossingShareOfDifferent": 0.28180888963624184,
+        "identical": 99.93,
+        "properlyNested": 907.1
+       }
+      },
+      "reps": 200,
+      "starts": {
+       "median": 11.0,
+       "shareWithOneStart": 0.11205073995771671,
+       "spans": 473
+      }
+     },
+     "flat-scene": {
+      "byParticipant": {
+       "NN03": {
+        "crossingShareOfDifferent": {
+         "mean": 0.24830276935865134,
+         "p025": 0.20907992135091372,
+         "p975": 0.2926461647583342,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.5661334379456475,
+         "p025": 0.4822269544658523,
+         "p975": 0.652803361485987,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7517123747669381,
+         "p025": 0.7174857705094698,
+         "p975": 0.7853720109172754,
+         "usable": 200
+        }
+       },
+       "NN05": {
+        "crossingShareOfDifferent": {
+         "mean": 0.2408590378866475,
+         "p025": 0.20338711784687744,
+         "p975": 0.27844332347015865,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.5004812791628345,
+         "p025": 0.4159872593372905,
+         "p975": 0.5809145090581498,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7639123055108417,
+         "p025": 0.719134748714827,
+         "p975": 0.8119938042557092,
+         "usable": 200
+        }
+       },
+       "NN06": {
+        "crossingShareOfDifferent": {
+         "mean": 0.2265678262727246,
+         "p025": 0.18439048307184147,
+         "p975": 0.27333931222167246,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.5401351176565525,
+         "p025": 0.4362770856067991,
+         "p975": 0.6412367698488796,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7260719191064854,
+         "p025": 0.6699554604805579,
+         "p975": 0.7704986155043163,
+         "usable": 200
+        }
+       },
+       "NN07": {
+        "crossingShareOfDifferent": {
+         "mean": 0.29204433437063937,
+         "p025": 0.2416724987987549,
+         "p975": 0.35242388758782206,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6353118279065034,
+         "p025": 0.5312341938601128,
+         "p975": 0.7456073758693769,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7121698039424308,
+         "p025": 0.6655646566189284,
+         "p975": 0.7560513142522103,
+         "usable": 200
+        }
+       },
+       "NN13": {
+        "crossingShareOfDifferent": {
+         "mean": 0.25735196739473465,
+         "p025": 0.21561144183230754,
+         "p975": 0.2990580595874714,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6063249429294711,
+         "p025": 0.5185369766693206,
+         "p975": 0.6898461162046393,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.6585812723257476,
+         "p025": 0.6218104079409562,
+         "p975": 0.6943968781275669,
+         "usable": 200
+        }
+       },
+       "NN16": {
+        "crossingShareOfDifferent": {
+         "mean": 0.26646432831179157,
+         "p025": 0.2171663643920502,
+         "p975": 0.3107537139858373,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6275915523693222,
+         "p025": 0.5303843207088549,
+         "p975": 0.7290965101856185,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7066254914784845,
+         "p025": 0.6682436790880634,
+         "p975": 0.7442328361913026,
+         "usable": 200
+        }
+       }
+      },
+      "pooledMean": {
+       "n1": 0.580701953989307,
+       "n1ByPart": {
+        "media-part-a": 0.5488751631802559,
+        "media-part-b": 0.6192052768739609
+       },
+       "n2": 0.7198455278551548,
+       "n2ByPart": {
+        "media-part-a": 0.7239669208396716,
+        "media-part-b": 0.7141907486779008
+       },
+       "nodeShare": 0.3277157580916765,
+       "pairKinds": {
+        "crossing": 305.51,
+        "crossingShareOfDifferent": 0.2549705045898501,
+        "identical": 106.915,
+        "properlyNested": 893.14
+       }
+      },
+      "reps": 200,
+      "starts": {
+       "median": 7.0,
+       "shareWithOneStart": 0.1733615221987315,
+       "spans": 473
+      }
+     },
+     "free": {
+      "byParticipant": {
+       "NN03": {
+        "crossingShareOfDifferent": {
+         "mean": 0.36029310307207674,
+         "p025": 0.2969061909592919,
+         "p975": 0.4225985339831907,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9937910221518983,
+         "p025": 0.8485673244220385,
+         "p975": 1.1308803363814768,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.49214434591687783,
+         "p025": 0.4249259192375497,
+         "p975": 0.5555550108562823,
+         "usable": 200
+        }
+       },
+       "NN05": {
+        "crossingShareOfDifferent": {
+         "mean": 0.39447681099164683,
+         "p025": 0.32539592760180996,
+         "p975": 0.47574570351137485,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9939255854881661,
+         "p025": 0.8378615288312738,
+         "p975": 1.1431767764035063,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.4883414904060346,
+         "p025": 0.4099063060057384,
+         "p975": 0.5589879557060652,
+         "usable": 200
+        }
+       },
+       "NN06": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3399449867042592,
+         "p025": 0.26743814514222675,
+         "p975": 0.4191020561147997,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9925506824893608,
+         "p025": 0.8413613649689644,
+         "p975": 1.1733258802736914,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.49409918848537127,
+         "p025": 0.42447771299393294,
+         "p975": 0.5624099375807374,
+         "usable": 200
+        }
+       },
+       "NN07": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3803651740634675,
+         "p025": 0.3065554364334852,
+         "p975": 0.4534443817052513,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 1.0025687494784237,
+         "p025": 0.826491711835006,
+         "p975": 1.1704897822246647,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.4870482124918819,
+         "p025": 0.40936329835554114,
+         "p975": 0.561958438954645,
+         "usable": 200
+        }
+       },
+       "NN13": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3625921221841818,
+         "p025": 0.3070982142857143,
+         "p975": 0.4216532815657909,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 1.0091397623653586,
+         "p025": 0.8744223379634587,
+         "p975": 1.1397097509759142,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.47866114320437947,
+         "p025": 0.42098002163034837,
+         "p975": 0.5319187155971539,
+         "usable": 200
+        }
+       },
+       "NN16": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3688498568906299,
+         "p025": 0.3012324324324324,
+         "p975": 0.43781395237246545,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9949903693114046,
+         "p025": 0.8528457900584924,
+         "p975": 1.1392798363489416,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.48919751276204004,
+         "p025": 0.42017305999509225,
+         "p975": 0.5592475893683513,
+         "usable": 200
+        }
+       }
+      },
+      "pooledMean": {
+       "n1": 0.9988886896484998,
+       "n1ByPart": {
+        "media-part-a": 1.000052667872067,
+        "media-part-b": 0.9973516316422242
+       },
+       "n2": 0.48824864887776415,
+       "n2ByPart": {
+        "media-part-a": 0.49370397633378865,
+        "media-part-b": 0.48196435263287746
+       },
+       "nodeShare": 0.0861596658688778,
+       "pairKinds": {
+        "crossing": 419.245,
+        "crossingShareOfDifferent": 0.36659704698854045,
+        "identical": 14.685,
+        "properlyNested": 724.62
+       }
+      },
+      "reps": 200,
+      "starts": {
+       "median": 481.0,
+       "shareWithOneStart": 0.0,
+       "spans": 473
+      }
+     }
+    },
+    "rule": {
+     "flat": {
+      "afterFirstRun": {
+       "belowOnDifferentPairs": {
+        "NN03": true,
+        "NN05": true,
+        "NN06": true,
+        "NN07": true,
+        "NN13": true,
+        "NN16": true
+       },
+       "participantsBelowOnDifferentPairs": 6
+      },
+      "byParticipant": {
+       "NN03": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN05": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN06": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN07": {
+        "n1Below": true,
+        "n2Above": false
+       },
+       "NN13": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN16": {
+        "n1Below": true,
+        "n2Above": false
+       }
+      },
+      "n1OverReferenceMean": 0.6767449682487618,
+      "n1Passes": 6,
+      "n2Passes": 4,
+      "outcome": "mixed",
+      "referenceTooTight": false
+     },
+     "flat-scene": {
+      "afterFirstRun": {
+       "belowOnDifferentPairs": {
+        "NN03": true,
+        "NN05": false,
+        "NN06": false,
+        "NN07": true,
+        "NN13": true,
+        "NN16": true
+       },
+       "participantsBelowOnDifferentPairs": 4
+      },
+      "byParticipant": {
+       "NN03": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN05": {
+        "n1Below": true,
+        "n2Above": false
+       },
+       "NN06": {
+        "n1Below": false,
+        "n2Above": true
+       },
+       "NN07": {
+        "n1Below": true,
+        "n2Above": false
+       },
+       "NN13": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN16": {
+        "n1Below": true,
+        "n2Above": false
+       }
+      },
+      "n1OverReferenceMean": 0.7693849258105292,
+      "n1Passes": 5,
+      "n2Passes": 3,
+      "outcome": "mixed",
+      "referenceTooTight": false
+     },
+     "free": {
+      "afterFirstRun": {
+       "belowOnDifferentPairs": {
+        "NN03": true,
+        "NN05": true,
+        "NN06": true,
+        "NN07": true,
+        "NN13": true,
+        "NN16": true
+       },
+       "participantsBelowOnDifferentPairs": 6
+      },
+      "byParticipant": {
+       "NN03": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN05": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN06": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN07": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN13": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN16": {
+        "n1Below": true,
+        "n2Above": true
+       }
+      },
+      "n1OverReferenceMean": 0.44728039712343876,
+      "n1Passes": 6,
+      "n2Passes": 6,
+      "outcome": "shown",
+      "referenceTooTight": false
+     }
+    }
+   },
+   "withoutVerdict": {
+    "sceneSeparation": {
+     "media-part-a": {
+      "auc": 0.9072072072072072,
+      "marked": 25,
+      "unmarked": 444
+     },
+     "media-part-b": {
+      "auc": 0.7309741248097412,
+      "marked": 21,
+      "unmarked": 438
+     }
+    },
+    "splitHalf": {
+     "correlations": 20,
+     "meanRho": 0.41959199115014145
+    },
+    "splitHalfFree": {
+     "mean": 0.006486465777582738,
+     "p025": -0.05218130032194807,
+     "p975": 0.07949299936408426,
+     "usable": 200
+    }
+   }
+  },
+  "recallTypes": {
+   "controls": {
+    "edges": {
+     "datasets": 20,
+     "meanN1": 0.8628132535083081,
+     "meanN2": 0.6317777163467672,
+     "meanParticipantsPassing": {
+      "n1": 0.65,
+      "n2": 0.25
+     },
+     "outcomes": {
+      "mixed": 4,
+      "not shown": 16
+     },
+     "participantsPassing": {
+      "n1": [
+       0,
+       0,
+       0,
+       1,
+       1,
+       0,
+       1,
+       0,
+       0,
+       2,
+       2,
+       2,
+       0,
+       0,
+       1,
+       1,
+       2,
+       0,
+       0,
+       0
+      ],
+      "n2": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       1,
+       0
+      ]
+     },
+     "reps": 100
+    },
+    "flat": {
+     "datasets": 20,
+     "meanN1": 0.7837189856540256,
+     "meanN2": 0.6385772584514009,
+     "meanParticipantsPassing": {
+      "n1": 0.45,
+      "n2": 0.25
+     },
+     "outcomes": {
+      "mixed": 1,
+      "not shown": 19
+     },
+     "participantsPassing": {
+      "n1": [
+       0,
+       0,
+       0,
+       1,
+       1,
+       1,
+       1,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       2,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "n2": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       1,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1
+      ]
+     },
+     "reps": 100
+    },
+    "noisy-tree": {
+     "datasets": 20,
+     "meanN1": 0.28710130915827775,
+     "meanN2": 0.793612668598228,
+     "meanParticipantsPassing": {
+      "n1": 6.0,
+      "n2": 5.95
+     },
+     "outcomes": {
+      "shown": 20
+     },
+     "participantsPassing": {
+      "n1": [
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6
+      ],
+      "n2": [
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       5,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6
+      ]
+     },
+     "reps": 100
+    },
+    "separate-trees": {
+     "datasets": 20,
+     "meanN1": 0.9835548459710916,
+     "meanN2": 0.49268857007711553,
+     "meanParticipantsPassing": {
+      "n1": 0.0,
+      "n2": 0.0
+     },
+     "outcomes": {
+      "not shown": 20
+     },
+     "participantsPassing": {
+      "n1": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "n2": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "reps": 100
+    },
+    "tree": {
+     "datasets": 20,
+     "meanN1": 0.0,
+     "meanN2": 0.9018882028288819,
+     "meanParticipantsPassing": {
+      "n1": 6.0,
+      "n2": 6.0
+     },
+     "outcomes": {
+      "shown": 20
+     },
+     "participantsPassing": {
+      "n1": [
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6
+      ],
+      "n2": [
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6,
+       6
+      ]
+     },
+     "reps": 100
+    },
+    "tree-edges": {
+     "datasets": 20,
+     "meanN1": 0.7931936374302331,
+     "meanN2": 0.6737817307918652,
+     "meanParticipantsPassing": {
+      "n1": 0.6,
+      "n2": 1.0
+     },
+     "outcomes": {
+      "mixed": 8,
+      "not shown": 12
+     },
+     "participantsPassing": {
+      "n1": [
+       2,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       2,
+       0,
+       1,
+       1,
+       0,
+       1,
+       0,
+       2,
+       0,
+       2,
+       0,
+       0,
+       0
+      ],
+      "n2": [
+       1,
+       1,
+       2,
+       1,
+       2,
+       1,
+       1,
+       1,
+       0,
+       1,
+       1,
+       1,
+       2,
+       0,
+       0,
+       0,
+       2,
+       1,
+       0,
+       2
+      ]
+     },
+     "reps": 100
+    }
+   },
+   "description": {
+    "enteringSpans": {
+     "media-part-a": {
+      "NN03": 24,
+      "NN05": 24,
+      "NN06": 40,
+      "NN07": 32,
+      "NN13": 69,
+      "NN16": 36
+     },
+     "media-part-b": {
+      "NN03": 46,
+      "NN05": 34,
+      "NN06": 25,
+      "NN07": 22,
+      "NN13": 62,
+      "NN16": 30
+     }
+    },
+    "lengths": {
+     "11-20": 44,
+     "2": 159,
+     "3-5": 132,
+     "6-10": 79,
+     "over 20": 30
+    },
+    "longest": 73,
+    "meanLength": 6.858108108108108,
+    "rows": {
+     "media-part-a": 482,
+     "media-part-b": 518
+    },
+    "total": 444
+   },
+   "labels": [
+    "precise",
+    "summary"
+   ],
+   "reading": {
+    "againstFlatScene": "mixed",
+    "flatControlShownShare": {
+     "edges": 0.0,
+     "flat": 0.0,
+     "tree-edges": 0.0
+    },
+    "n1OverFlatMean": 0.6894143119808043,
+    "n1Passes": 6,
+    "n2BetweenFlatAndTree": 0.25386329249021616,
+    "n2Passes": 3,
+    "notShownWouldBeInformative": true,
+    "outcome": "mixed",
+    "qualified": "mixed",
+    "shownWouldBeReliable": true,
+    "treeControlShownShare": 1.0
+   },
+   "result": {
+    "check": {
+     "measurable": true,
+     "overlappingPairs": 1147,
+     "participantsHoldingEnough": {
+      "media-part-a": 6,
+      "media-part-b": 6
+     },
+     "reasons": []
+    },
+    "measured": true,
+    "observed": {
+     "n1": {
+      "crossing": 217,
+      "expectedCrossing": 470.0131526417427,
+      "nested": 930,
+      "pairs": 1147,
+      "ratio": 0.4616892075899066
+     },
+     "n1ByPart": {
+      "media-part-a": {
+       "crossing": 112,
+       "expectedCrossing": 255.1599794208523,
+       "nested": 515,
+       "pairs": 627,
+       "ratio": 0.4389403081714118
+      },
+      "media-part-b": {
+       "crossing": 105,
+       "expectedCrossing": 214.85317322089077,
+       "nested": 415,
+       "pairs": 520,
+       "ratio": 0.4887058376933972
+      }
+     },
+     "n1ByParticipant": {
+      "NN03": {
+       "crossing": 65,
+       "expectedCrossing": 158.63054510808402,
+       "nested": 313,
+       "pairs": 378,
+       "ratio": 0.40975714958119697
+      },
+      "NN05": {
+       "crossing": 63,
+       "expectedCrossing": 143.65140923409422,
+       "nested": 244,
+       "pairs": 307,
+       "ratio": 0.43856165655385426
+      },
+      "NN06": {
+       "crossing": 67,
+       "expectedCrossing": 142.2856643826677,
+       "nested": 297,
+       "pairs": 364,
+       "ratio": 0.47088369928686574
+      },
+      "NN07": {
+       "crossing": 65,
+       "expectedCrossing": 130.6012181174899,
+       "nested": 249,
+       "pairs": 314,
+       "ratio": 0.49769826757301355
+      },
+      "NN13": {
+       "crossing": 94,
+       "expectedCrossing": 202.24955514550712,
+       "nested": 428,
+       "pairs": 522,
+       "ratio": 0.4647723449002017
+      },
+      "NN16": {
+       "crossing": 80,
+       "expectedCrossing": 162.60791329564282,
+       "nested": 329,
+       "pairs": 409,
+       "ratio": 0.4919809766856141
+      }
+     },
+     "n2": {
+      "byParticipant": {
+       "NN03": 0.7723815303911528,
+       "NN05": 0.7891327063740855,
+       "NN06": 0.7705302176452994,
+       "NN07": 0.7279191276626908,
+       "NN13": 0.7173830920030244,
+       "NN16": 0.7045497999572108
+      },
+      "mean": 0.746982745672244,
+      "participantsScored": 6,
+      "spansScored": {
+       "NN03": 69,
+       "NN05": 58,
+       "NN06": 64,
+       "NN07": 53,
+       "NN13": 111,
+       "NN16": 66
+      }
+     },
+     "n2ByPart": {
+      "media-part-a": {
+       "byParticipant": {
+        "NN03": 0.7826598748473749,
+        "NN05": 0.7927188552188551,
+        "NN06": 0.7937337648991456,
+        "NN07": 0.6983263465447155,
+        "NN13": 0.7256232879643897,
+        "NN16": 0.7071170976808231
+       },
+       "mean": 0.7500298711925506,
+       "participantsScored": 6,
+       "spansScored": {
+        "NN03": 24,
+        "NN05": 24,
+        "NN06": 40,
+        "NN07": 32,
+        "NN13": 59,
+        "NN16": 36
+       }
+      },
+      "media-part-b": {
+       "byParticipant": {
+        "NN03": 0.7668997466811673,
+        "NN05": 0.7866013071895425,
+        "NN06": 0.7318576388888888,
+        "NN07": 0.7730128893662729,
+        "NN13": 0.708033638893014,
+        "NN16": 0.7014690426888758
+       },
+       "mean": 0.7446457106179603,
+       "participantsScored": 6,
+       "spansScored": {
+        "NN03": 45,
+        "NN05": 34,
+        "NN06": 24,
+        "NN07": 21,
+        "NN13": 52,
+        "NN16": 30
+       }
+      }
+     },
+     "nodeShare": {
+      "fullyMeasured": 378,
+      "nodes": 143,
+      "share": 0.3783068783068783
+     },
+     "pairKinds": {
+      "crossing": 217,
+      "crossingShareOfDifferent": 0.2104752667313288,
+      "identical": 116,
+      "properlyNested": 814
+     },
+     "pairKindsByParticipant": {
+      "NN03": {
+       "crossing": 65,
+       "crossingShareOfDifferent": 0.19005847953216373,
+       "identical": 36,
+       "properlyNested": 277
+      },
+      "NN05": {
+       "crossing": 63,
+       "crossingShareOfDifferent": 0.23595505617977527,
+       "identical": 40,
+       "properlyNested": 204
+      },
+      "NN06": {
+       "crossing": 67,
+       "crossingShareOfDifferent": 0.20364741641337386,
+       "identical": 35,
+       "properlyNested": 262
+      },
+      "NN07": {
+       "crossing": 65,
+       "crossingShareOfDifferent": 0.23550724637681159,
+       "identical": 38,
+       "properlyNested": 211
+      },
+      "NN13": {
+       "crossing": 94,
+       "crossingShareOfDifferent": 0.19915254237288135,
+       "identical": 50,
+       "properlyNested": 378
+      },
+      "NN16": {
+       "crossing": 80,
+       "crossingShareOfDifferent": 0.2127659574468085,
+       "identical": 33,
+       "properlyNested": 296
+      }
+     },
+     "spans": 444
+    },
+    "participants": [
+     "NN03",
+     "NN05",
+     "NN06",
+     "NN07",
+     "NN13",
+     "NN16"
+    ],
+    "references": {
+     "flat": {
+      "byParticipant": {
+       "NN03": {
+        "crossingShareOfDifferent": {
+         "mean": 0.28373396940271856,
+         "p025": 0.22849999999999998,
+         "p975": 0.3414088215931534,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6547605014144314,
+         "p025": 0.5485415916068345,
+         "p975": 0.7862922476819416,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7223395646995013,
+         "p025": 0.67345775327213,
+         "p975": 0.7736169942451979,
+         "usable": 200
+        }
+       },
+       "NN05": {
+        "crossingShareOfDifferent": {
+         "mean": 0.28156135941202043,
+         "p025": 0.23385892826570792,
+         "p975": 0.3283361909175162,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6015162066697051,
+         "p025": 0.49587541198301477,
+         "p975": 0.7012170799372198,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7337070448659267,
+         "p025": 0.6865579071291594,
+         "p975": 0.7795275167515898,
+         "usable": 200
+        }
+       },
+       "NN06": {
+        "crossingShareOfDifferent": {
+         "mean": 0.27545498909841487,
+         "p025": 0.2149365821094793,
+         "p975": 0.3364385662258003,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6924124562927224,
+         "p025": 0.5591486826517839,
+         "p975": 0.8188855421790472,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.6889139130172194,
+         "p025": 0.6318515717913189,
+         "p975": 0.7396986349931381,
+         "usable": 200
+        }
+       },
+       "NN07": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3091592821660494,
+         "p025": 0.2345878474846729,
+         "p975": 0.38837645934321025,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6617473814384018,
+         "p025": 0.5092062654841835,
+         "p975": 0.8213119133810054,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7083956907160294,
+         "p025": 0.6515717028322948,
+         "p975": 0.7603431558336493,
+         "usable": 200
+        }
+       },
+       "NN13": {
+        "crossingShareOfDifferent": {
+         "mean": 0.28787311227312684,
+         "p025": 0.24751356312572853,
+         "p975": 0.3275384690777222,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6994156115760463,
+         "p025": 0.6140350916733823,
+         "p975": 0.7946080107864048,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.6294906384495391,
+         "p025": 0.594604278279546,
+         "p975": 0.6656829836204068,
+         "usable": 200
+        }
+       },
+       "NN16": {
+        "crossingShareOfDifferent": {
+         "mean": 0.28273676830404865,
+         "p025": 0.23421161705036286,
+         "p975": 0.33421842255667744,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6875433395401561,
+         "p025": 0.579153691240212,
+         "p975": 0.8038331129074635,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.682822242106632,
+         "p025": 0.6456559233208619,
+         "p975": 0.7194527171694993,
+         "usable": 200
+        }
+       }
+      },
+      "pooledMean": {
+       "n1": 0.6696832362870379,
+       "n1ByPart": {
+        "media-part-a": 0.6693094399342071,
+        "media-part-b": 0.6696549323876846
+       },
+       "n2": 0.6942781823091413,
+       "n2ByPart": {
+        "media-part-a": 0.6904634327782325,
+        "media-part-b": 0.7007274566364162
+       },
+       "nodeShare": 0.31297730216899494,
+       "pairKinds": {
+        "crossing": 320.41,
+        "crossingShareOfDifferent": 0.2865012177427369,
+        "identical": 87.42,
+        "properlyNested": 798.22
+       }
+      },
+      "reps": 200,
+      "starts": {
+       "median": 12.0,
+       "shareWithOneStart": 0.11486486486486487,
+       "spans": 444
+      }
+     },
+     "flat-scene": {
+      "byParticipant": {
+       "NN03": {
+        "crossingShareOfDifferent": {
+         "mean": 0.25427324538347734,
+         "p025": 0.2074044657642739,
+         "p975": 0.3046457569408068,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.5832984885683572,
+         "p025": 0.4771877565990635,
+         "p975": 0.7074264365215913,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7389440102861125,
+         "p025": 0.691531813032911,
+         "p975": 0.7760358211910269,
+         "usable": 200
+        }
+       },
+       "NN05": {
+        "crossingShareOfDifferent": {
+         "mean": 0.2645812663024325,
+         "p025": 0.22400547175391894,
+         "p975": 0.308020953479431,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.5503225447666089,
+         "p025": 0.4596212966363544,
+         "p975": 0.6390982442154768,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7558640924466313,
+         "p025": 0.7147715959722538,
+         "p975": 0.7956352489411743,
+         "usable": 200
+        }
+       },
+       "NN06": {
+        "crossingShareOfDifferent": {
+         "mean": 0.2291007845505039,
+         "p025": 0.18192884783686036,
+         "p975": 0.27672955974842767,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.5444098470422506,
+         "p025": 0.41839097394873487,
+         "p975": 0.6446319753992248,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7225348560835256,
+         "p025": 0.6815783534540887,
+         "p975": 0.7677796369558011,
+         "usable": 200
+        }
+       },
+       "NN07": {
+        "crossingShareOfDifferent": {
+         "mean": 0.27666846029738884,
+         "p025": 0.22608182085876433,
+         "p975": 0.32083434909800096,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6038695293995686,
+         "p025": 0.49756228109740286,
+         "p975": 0.7113166083947912,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.7122477205445731,
+         "p025": 0.665988809759806,
+         "p975": 0.7563961889189368,
+         "usable": 200
+        }
+       },
+       "NN13": {
+        "crossingShareOfDifferent": {
+         "mean": 0.25250483833208387,
+         "p025": 0.21523142308746915,
+         "p975": 0.29175403773995323,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.5889096597071446,
+         "p025": 0.5028746613088575,
+         "p975": 0.6687239675549326,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.6580261299404394,
+         "p025": 0.624081637866463,
+         "p975": 0.6934508314564307,
+         "usable": 200
+        }
+       },
+       "NN16": {
+        "crossingShareOfDifferent": {
+         "mean": 0.25977198691149905,
+         "p025": 0.20797258297258298,
+         "p975": 0.31303174365501235,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.6206706213244723,
+         "p025": 0.5110432927902446,
+         "p975": 0.736247323585576,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.6989285040849427,
+         "p025": 0.66012043597976,
+         "p975": 0.7413224922664283,
+         "usable": 200
+        }
+       }
+      },
+      "pooledMean": {
+       "n1": 0.5837035075441078,
+       "n1ByPart": {
+        "media-part-a": 0.5344018371470792,
+        "media-part-b": 0.6448098709663426
+       },
+       "n2": 0.7144242188977041,
+       "n2ByPart": {
+        "media-part-a": 0.7248068616196456,
+        "media-part-b": 0.7058439830448164
+       },
+       "nodeShare": 0.32484187516879004,
+       "pairKinds": {
+        "crossing": 272.125,
+        "crossingShareOfDifferent": 0.25578362245222563,
+        "identical": 92.915,
+        "properlyNested": 792.085
+       }
+      },
+      "reps": 200,
+      "starts": {
+       "median": 7.5,
+       "shareWithOneStart": 0.16666666666666666,
+       "spans": 444
+      }
+     },
+     "free": {
+      "byParticipant": {
+       "NN03": {
+        "crossingShareOfDifferent": {
+         "mean": 0.36141766817907484,
+         "p025": 0.2976867605282053,
+         "p975": 0.42964403634087917,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9914343334827688,
+         "p025": 0.8360419258661375,
+         "p975": 1.1566485111689309,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.4876642921833864,
+         "p025": 0.41906086841630313,
+         "p975": 0.5441455878581088,
+         "usable": 200
+        }
+       },
+       "NN05": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3967302904719203,
+         "p025": 0.3343683651804671,
+         "p975": 0.46486901408450704,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9956189802412516,
+         "p025": 0.8401059645521406,
+         "p975": 1.1478766563299243,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.4936695350975192,
+         "p025": 0.4256851857149432,
+         "p975": 0.5545072528134977,
+         "usable": 200
+        }
+       },
+       "NN06": {
+        "crossingShareOfDifferent": {
+         "mean": 0.34293063096682486,
+         "p025": 0.27210044410329515,
+         "p975": 0.4236417483660131,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9979670342175148,
+         "p025": 0.8131566138994305,
+         "p975": 1.1826107437653173,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.4937174476621958,
+         "p025": 0.4255708016937707,
+         "p975": 0.557244780885043,
+         "usable": 200
+        }
+       },
+       "NN07": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3810831875566178,
+         "p025": 0.304935144707872,
+         "p975": 0.45654563457248143,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9973056428352358,
+         "p025": 0.8472087700264262,
+         "p975": 1.1503385442857932,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.4872412111296004,
+         "p025": 0.41411496939247616,
+         "p975": 0.5587959369253971,
+         "usable": 200
+        }
+       },
+       "NN13": {
+        "crossingShareOfDifferent": {
+         "mean": 0.3578727079226,
+         "p025": 0.29875889227642277,
+         "p975": 0.4171358959086428,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9975411009686611,
+         "p025": 0.8417597890404204,
+         "p975": 1.1175282269623261,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.4811472345264206,
+         "p025": 0.43550036238201123,
+         "p975": 0.5363459797682096,
+         "usable": 200
+        }
+       },
+       "NN16": {
+        "crossingShareOfDifferent": {
+         "mean": 0.36539675121546267,
+         "p025": 0.30876502564887837,
+         "p975": 0.42879464285714286,
+         "usable": 200
+        },
+        "n1": {
+         "mean": 0.9932478387086262,
+         "p025": 0.8732265818839687,
+         "p975": 1.1400189290461598,
+         "usable": 200
+        },
+        "n2": {
+         "mean": 0.4930994951668382,
+         "p025": 0.42978879834530404,
+         "p975": 0.5530424958242514,
+         "usable": 200
+        }
+       }
+      },
+      "pooledMean": {
+       "n1": 0.9958657139663787,
+       "n1ByPart": {
+        "media-part-a": 0.9988347856573614,
+        "media-part-b": 0.99177067673809
+       },
+       "n2": 0.4894232026276601,
+       "n2ByPart": {
+        "media-part-a": 0.4951363555644759,
+        "media-part-b": 0.48439218483347996
+       },
+       "nodeShare": 0.08118185476367827,
+       "pairKinds": {
+        "crossing": 367.79,
+        "crossingShareOfDifferent": 0.36572671092417025,
+        "identical": 12.605,
+        "properlyNested": 637.985
+       }
+      },
+      "reps": 200,
+      "starts": {
+       "median": 481.0,
+       "shareWithOneStart": 0.0,
+       "spans": 444
+      }
+     }
+    },
+    "rule": {
+     "flat": {
+      "afterFirstRun": {
+       "belowOnDifferentPairs": {
+        "NN03": true,
+        "NN05": false,
+        "NN06": true,
+        "NN07": false,
+        "NN13": true,
+        "NN16": true
+       },
+       "participantsBelowOnDifferentPairs": 4
+      },
+      "byParticipant": {
+       "NN03": {
+        "n1Below": true,
+        "n2Above": false
+       },
+       "NN05": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN06": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN07": {
+        "n1Below": true,
+        "n2Above": false
+       },
+       "NN13": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN16": {
+        "n1Below": true,
+        "n2Above": false
+       }
+      },
+      "n1OverReferenceMean": 0.6894143119808043,
+      "n1Passes": 6,
+      "n2Passes": 3,
+      "outcome": "mixed",
+      "referenceTooTight": false
+     },
+     "flat-scene": {
+      "afterFirstRun": {
+       "belowOnDifferentPairs": {
+        "NN03": true,
+        "NN05": false,
+        "NN06": false,
+        "NN07": false,
+        "NN13": true,
+        "NN16": false
+       },
+       "participantsBelowOnDifferentPairs": 2
+      },
+      "byParticipant": {
+       "NN03": {
+        "n1Below": true,
+        "n2Above": false
+       },
+       "NN05": {
+        "n1Below": true,
+        "n2Above": false
+       },
+       "NN06": {
+        "n1Below": false,
+        "n2Above": true
+       },
+       "NN07": {
+        "n1Below": false,
+        "n2Above": false
+       },
+       "NN13": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN16": {
+        "n1Below": true,
+        "n2Above": false
+       }
+      },
+      "n1OverReferenceMean": 0.7909652788149792,
+      "n1Passes": 4,
+      "n2Passes": 2,
+      "outcome": "mixed",
+      "referenceTooTight": false
+     },
+     "free": {
+      "afterFirstRun": {
+       "belowOnDifferentPairs": {
+        "NN03": true,
+        "NN05": true,
+        "NN06": true,
+        "NN07": true,
+        "NN13": true,
+        "NN16": true
+       },
+       "participantsBelowOnDifferentPairs": 6
+      },
+      "byParticipant": {
+       "NN03": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN05": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN06": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN07": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN13": {
+        "n1Below": true,
+        "n2Above": true
+       },
+       "NN16": {
+        "n1Below": true,
+        "n2Above": true
+       }
+      },
+      "n1OverReferenceMean": 0.4636058869333598,
+      "n1Passes": 6,
+      "n2Passes": 6,
+      "outcome": "shown",
+      "referenceTooTight": false
+     }
+    }
+   },
+   "withoutVerdict": {
+    "sceneSeparation": {
+     "media-part-a": {
+      "auc": 0.8955405405405406,
+      "marked": 25,
+      "unmarked": 444
+     },
+     "media-part-b": {
+      "auc": 0.7398891063274625,
+      "marked": 21,
+      "unmarked": 438
+     }
+    },
+    "splitHalf": {
+     "correlations": 20,
+     "meanRho": 0.41036695598410733
+    },
+    "splitHalfFree": {
+     "mean": 0.004336407780958406,
+     "p025": -0.07394236617585623,
+     "p975": 0.06585064629101604,
+     "usable": 200
+    }
+   }
+  }
+ },
+ "coding": {
+  "types": {
+   "commentary": 172,
+   "confabulation": 62,
+   "not recall": 9,
+   "precise": 682,
+   "summary": 298
+  },
+  "typesWithStoryReference": {
+   "commentary": 63,
+   "confabulation": 31,
+   "precise": 682,
+   "summary": 298
+  },
+  "utterances": 1223
+ },
+ "commit": {
+  "codeIsCommitted": true,
+  "head": "5f3a3acfed71832b24c2255a780c32d8f78dc2a6"
+ },
+ "draws": {
+  "controlDatasets": 20,
+  "controlReps": 100,
+  "reps": 200,
+  "seed": 20261218
+ },
+ "inputs": {
+  "sherlock/Sherlock_Segments_1000_NN_2017.tsv": "8c205826dcea8c58db24d7a17c71a3f99a9054e9379435e60b1dd0b987c2b296",
+  "sherlock/musz-chen-2022/raw/sherlock_subject_utterance_labels.xlsx": "54adb2bef7ddd15275345b27b0028008411c7a72020e68fbe94465393e0cad3d"
+ },
+ "schema": "storymodel4s.case-study.recall-nesting/v1",
+ "thresholds": {
+  "falseAlarmShare": 0.1,
+  "minPairs": 200,
+  "minParticipants": 4,
+  "minSpans": 10,
+  "minStarts": 5,
+  "noise": 0.2,
+  "passesForNotShown": 1,
+  "passesForShown": 5,
+  "treeShownShare": 0.8
+ },
+ "ticket": "bd-01MA5GM131DV0MX7XCFXJ8XBVF",
+ "tuning": [
+  "NN03",
+  "NN05",
+  "NN06",
+  "NN07",
+  "NN13",
+  "NN16"
+ ]
+}
