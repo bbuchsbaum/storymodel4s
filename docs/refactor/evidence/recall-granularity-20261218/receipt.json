@@ -1,0 +1,939 @@
+{
+ "cells": [
+  {
+   "grain": "annotation segment",
+   "notes": {
+    "caution": "every reference is coded as a start and an end segment, so a reference with gaps cannot occur in this source",
+    "codedAsStartAndEnd": true,
+    "participants": [
+     "NN03",
+     "NN05",
+     "NN06",
+     "NN07",
+     "NN13",
+     "NN16"
+    ],
+    "reversedRanges": 0,
+    "types": {
+     "commentary": 172,
+     "confabulation": 62,
+     "not recall": 9,
+     "precise": 682,
+     "summary": 298
+    },
+    "uncoded": 149,
+    "utterances": 1223
+   },
+   "results": {
+    "boundaries": {
+     "measured": false,
+     "reason": "stop rule: more than half of the extents are one row at this grain"
+    },
+    "extent": {
+     "measured": false,
+     "reason": "stop rule: more than half of the extents are one row at this grain"
+    },
+    "length": {
+     "films": {
+      "media-part-a": {
+       "durationSeconds": 1426.0,
+       "maxUnits": 201,
+       "meanRowsCovered": 254.0,
+       "meanShareCovered": 0.5269709543568465,
+       "meanUnits": 88.16666666666667,
+       "participants": 6,
+       "rows": 482,
+       "treeMeanUnits": 39.832614713722485
+      },
+      "media-part-b": {
+       "durationSeconds": 1544.0,
+       "maxUnits": 172,
+       "meanRowsCovered": 224.83333333333334,
+       "meanShareCovered": 0.434041184041184,
+       "meanUnits": 90.83333333333333,
+       "participants": 6,
+       "rows": 518,
+       "treeMeanUnits": 38.447473915145686
+      }
+     },
+     "filmsWithData": 2,
+     "measured": true,
+     "participantBootstrap": null,
+     "participantFilms": 12,
+     "participantFilmsAboveTreeCeiling": 8,
+     "sessions": {
+      "NN03/recall": {
+       "units": 199,
+       "unitsWithStoryReference": 175
+      },
+      "NN05/recall": {
+       "units": 114,
+       "unitsWithStoryReference": 98
+      },
+      "NN06/recall": {
+       "units": 216,
+       "unitsWithStoryReference": 183
+      },
+      "NN07/recall": {
+       "units": 124,
+       "unitsWithStoryReference": 96
+      },
+      "NN13/recall": {
+       "units": 397,
+       "unitsWithStoryReference": 373
+      },
+      "NN16/recall": {
+       "units": 173,
+       "unitsWithStoryReference": 149
+      }
+     },
+     "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+     "slopeUnitsOnRowsCovered": null,
+     "treeCeiling": 64,
+     "treeSlopeUnitsOnRowsCovered": null
+    },
+    "stopRule": {
+     "shareOneRow": 0.5167597765363129,
+     "trips": true,
+     "unitsWithStoryReference": 1074
+    },
+    "tree": {
+     "measured": false,
+     "reason": "stop rule: more than half of the extents are one row at this grain"
+    }
+   },
+   "source": "human-fine",
+   "study": "sherlock"
+  },
+  {
+   "grain": "annotation row",
+   "notes": {
+    "acrossFilms": 4,
+    "bundles": 6,
+    "caution": "the mapper cites a few supporting rows per unit, not every row the unit covers, so the hull of the cited rows is the only extent available and support is not a compression measure",
+    "mostRowsCitedByOneUnit": 3,
+    "noCitedRows": 16,
+    "participants": [
+     "NN03",
+     "NN05",
+     "NN06",
+     "NN07",
+     "NN13",
+     "NN16"
+    ],
+    "producers": [
+     "opus / coercing-open/v1"
+    ],
+    "referent:none": 32,
+    "referent:scene": 838,
+    "units": 870
+   },
+   "results": {
+    "boundaries": {
+     "expected": 160.71624384171116,
+     "informative": 534,
+     "measured": true,
+     "observed": 118,
+     "observedOverExpected": 0.7342132766381584,
+     "participantBootstrap": {
+      "hi": 0.8516951081653458,
+      "lo": 0.6546956269663604,
+      "usable": 200
+     },
+     "reading": "below 1 = units end at scene boundaries more often than chance placement",
+     "spans": 567,
+     "variance": 70.15368737671092,
+     "z": -5.099972160872318
+    },
+    "extent": {
+     "byLabel": null,
+     "films": {
+      "media-part-a": {
+       "meanHull": 6.36830835117773,
+       "meanRowsCovered": 117.0,
+       "meanSupport": 1.8886509635974305,
+       "shareOneRow": 0.3640256959314775,
+       "treeMeanSize": 3.691665801259019,
+       "treeShareOneRow": 0.36054994937781176,
+       "units": 467
+      },
+      "media-part-b": {
+       "meanHull": 10.986945169712794,
+       "meanRowsCovered": 109.16666666666667,
+       "meanSupport": 2.0052219321148823,
+       "shareOneRow": 0.2950391644908616,
+       "treeMeanSize": 3.53067635867824,
+       "treeShareOneRow": 0.37135307567085285,
+       "units": 383
+      }
+     },
+     "hull": {
+      "1": 0.33294117647058824,
+      "2": 0.18352941176470589,
+      "3-5": 0.20588235294117646,
+      "6-10": 0.11058823529411765,
+      "over10": 0.16705882352941176
+     },
+     "maxHull": 307,
+     "meanHull": 8.449411764705882,
+     "meanSupport": 1.9411764705882353,
+     "measured": true,
+     "shareWithGaps": 0.6631393298059964,
+     "slopeReading": "0 = constant grain; 1 = extent proportional to story covered",
+     "slopeSupportOnRowsCovered": null,
+     "support": {
+      "1": 0.33294117647058824,
+      "2": 0.39294117647058824,
+      "3-5": 0.2741176470588235,
+      "6-10": 0.0,
+      "over10": 0.0
+     },
+     "treeSlopeSizeOnRowsCovered": null,
+     "units": 850,
+     "unitsTwoRowsOrMore": 567,
+     "withGapsAmongThose": 376
+    },
+    "length": {
+     "films": {
+      "media-part-a": {
+       "durationSeconds": 1426.0,
+       "maxUnits": 204,
+       "meanRowsCovered": 117.0,
+       "meanShareCovered": 0.24273858921161826,
+       "meanUnits": 77.83333333333333,
+       "participants": 6,
+       "rows": 482,
+       "treeMeanUnits": 30.607366304617614
+      },
+      "media-part-b": {
+       "durationSeconds": 1544.0,
+       "maxUnits": 131,
+       "meanRowsCovered": 109.16666666666667,
+       "meanShareCovered": 0.21074646074646075,
+       "meanUnits": 63.833333333333336,
+       "participants": 6,
+       "rows": 518,
+       "treeMeanUnits": 29.756022007684994
+      }
+     },
+     "filmsWithData": 2,
+     "measured": true,
+     "participantBootstrap": null,
+     "participantFilms": 12,
+     "participantFilmsAboveTreeCeiling": 4,
+     "sessions": {
+      "NN03/recall": {
+       "units": 173,
+       "unitsWithStoryReference": 172
+      },
+      "NN05/recall": {
+       "units": 65,
+       "unitsWithStoryReference": 63
+      },
+      "NN06/recall": {
+       "units": 104,
+       "unitsWithStoryReference": 103
+      },
+      "NN07/recall": {
+       "units": 98,
+       "unitsWithStoryReference": 95
+      },
+      "NN13/recall": {
+       "units": 338,
+       "unitsWithStoryReference": 335
+      },
+      "NN16/recall": {
+       "units": 88,
+       "unitsWithStoryReference": 82
+      }
+     },
+     "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+     "slopeUnitsOnRowsCovered": null,
+     "treeCeiling": 64,
+     "treeSlopeUnitsOnRowsCovered": null
+    },
+    "stopRule": {
+     "shareOneRow": 0.33294117647058824,
+     "trips": false,
+     "unitsWithStoryReference": 850
+    },
+    "tree": {
+     "boundaryProfile": {
+      "meanBoundaries": 937.5,
+      "meanRho": 0.3625344938963112,
+      "measured": true,
+      "placementNull": {
+       "max": 0.10853552947116588,
+       "mean": 0.04308590538814544,
+       "p975": 0.09377616739354097,
+       "reps": 200
+      },
+      "reading": "rank agreement between two halves of the participants on which boundaries are bridged; the null moves every span to a random place in its film",
+      "splits": 10,
+      "stepped": 0.5321472528150176
+     },
+     "crossing": {
+      "leaveOneParticipantOut": {
+       "max": 0.897120700357969,
+       "min": 0.8582565004961243
+      },
+      "measured": true,
+      "observedOverExpected": 0.8866725946851229,
+      "reading": "0 = one tree fits every participant; 1 = spans placed without regard to one another",
+      "shareCrossing": 0.30258647553755064
+     },
+     "expectedCrossing": 1095.1054603698715,
+     "measured": true,
+     "nested": 2238,
+     "pairs": 3209,
+     "participants": 6
+    }
+   },
+   "source": "mapper-fine",
+   "study": "sherlock"
+  },
+  {
+   "grain": "scene",
+   "notes": {
+    "noScene": 255,
+    "nonTargetFilm": 2,
+    "participants": [
+     "sub-07",
+     "sub-08",
+     "sub-09",
+     "sub-10",
+     "sub-11",
+     "sub-14",
+     "sub-16",
+     "sub-17"
+    ],
+    "rows": 2063
+   },
+   "results": {
+    "boundaries": {
+     "measured": false,
+     "reason": "stop rule: more than half of the extents are one row at this grain"
+    },
+    "extent": {
+     "measured": false,
+     "reason": "stop rule: more than half of the extents are one row at this grain"
+    },
+    "length": {
+     "films": {
+      "run-01/film-01": {
+       "durationSeconds": 350.0,
+       "maxUnits": 37,
+       "meanRowsCovered": 15.625,
+       "meanShareCovered": 0.6510416666666666,
+       "meanUnits": 21.25,
+       "participants": 8,
+       "rows": 24,
+       "treeMeanUnits": 10.396820975505104
+      },
+      "run-01/film-02": {
+       "durationSeconds": 138.0,
+       "maxUnits": 29,
+       "meanRowsCovered": 11.5,
+       "meanShareCovered": 0.7666666666666667,
+       "meanUnits": 15.375,
+       "participants": 8,
+       "rows": 15,
+       "treeMeanUnits": 8.231800645598257
+      },
+      "run-01/film-03": {
+       "durationSeconds": 470.0,
+       "maxUnits": 61,
+       "meanRowsCovered": 23.375,
+       "meanShareCovered": 0.8990384615384616,
+       "meanUnits": 38.625,
+       "participants": 8,
+       "rows": 26,
+       "treeMeanUnits": 13.971737712027206
+      },
+      "run-01/film-04": {
+       "durationSeconds": 135.0,
+       "maxUnits": 22,
+       "meanRowsCovered": 10.285714285714286,
+       "meanShareCovered": 0.7912087912087912,
+       "meanUnits": 14.0,
+       "participants": 7,
+       "rows": 13,
+       "treeMeanUnits": 7.56057303016432
+      },
+      "run-01/film-05": {
+       "durationSeconds": 355.0,
+       "maxUnits": 55,
+       "meanRowsCovered": 19.0,
+       "meanShareCovered": 0.7307692307692307,
+       "meanUnits": 30.125,
+       "participants": 8,
+       "rows": 26,
+       "treeMeanUnits": 11.866825966903347
+      },
+      "run-02/film-06": {
+       "durationSeconds": 329.0,
+       "maxUnits": 45,
+       "meanRowsCovered": 19.75,
+       "meanShareCovered": 0.7053571428571428,
+       "meanUnits": 26.625,
+       "participants": 8,
+       "rows": 28,
+       "treeMeanUnits": 12.42258804898573
+      },
+      "run-02/film-07": {
+       "durationSeconds": 266.0,
+       "maxUnits": 43,
+       "meanRowsCovered": 12.857142857142858,
+       "meanShareCovered": 0.7563025210084033,
+       "meanUnits": 26.428571428571427,
+       "participants": 7,
+       "rows": 17,
+       "treeMeanUnits": 9.041379779764346
+      },
+      "run-02/film-08": {
+       "durationSeconds": 147.0,
+       "maxUnits": 21,
+       "meanRowsCovered": 9.666666666666666,
+       "meanShareCovered": 0.8787878787878788,
+       "meanUnits": 17.333333333333332,
+       "participants": 6,
+       "rows": 11,
+       "treeMeanUnits": 7.190852180745924
+      },
+      "run-02/film-09": {
+       "durationSeconds": 165.0,
+       "maxUnits": 25,
+       "meanRowsCovered": 11.666666666666666,
+       "meanShareCovered": 0.7291666666666666,
+       "meanUnits": 15.5,
+       "participants": 6,
+       "rows": 16,
+       "treeMeanUnits": 8.358840044349089
+      },
+      "run-02/film-10": {
+       "durationSeconds": 409.0,
+       "maxUnits": 57,
+       "meanRowsCovered": 28.142857142857142,
+       "meanShareCovered": 0.7817460317460317,
+       "meanUnits": 38.57142857142857,
+       "participants": 7,
+       "rows": 36,
+       "treeMeanUnits": 15.712128097966566
+      }
+     },
+     "filmsWithData": 10,
+     "measured": true,
+     "participantBootstrap": {
+      "slope": {
+       "hi": 1.0699261828450566,
+       "lo": 0.8125835009211925,
+       "usable": 200
+      },
+      "slopeMinusTree": {
+       "hi": 0.3132248218274964,
+       "lo": 0.07610430112912209,
+       "usable": 200
+      }
+     },
+     "participantFilms": 73,
+     "participantFilmsAboveTreeCeiling": 0,
+     "sessions": {
+      "sub-07/run-01": {
+       "units": 324,
+       "unitsWithStoryReference": 300
+      },
+      "sub-08/run-01": {
+       "units": 271,
+       "unitsWithStoryReference": 236
+      },
+      "sub-08/run-02": {
+       "units": 149,
+       "unitsWithStoryReference": 129
+      },
+      "sub-09/run-01": {
+       "units": 175,
+       "unitsWithStoryReference": 153
+      },
+      "sub-10/run-01": {
+       "units": 221,
+       "unitsWithStoryReference": 202
+      },
+      "sub-10/run-02": {
+       "units": 155,
+       "unitsWithStoryReference": 129
+      },
+      "sub-11/run-01": {
+       "units": 262,
+       "unitsWithStoryReference": 221
+      },
+      "sub-14/run-01": {
+       "units": 103,
+       "unitsWithStoryReference": 89
+      },
+      "sub-16/run-01": {
+       "units": 189,
+       "unitsWithStoryReference": 168
+      },
+      "sub-16/run-02": {
+       "units": 72,
+       "unitsWithStoryReference": 65
+      },
+      "sub-17/run-01": {
+       "units": 140,
+       "unitsWithStoryReference": 114
+      }
+     },
+     "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+     "slopeUnitsOnRowsCovered": 0.9477274630448678,
+     "treeCeiling": 64,
+     "treeSlopeUnitsOnRowsCovered": 0.7356854247036139
+    },
+    "stopRule": {
+     "shareOneRow": 0.8189368770764119,
+     "trips": true,
+     "unitsWithStoryReference": 1806
+    },
+    "tree": {
+     "measured": false,
+     "reason": "stop rule: more than half of the extents are one row at this grain"
+    }
+   },
+   "source": "human-scene",
+   "study": "filmfestival"
+  },
+  {
+   "grain": "annotation row",
+   "notes": {
+    "bundles": 9,
+    "caution": "the mapper cites a few supporting rows per unit, not every row the unit covers, so the hull of the cited rows is the only extent available and support is not a compression measure",
+    "mostRowsCitedByOneUnit": 3,
+    "noCitedRows": 123,
+    "participants": [
+     "sub-07",
+     "sub-08",
+     "sub-10",
+     "sub-14",
+     "sub-16",
+     "sub-17"
+    ],
+    "producers": [
+     "claude-opus-5-5 / strict-chunked/v1"
+    ],
+    "referent:film": 133,
+    "referent:none": 61,
+    "referent:scene": 1432,
+    "units": 1626
+   },
+   "results": {
+    "boundaries": {
+     "expected": 499.03878164048626,
+     "informative": 840,
+     "measured": true,
+     "observed": 390,
+     "observedOverExpected": 0.7815023888884067,
+     "participantBootstrap": {
+      "hi": 0.8127633529630746,
+      "lo": 0.7464151350979732,
+      "usable": 200
+     },
+     "reading": "below 1 = units end at scene boundaries more often than chance placement",
+     "spans": 890,
+     "variance": 164.78599094925607,
+     "z": -8.494167997537554
+    },
+    "extent": {
+     "byLabel": null,
+     "films": {
+      "run-01/film-01": {
+       "meanHull": 2.490566037735849,
+       "meanRowsCovered": 38.333333333333336,
+       "meanSupport": 1.830188679245283,
+       "shareOneRow": 0.42138364779874216,
+       "treeMeanSize": 2.014523390902456,
+       "treeShareOneRow": 0.5490555234426833,
+       "units": 159
+      },
+      "run-01/film-02": {
+       "meanHull": 2.4608695652173913,
+       "meanRowsCovered": 30.333333333333332,
+       "meanSupport": 1.8869565217391304,
+       "shareOneRow": 0.3391304347826087,
+       "treeMeanSize": 1.8280718896222132,
+       "treeShareOneRow": 0.590938129343938,
+       "units": 115
+      },
+      "run-01/film-03": {
+       "meanHull": 2.7411764705882353,
+       "meanRowsCovered": 59.833333333333336,
+       "meanSupport": 1.8313725490196078,
+       "shareOneRow": 0.34901960784313724,
+       "treeMeanSize": 2.506511428521799,
+       "treeShareOneRow": 0.46896892963283937,
+       "units": 255
+      },
+      "run-01/film-04": {
+       "meanHull": 1.9342105263157894,
+       "meanRowsCovered": 21.2,
+       "meanSupport": 1.75,
+       "shareOneRow": 0.4605263157894737,
+       "treeMeanSize": 1.6129731863459784,
+       "treeShareOneRow": 0.6526961448356057,
+       "units": 76
+      },
+      "run-01/film-05": {
+       "meanHull": 2.0157894736842104,
+       "meanRowsCovered": 38.166666666666664,
+       "meanSupport": 1.5947368421052632,
+       "shareOneRow": 0.5210526315789473,
+       "treeMeanSize": 2.014523390902456,
+       "treeShareOneRow": 0.5490555234426833,
+       "units": 190
+      },
+      "run-02/film-06": {
+       "meanHull": 2.994186046511628,
+       "meanRowsCovered": 47.0,
+       "meanSupport": 2.0,
+       "shareOneRow": 0.27325581395348836,
+       "treeMeanSize": 2.2191320161456645,
+       "treeShareOneRow": 0.5114636234202865,
+       "units": 172
+      },
+      "run-02/film-07": {
+       "meanHull": 1.8066666666666666,
+       "meanRowsCovered": 32.6,
+       "meanSupport": 1.5466666666666666,
+       "shareOneRow": 0.58,
+       "treeMeanSize": 1.8985261194411784,
+       "treeShareOneRow": 0.5740833492359285,
+       "units": 150
+      },
+      "run-02/film-08": {
+       "meanHull": 2.1157894736842104,
+       "meanRowsCovered": 31.6,
+       "meanSupport": 1.8631578947368421,
+       "shareOneRow": 0.3894736842105263,
+       "treeMeanSize": 1.8751137144254355,
+       "treeShareOneRow": 0.5795329424631508,
+       "units": 95
+      },
+      "run-02/film-09": {
+       "meanHull": 2.1219512195121952,
+       "meanRowsCovered": 22.6,
+       "meanSupport": 1.8170731707317074,
+       "shareOneRow": 0.4024390243902439,
+       "treeMeanSize": 1.6612049125842772,
+       "treeShareOneRow": 0.6372315566419448,
+       "units": 82
+      },
+      "run-02/film-10": {
+       "meanHull": 2.6985645933014353,
+       "meanRowsCovered": 61.4,
+       "meanSupport": 1.784688995215311,
+       "shareOneRow": 0.3827751196172249,
+       "treeMeanSize": 2.528270115983521,
+       "treeShareOneRow": 0.4661332231298629,
+       "units": 209
+      }
+     },
+     "hull": {
+      "1": 0.4078509647371923,
+      "2": 0.2714570858283433,
+      "3-5": 0.2648037258815702,
+      "6-10": 0.044577511643379905,
+      "over10": 0.011310711909514305
+     },
+     "maxHull": 43,
+     "meanHull": 2.417165668662675,
+     "meanSupport": 1.78709248170326,
+     "measured": true,
+     "shareWithGaps": 0.3898876404494382,
+     "slopeReading": "0 = constant grain; 1 = extent proportional to story covered",
+     "slopeSupportOnRowsCovered": 0.033656941847824126,
+     "support": {
+      "1": 0.4078509647371923,
+      "2": 0.3972055888223553,
+      "3-5": 0.19494344644045242,
+      "6-10": 0.0,
+      "over10": 0.0
+     },
+     "treeSlopeSizeOnRowsCovered": 0.4237161255784061,
+     "units": 1503,
+     "unitsTwoRowsOrMore": 890,
+     "withGapsAmongThose": 347
+    },
+    "length": {
+     "films": {
+      "run-01/film-01": {
+       "durationSeconds": 350.0,
+       "maxUnits": 40,
+       "meanRowsCovered": 38.333333333333336,
+       "meanShareCovered": 0.6497175141242938,
+       "meanUnits": 26.5,
+       "participants": 6,
+       "rows": 59,
+       "treeMeanUnits": 18.510364951741256
+      },
+      "run-01/film-02": {
+       "durationSeconds": 138.0,
+       "maxUnits": 31,
+       "meanRowsCovered": 30.333333333333332,
+       "meanShareCovered": 0.6066666666666667,
+       "meanUnits": 19.166666666666668,
+       "participants": 6,
+       "rows": 50,
+       "treeMeanUnits": 16.283803033194634
+      },
+      "run-01/film-03": {
+       "durationSeconds": 470.0,
+       "maxUnits": 61,
+       "meanRowsCovered": 59.833333333333336,
+       "meanShareCovered": 0.5753205128205129,
+       "meanUnits": 42.5,
+       "participants": 6,
+       "rows": 104,
+       "treeMeanUnits": 23.58780690055613
+      },
+      "run-01/film-04": {
+       "durationSeconds": 135.0,
+       "maxUnits": 23,
+       "meanRowsCovered": 21.2,
+       "meanShareCovered": 0.7066666666666667,
+       "meanUnits": 15.2,
+       "participants": 5,
+       "rows": 30,
+       "treeMeanUnits": 12.930015907187698
+      },
+      "run-01/film-05": {
+       "durationSeconds": 355.0,
+       "maxUnits": 55,
+       "meanRowsCovered": 38.166666666666664,
+       "meanShareCovered": 0.6580459770114943,
+       "meanUnits": 31.666666666666668,
+       "participants": 6,
+       "rows": 58,
+       "treeMeanUnits": 18.236523860780462
+      },
+      "run-02/film-06": {
+       "durationSeconds": 329.0,
+       "maxUnits": 46,
+       "meanRowsCovered": 47.0,
+       "meanShareCovered": 0.5340909090909091,
+       "meanUnits": 28.666666666666668,
+       "participants": 6,
+       "rows": 88,
+       "treeMeanUnits": 20.900926019792777
+      },
+      "run-02/film-07": {
+       "durationSeconds": 266.0,
+       "maxUnits": 46,
+       "meanRowsCovered": 32.6,
+       "meanShareCovered": 0.6519999999999999,
+       "meanUnits": 30.0,
+       "participants": 5,
+       "rows": 50,
+       "treeMeanUnits": 16.892130743897987
+      },
+      "run-02/film-08": {
+       "durationSeconds": 147.0,
+       "maxUnits": 24,
+       "meanRowsCovered": 31.6,
+       "meanShareCovered": 0.7348837209302326,
+       "meanUnits": 19.0,
+       "participants": 5,
+       "rows": 43,
+       "treeMeanUnits": 16.874711969192752
+      },
+      "run-02/film-09": {
+       "durationSeconds": 165.0,
+       "maxUnits": 27,
+       "meanRowsCovered": 22.6,
+       "meanShareCovered": 0.6277777777777778,
+       "meanUnits": 16.4,
+       "participants": 5,
+       "rows": 36,
+       "treeMeanUnits": 13.247704914424308
+      },
+      "run-02/film-10": {
+       "durationSeconds": 409.0,
+       "maxUnits": 60,
+       "meanRowsCovered": 61.4,
+       "meanShareCovered": 0.6395833333333333,
+       "meanUnits": 41.8,
+       "participants": 5,
+       "rows": 96,
+       "treeMeanUnits": 24.035238271982625
+      }
+     },
+     "filmsWithData": 10,
+     "measured": true,
+     "participantBootstrap": {
+      "slope": {
+       "hi": 1.1137450049858486,
+       "lo": 0.7794561125905388,
+       "usable": 200
+      },
+      "slopeMinusTree": {
+       "hi": 0.5293236742930633,
+       "lo": 0.12966005661169566,
+       "usable": 200
+      }
+     },
+     "participantFilms": 55,
+     "participantFilmsAboveTreeCeiling": 0,
+     "sessions": {
+      "sub-07/run-01": {
+       "units": 325,
+       "unitsWithStoryReference": 315
+      },
+      "sub-08/run-01": {
+       "units": 271,
+       "unitsWithStoryReference": 253
+      },
+      "sub-08/run-02": {
+       "units": 149,
+       "unitsWithStoryReference": 133
+      },
+      "sub-10/run-01": {
+       "units": 221,
+       "unitsWithStoryReference": 208
+      },
+      "sub-10/run-02": {
+       "units": 155,
+       "unitsWithStoryReference": 134
+      },
+      "sub-14/run-01": {
+       "units": 104,
+       "unitsWithStoryReference": 97
+      },
+      "sub-16/run-01": {
+       "units": 189,
+       "unitsWithStoryReference": 172
+      },
+      "sub-16/run-02": {
+       "units": 72,
+       "unitsWithStoryReference": 66
+      },
+      "sub-17/run-01": {
+       "units": 140,
+       "unitsWithStoryReference": 125
+      }
+     },
+     "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+     "slopeUnitsOnRowsCovered": 0.953576092920713,
+     "treeCeiling": 64,
+     "treeSlopeUnitsOnRowsCovered": 0.5824427376090641
+    },
+    "stopRule": {
+     "shareOneRow": 0.4078509647371923,
+     "trips": false,
+     "unitsWithStoryReference": 1503
+    },
+    "tree": {
+     "boundaryProfile": {
+      "meanBoundaries": 593.0,
+      "meanRho": 0.35020761811254386,
+      "measured": true,
+      "placementNull": {
+       "max": 0.11845146904926296,
+       "mean": 0.049757830331325754,
+       "p975": 0.10475251472329233,
+       "reps": 200
+      },
+      "reading": "rank agreement between two halves of the participants on which boundaries are bridged; the null moves every span to a random place in its film",
+      "splits": 10,
+      "stepped": 0.5187463222909368
+     },
+     "crossing": {
+      "leaveOneParticipantOut": {
+       "max": 0.8903733097482363,
+       "min": 0.8512994185932076
+      },
+      "measured": true,
+      "observedOverExpected": 0.8781385147293864,
+      "reading": "0 = one tree fits every participant; 1 = spans placed without regard to one another",
+      "shareCrossing": 0.4484304932735426
+     },
+     "expectedCrossing": 1594.281513129434,
+     "measured": true,
+     "nested": 1722,
+     "pairs": 3122,
+     "participants": 6
+    }
+   },
+   "source": "mapper-fine",
+   "study": "filmfestival"
+  }
+ ],
+ "commit": {
+  "codeIsCommitted": true,
+  "head": "a9f8bce3de5d60423530a1d3b890f5bd8418a7d4"
+ },
+ "filmfestivalMultiSceneAgreement": {
+  "both": 175,
+  "differentFilm": 0,
+  "humanOnly": 66,
+  "joined": 1425,
+  "kappa": 0.4394897005395394,
+  "mapperOnly": 213,
+  "neither": 971,
+  "notInMapper": 437,
+  "oneHasNoReference": 199
+ },
+ "inputs": {
+  "filmfestival/derived/gold-scenematched.tsv": "0433e14f192fa783c010edcfb3f0db4f297b31f1d53bc0ab577619221ae16bd0",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-07_run-01.bundle.json": "475c6257b2ca134887610c8d8a3b4ec1e42547460fcd1370ac013ca3bb4f885f",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-08_run-01.bundle.json": "cff2b87cbe6110e9f43e0f4e7e5b86c3c7344db368f490420bb187610e2f2825",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-08_run-02.bundle.json": "f688b75339459de94161673b58fae9f8c7d2cc05e3a79ed4c3bcf0d1ed1332ab",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-10_run-01.bundle.json": "f56fb706297989663631863dc9dd56b2e1f1a6e40b7a6b11a09306ee3e4c67f5",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-10_run-02.bundle.json": "1488ef4bd4fbacdef04f3c3408ab7a9c8ab2a88a75950f263be12466ff262198",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-14_run-01.bundle.json": "875d3059dee49b6b22bd1d5b4bc7b32818209989fa2c408a34e5853bf6085337",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-16_run-01.bundle.json": "83cdb6ef11820a941488f83183d293937bd7bf6dca53d4f2bc30641e2ac3b747",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-16_run-02.bundle.json": "4db595a4edf300758368c76c84a12c7e8bb86f6c9df11cb9b2e950fe62934895",
+  "preview/20261210/out/filmfestival-annotation-opus/bundles/sub-17_run-01.bundle.json": "036a40afd2b30a777e5fc6819815c88656b0b5b6d0c52e68fec779cc156bbc2c",
+  "preview/20261210/out/sherlock/bundles/NN03_ANT_202231_final_recall.bundle.json": "71da8b3acd5e19f7c3af33a0341f920721d4f7e0383117808f489fd227b9b0de",
+  "preview/20261210/out/sherlock/bundles/NN05_MUN_151631_final_recall.bundle.json": "55a91e4509c767a6e9df766b433cbe1462a3a4cec33cfeda13f65f3b2082b85c",
+  "preview/20261210/out/sherlock/bundles/NN06_SQT_213031_final_recall.bundle.json": "2e2386ce757ae11a0c997bc1d39ac7f457d3b8933f3d5bc25bdbea9389b974ae",
+  "preview/20261210/out/sherlock/bundles/NN07_SKS_213031_final_recall.bundle.json": "6a1d7aa00589d49724faf815d5de8484ccaf3cee159f6bc2e5fbdd79ff94287c",
+  "preview/20261210/out/sherlock/bundles/NN13_DII_241731_final_recall.bundle.json": "ed5bc1e53623ff93a3eea87a3c84352fe4b7fbd75427b5f41320a42986f16c47",
+  "preview/20261210/out/sherlock/bundles/NN16_DBN_242731_final_recall.bundle.json": "613d217864a48e083f40ce2aab2e4831c40fb5a7d281d23a8b226edb8b8d7428",
+  "sherlock/Sherlock_Segments_1000_NN_2017.tsv": "8c205826dcea8c58db24d7a17c71a3f99a9054e9379435e60b1dd0b987c2b296",
+  "sherlock/musz-chen-2022/raw/sherlock_subject_utterance_labels.xlsx": "54adb2bef7ddd15275345b27b0028008411c7a72020e68fbe94465393e0cad3d"
+ },
+ "resampling": {
+  "reps": 200,
+  "seed": 20261218
+ },
+ "schema": "storymodel4s.case-study.recall-granularity/v1",
+ "stopRule": "Set before any record was read: where more than half of a cell's unit extents are one row at the cell's grain, granularity is reported as not measurable there and measures 2 to 4 are not computed.",
+ "ticket": "bd-01MA56ZDX1GZCMGZ3HFSGZCRDJ",
+ "treeReference": {
+  "branching": 4,
+  "depth": 4,
+  "source": "Zhong et al., arXiv 2412.01806v3; the paper's values, not fitted here"
+ },
+ "tuning": {
+  "filmfestival": [
+   "sub-03",
+   "sub-04",
+   "sub-05",
+   "sub-06",
+   "sub-07",
+   "sub-08",
+   "sub-09",
+   "sub-10",
+   "sub-11",
+   "sub-14",
+   "sub-15",
+   "sub-16",
+   "sub-17"
+  ],
+  "sherlock": [
+   "NN03",
+   "NN05",
+   "NN06",
+   "NN07",
+   "NN13",
+   "NN16"
+  ]
+ }
+}
