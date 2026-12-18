@@ -118,7 +118,12 @@ The ticket does not say how to group the records, and the grouping decides the o
 "All records" counts a recall once for each source that covers it, and mixes scene coding with
 finer coding. Cell by cell, the rule stops both human cells and lets the two mapper cells
 through. Measures 2 to 4 below come from those two cells only and are exploratory for that
-reason. Which reading stands is the owner's decision.
+reason.
+
+The owner ruled on 2026-12-18, with this table in view, that the cell-by-cell reading stands.
+The same day the owner approved a separate ticket, `bd-01MA5GM131DV0MX7XCFXJ8XBVF`, to test
+nesting on the Sherlock human spans with the test fixed before any span statistic is
+computed.
 
 ## Results
 
