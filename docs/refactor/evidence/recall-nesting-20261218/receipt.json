@@ -386,10 +386,10 @@
        },
        "nodeShare": 0.31628708506860553,
        "pairKinds": {
-        "crossing": 355.845,
+        "crossing": 356.1275,
         "crossingShareOfDifferent": 0.28180888963624184,
-        "identical": 99.93,
-        "properlyNested": 907.1
+        "identical": 100.175,
+        "properlyNested": 907.3825
        }
       },
       "reps": 200,
@@ -535,10 +535,10 @@
        },
        "nodeShare": 0.3277157580916765,
        "pairKinds": {
-        "crossing": 305.51,
+        "crossing": 305.755,
         "crossingShareOfDifferent": 0.2549705045898501,
-        "identical": 106.915,
-        "properlyNested": 893.14
+        "identical": 107.185,
+        "properlyNested": 893.365
        }
       },
       "reps": 200,
@@ -684,10 +684,10 @@
        },
        "nodeShare": 0.0861596658688778,
        "pairKinds": {
-        "crossing": 419.245,
+        "crossing": 419.49,
         "crossingShareOfDifferent": 0.36659704698854045,
-        "identical": 14.685,
-        "properlyNested": 724.62
+        "identical": 14.945,
+        "properlyNested": 724.875
        }
       },
       "reps": 200,
@@ -859,11 +859,417 @@
    }
   },
   "recallTypes": {
+   "afterReview": {
+    "noiseSweep": {
+     "0.3": {
+      "datasets": 20,
+      "meanN1": 0.37619478900705067,
+      "meanN2": 0.7522520733949352,
+      "meanPairKinds": {
+       "crossing": 180.0,
+       "identical": 86.5
+      },
+      "meanParticipantsPassing": {
+       "n1": 6.0,
+       "n2": 5.8
+      },
+      "outcomes": {
+       "mixed": 1,
+       "shown": 19
+      },
+      "participantsPassing": {
+       "n1": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+       ],
+       "n2": [
+        6,
+        6,
+        6,
+        6,
+        5,
+        6,
+        6,
+        6,
+        5,
+        6,
+        6,
+        6,
+        6,
+        4,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+       ]
+      },
+      "reps": 100
+     },
+     "0.4": {
+      "datasets": 20,
+      "meanN1": 0.4698846542817142,
+      "meanN2": 0.7104837309189733,
+      "meanPairKinds": {
+       "crossing": 229.35,
+       "identical": 70.15
+      },
+      "meanParticipantsPassing": {
+       "n1": 6.0,
+       "n2": 5.4
+      },
+      "outcomes": {
+       "mixed": 2,
+       "shown": 18
+      },
+      "participantsPassing": {
+       "n1": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+       ],
+       "n2": [
+        5,
+        6,
+        6,
+        6,
+        6,
+        5,
+        5,
+        3,
+        5,
+        5,
+        6,
+        6,
+        6,
+        5,
+        6,
+        6,
+        6,
+        6,
+        5,
+        4
+       ]
+      },
+      "reps": 100
+     },
+     "0.5": {
+      "datasets": 20,
+      "meanN1": 0.5279052392561775,
+      "meanN2": 0.6759521325225722,
+      "meanPairKinds": {
+       "crossing": 265.75,
+       "identical": 57.15
+      },
+      "meanParticipantsPassing": {
+       "n1": 5.9,
+       "n2": 4.3
+      },
+      "outcomes": {
+       "mixed": 12,
+       "shown": 8
+      },
+      "participantsPassing": {
+       "n1": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        5,
+        6,
+        6,
+        6,
+        5,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+       ],
+       "n2": [
+        4,
+        4,
+        6,
+        5,
+        5,
+        4,
+        3,
+        4,
+        3,
+        5,
+        4,
+        4,
+        5,
+        3,
+        5,
+        4,
+        6,
+        3,
+        4,
+        5
+       ]
+      },
+      "reps": 100
+     },
+     "0.7": {
+      "datasets": 20,
+      "meanN1": 0.6110088268554652,
+      "meanN2": 0.639159842822428,
+      "meanPairKinds": {
+       "crossing": 313.35,
+       "identical": 45.25
+      },
+      "meanParticipantsPassing": {
+       "n1": 5.9,
+       "n2": 3.0
+      },
+      "outcomes": {
+       "mixed": 17,
+       "shown": 3
+      },
+      "participantsPassing": {
+       "n1": [
+        5,
+        5,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+       ],
+       "n2": [
+        5,
+        0,
+        2,
+        0,
+        1,
+        4,
+        4,
+        5,
+        4,
+        3,
+        3,
+        3,
+        5,
+        3,
+        2,
+        4,
+        1,
+        4,
+        4,
+        3
+       ]
+      },
+      "reps": 100
+     }
+    },
+    "otherSeeds": {
+     "20261218:again:1": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 3,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 5
+      },
+      "flat-scene": {
+       "n1Passes": 5,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 3
+      }
+     },
+     "20261218:again:10": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 3,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 5
+      },
+      "flat-scene": {
+       "n1Passes": 4,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 3
+      }
+     },
+     "20261218:again:2": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 3,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 5
+      },
+      "flat-scene": {
+       "n1Passes": 4,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 2
+      }
+     },
+     "20261218:again:3": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 4,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 5
+      },
+      "flat-scene": {
+       "n1Passes": 4,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 2
+      }
+     },
+     "20261218:again:4": {
+      "flat": {
+       "n1Passes": 5,
+       "n2Passes": 4,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 3
+      },
+      "flat-scene": {
+       "n1Passes": 4,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 3
+      }
+     },
+     "20261218:again:5": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 4,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 5
+      },
+      "flat-scene": {
+       "n1Passes": 5,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 2
+      }
+     },
+     "20261218:again:6": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 4,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 5
+      },
+      "flat-scene": {
+       "n1Passes": 4,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 2
+      }
+     },
+     "20261218:again:7": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 4,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 5
+      },
+      "flat-scene": {
+       "n1Passes": 4,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 2
+      }
+     },
+     "20261218:again:8": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 4,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 6
+      },
+      "flat-scene": {
+       "n1Passes": 4,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 3
+      }
+     },
+     "20261218:again:9": {
+      "flat": {
+       "n1Passes": 6,
+       "n2Passes": 4,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 5
+      },
+      "flat-scene": {
+       "n1Passes": 5,
+       "n2Passes": 1,
+       "outcome": "mixed",
+       "participantsBelowOnDifferentPairs": 2
+      }
+     }
+    }
+   },
    "controls": {
     "edges": {
      "datasets": 20,
      "meanN1": 0.8628132535083081,
      "meanN2": 0.6317777163467672,
+     "meanPairKinds": {
+      "crossing": 427.3,
+      "identical": 41.65
+     },
      "meanParticipantsPassing": {
       "n1": 0.65,
       "n2": 0.25
@@ -924,6 +1330,10 @@
      "datasets": 20,
      "meanN1": 0.7837189856540256,
      "meanN2": 0.6385772584514009,
+     "meanPairKinds": {
+      "crossing": 381.1,
+      "identical": 66.55
+     },
      "meanParticipantsPassing": {
       "n1": 0.45,
       "n2": 0.25
@@ -984,6 +1394,10 @@
      "datasets": 20,
      "meanN1": 0.28710130915827775,
      "meanN2": 0.793612668598228,
+     "meanPairKinds": {
+      "crossing": 129.8,
+      "identical": 110.4
+     },
      "meanParticipantsPassing": {
       "n1": 6.0,
       "n2": 5.95
@@ -1043,6 +1457,10 @@
      "datasets": 20,
      "meanN1": 0.9835548459710916,
      "meanN2": 0.49268857007711553,
+     "meanPairKinds": {
+      "crossing": 402.45,
+      "identical": 28.8
+     },
      "meanParticipantsPassing": {
       "n1": 0.0,
       "n2": 0.0
@@ -1102,6 +1520,10 @@
      "datasets": 20,
      "meanN1": 0.0,
      "meanN2": 0.9018882028288819,
+     "meanPairKinds": {
+      "crossing": 0.0,
+      "identical": 189.65
+     },
      "meanParticipantsPassing": {
       "n1": 6.0,
       "n2": 6.0
@@ -1161,6 +1583,10 @@
      "datasets": 20,
      "meanN1": 0.7931936374302331,
      "meanN2": 0.6737817307918652,
+     "meanPairKinds": {
+      "crossing": 337.5,
+      "identical": 45.0
+     },
      "meanParticipantsPassing": {
       "n1": 0.6,
       "n2": 1.0
@@ -1610,10 +2036,10 @@
        },
        "nodeShare": 0.31297730216899494,
        "pairKinds": {
-        "crossing": 320.41,
+        "crossing": 320.6675,
         "crossingShareOfDifferent": 0.2865012177427369,
-        "identical": 87.42,
-        "properlyNested": 798.22
+        "identical": 87.6575,
+        "properlyNested": 798.47
        }
       },
       "reps": 200,
@@ -1759,10 +2185,10 @@
        },
        "nodeShare": 0.32484187516879004,
        "pairKinds": {
-        "crossing": 272.125,
+        "crossing": 272.37,
         "crossingShareOfDifferent": 0.25578362245222563,
-        "identical": 92.915,
-        "properlyNested": 792.085
+        "identical": 93.18,
+        "properlyNested": 792.335
        }
       },
       "reps": 200,
@@ -1908,10 +2334,10 @@
        },
        "nodeShare": 0.08118185476367827,
        "pairKinds": {
-        "crossing": 367.79,
+        "crossing": 368.035,
         "crossingShareOfDifferent": 0.36572671092417025,
-        "identical": 12.605,
-        "properlyNested": 637.985
+        "identical": 12.875,
+        "properlyNested": 638.265
        }
       },
       "reps": 200,
@@ -2101,7 +2527,7 @@
  },
  "commit": {
   "codeIsCommitted": true,
-  "head": "5f3a3acfed71832b24c2255a780c32d8f78dc2a6"
+  "head": "61c16185362a6e5777512ad1ef4b271469ab3164"
  },
  "draws": {
   "controlDatasets": 20,

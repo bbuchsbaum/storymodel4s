@@ -120,27 +120,32 @@ pass it at 20 spans, against 5.6 for N1), and a "mixed" is weak evidence either 
 
 ## Results
 
-Nothing above this heading was changed after the first run.
+Nothing above this heading was changed after the first run. What it leaves unsaid, and one
+description in it that is too strong, are listed under "Notes on the fixed text" below.
 
 ### Outcome
 
 **Mixed.** Against the flat reference all six participants pass N1 and three of six pass N2.
-By the rule that is neither "shown" nor "not shown", and no claim is made either way.
+By the rule that is neither "shown" nor "not shown", and no claim about nesting is made either
+way.
 
-What the numbers under that outcome say:
+What was measured, as description. The last four points rest on outputs added after the first
+run and are exploratory.
 
-- **People share structure.** Spans of different participants cross at 0.46 of the rate
-  expected by chance. Separate trees for each participant, which the random tree model
-  assumes, give 0.98.
-- **Most of it is shared edges.** A flat profile of popular starting and stopping places, with
-  nothing that nests, already gives 0.67.
-- **There is some nesting beyond that.** It goes about a quarter to a third of the way from a
-  flat profile to one shared tree, by either measure. All six participants show it on the
-  fixed crossing measure, and four of six once identical spans are set aside.
-- **The spans are not the nodes of one tree.** A shared tree with a fifth of its edges off by
-  one segment would give 0.29, and the rule calls it shown 20 times in 20.
-- **Which boundary outranks which is estimated weakly.** Strength estimated from five
-  participants predicts the sixth's spans only a little better than edge popularity does.
+- **Crossings are fewer than the flat reference gives, for all six participants.** Coded spans
+  of different participants cross at 0.46 of the chance rate. The flat reference gives 0.67
+  and free placement 1.00.
+- **Held-out boundary strength is above the flat reference for three of six.** N2 is 0.75
+  against 0.69.
+- **An exact or nearly exact shared tree is excluded.** The rule calls a shared tree shown in
+  20 of 20 simulated datasets, and in 19 of 20 with three in ten span edges off by one
+  segment.
+- **A noisier shared tree is not excluded.** With four in ten edges off, 2 of 20 datasets come
+  out mixed. With half of them off, 12 of 20 do, as the records do.
+- **A flat profile is not excluded either.** The rule says mixed on 13 of the 60 flat
+  datasets. In none of them do more than 2 participants pass a measure, against 6 and 3 here.
+- **Neither simulated account matches the records.** The records hold 116 identical pairs of
+  spans. A noisy tree with their crossing rate holds about 70, and the flat controls 42 to 67.
 
 ### What was run
 
@@ -149,17 +154,23 @@ What the numbers under that outcome say:
 
 | Run at | What it is |
 |---|---|
-| `182494a9a` | The first run. That commit holds the fixed test and was made at 21:48:31 UTC; the run started at 21:48:42 UTC. |
+| `182494a9a` | The first run. That commit holds the fixed test and was made at 21:48:31 UTC. The run's results file was written at 21:49:06 UTC; a run then took about 25 seconds. |
 | `de13063aa` | Adds one output: how many participants passed in each simulated control dataset. |
 | `5f3a3acfe` | Adds a second: overlapping pairs split into identical spans, one span properly inside another, and crossing. |
+| `61c161853` | After a cold review of `5fc1eb06a`: the shared-tree control at four more noise levels, and the rule with ten other seeds. It also stops rounding down halved pair counts in a reference's draws. |
 
-Both outputs were added after the first run, with its outcome in view, to read a "mixed"
-against. No measure, reference, control, threshold or rule changed, and neither output enters
-the rule. All 833 values of the first run come back unchanged in both later runs, apart from
-the commit id.
+The last three runs add outputs after the first, with its outcome in view. No measure,
+reference, control, threshold or rule changed, and no added output enters the rule. All 833
+values of the first run come back unchanged in every later run, apart from the commit id.
+Between the third and fourth runs the only other values that change are the 18 mean pair
+counts of the references, by about a quarter of a pair each.
 
-`receipt.json` is the third run's `results.json`, byte for byte. It names the commit, the six
-participants, and the SHA-256 of the two files read. The directory's 212 unit tests run with
+File times cannot show that no earlier run was made. None was: before the fixing commit the
+code had been run on invented spans only (`nesting_design_check.py`). That rests on the working
+session's own account.
+
+`receipt.json` is the fourth run's `results.json`, byte for byte. It names the commit, the six
+participants, and the SHA-256 of the two files read. The directory's 222 unit tests run with
 `bash tools/ci/python-tool-tests.sh tools/case-studies/recall-granularity`; the hosted check
 does not run them.
 
@@ -186,7 +197,7 @@ simulated datasets.
 | N2 | 0.75 | 0.49 | 0.69 | 0.71 | 0.90 | 0.79 | 0.49 |
 
 N1 counts 217 crossings among 1,147 overlapping pairs, where 470.0 are expected at a random
-offset. The other 930 pairs nest.
+offset. The other 930 pairs do not cross.
 
 Participants passing, of six:
 
@@ -207,89 +218,182 @@ Each participant against their own flat draws:
 | NN13 | 0.465 | 0.614 | yes | 0.717 | 0.666 | yes |
 | NN16 | 0.492 | 0.579 | yes | 0.705 | 0.719 | no |
 
-The flat reference left spans room to move: a span had 12 qualifying starts at the median,
-and 11% of spans had only their own. With scenes the median was 7.5.
+The flat reference is not a dataset that is flat throughout. It holds five participants as
+recorded and moves the sixth, and a moved span often has few places to go: 12 qualifying
+starts at the median, and 11% of spans have only their own. With scenes the median is 7.5.
 
-**Size.** N1 is 0.69 of the flat reference's mean, so 0.31 of the way from a flat profile to a
-shared tree. N2 is 0.25 of the way from the flat reference's mean to the tree control's. With
-scenes held as well, N1 is 0.79 of the reference's mean.
+**Size.** Two scales, and they differ.
+
+- From the flat reference, the scale fixed in advance: N1 is 0.69 of its mean, so 0.31 of the
+  way to a shared tree, and N2 is 0.25 of the way from its mean to the tree control's.
+- From the flat control, which is flat throughout (N1 0.78, N2 0.64): 0.41 of the way on
+  both.
+
+With scenes held as well, N1 is 0.79 of the reference's mean.
 
 ### The controls
 
-Built from the records' own 444 spans.
+Built from the records' own 444 spans. The last two columns are means over the 20 datasets.
 
-| Control | Shown | Mixed | Not shown | Participants passing N1 | Participants passing N2 |
-|---|---|---|---|---|---|
-| tree | 20 | 0 | 0 | 6 in every dataset | 6 in every dataset |
-| noisy-tree | 20 | 0 | 0 | 6 in every dataset | 5 or 6 |
-| separate-trees | 0 | 0 | 20 | 0 in every dataset | 0 in every dataset |
-| flat | 0 | 1 | 19 | at most 2 | at most 1 |
-| edges | 0 | 4 | 16 | at most 2 | at most 1 |
-| tree-edges | 0 | 8 | 12 | at most 2 | at most 2 |
+| Control | Shown | Mixed | Not shown | Passing N1 | Passing N2 | N1 | N2 |
+|---|---|---|---|---|---|---|---|
+| tree | 20 | 0 | 0 | 6 in every dataset | 6 in every dataset | 0.00 | 0.90 |
+| noisy-tree | 20 | 0 | 0 | 6 in every dataset | 5 or 6 | 0.29 | 0.79 |
+| separate-trees | 0 | 0 | 20 | 0 in every dataset | 0 in every dataset | 0.98 | 0.49 |
+| flat | 0 | 1 | 19 | at most 2 | at most 1 | 0.78 | 0.64 |
+| edges | 0 | 4 | 16 | at most 2 | at most 1 | 0.86 | 0.63 |
+| tree-edges | 0 | 8 | 12 | at most 2 | at most 2 | 0.79 | 0.67 |
 
-- **The rule has the power.** It finds a shared tree, and a noisy one, every time at this
-  size. So the records are not a shared tree with that little noise.
+- **The rule has the power at the fixed noise level.** It finds a shared tree, and one with a
+  fifth of its edges off by one segment, every time at this size. So the records are not a
+  shared tree with that little noise.
 - **The rule does not fire on shared edges.** It returns Shown on none of the 60 flat
   datasets, so a "shown" would have been reliable.
-- **A "mixed" is common without any nesting**: 13 of the 60 flat datasets. But in none of them
-  do more than 2 of 6 participants pass either measure, where the records have 6 and 3. That
-  comparison uses the output added after the first run.
+- **A "mixed" is common without any nesting**: 13 of the 60 flat datasets. The pass counts in
+  those datasets come from the output added after the first run.
+
+### A shared tree with more noise
+
+Added after the review; no verdict. The fixed test has one noise level, so on its own it
+excludes a shared tree only at that level. Each row is 20 simulated datasets judged with 100
+draws; the pass and pair columns are means.
+
+| Share of edges moved one segment | Shown | Mixed | N1 | N2 | Passing N1 | Passing N2 | Identical pairs | Crossing pairs |
+|---|---|---|---|---|---|---|---|---|
+| 0 (the tree control) | 20 | 0 | 0.00 | 0.90 | 6.0 | 6.0 | 189.7 | 0.0 |
+| 0.2 (the noisy-tree control) | 20 | 0 | 0.29 | 0.79 | 6.0 | 5.95 | 110.4 | 129.8 |
+| 0.3 | 19 | 1 | 0.38 | 0.75 | 6.0 | 5.8 | 86.5 | 180.0 |
+| 0.4 | 18 | 2 | 0.47 | 0.71 | 6.0 | 5.4 | 70.2 | 229.3 |
+| 0.5 | 8 | 12 | 0.53 | 0.68 | 5.9 | 4.3 | 57.1 | 265.8 |
+| 0.7 | 3 | 17 | 0.61 | 0.64 | 5.9 | 3.0 | 45.2 | 313.4 |
+| The records | | mixed | 0.46 | 0.75 | 6 | 3 | 116 | 217 |
+
+No level reproduces the records. Their crossing ratio is that of a tree with four in ten edges
+moved, their N2 that of three in ten, their count of identical pairs that of two in ten, and
+their three passes on N2 that of seven in ten. A participant passes N2 against the dataset's
+own flat reference, so the same N2 can pass in one dataset and fail in another.
+
+### Other seeds
+
+Added after the review; no verdict. The rule was run on the records again with ten other
+seeds for the 200 draws.
+
+| Reference | N1 passes | N2 passes | Below on non-identical pairs | Outcome |
+|---|---|---|---|---|
+| Flat, the committed seed | 6 | 3 | 4 | mixed |
+| Flat, ten other seeds | 6 in nine, 5 in one | 4 in seven, 3 in three | 5 in eight, 3 in one, 6 in one | mixed in all ten |
+| With scenes, the committed seed | 4 | 2 | 2 | mixed |
+| With scenes, ten other seeds | 4 in seven, 5 in three | 1 in all ten | 2 in six, 3 in four | mixed in all ten |
+
+A participant close to a percentile passes with one seed and not with another, so every count
+of participants in this document is good to about one. The outcome does not depend on the
+seed.
 
 ### Identical spans and spans inside spans
 
 Added after the first run; no verdict. A pair that does not cross is either one span coded
-for two people or one span properly inside another. N1 counts both as nested.
+for two people or one span properly inside another. N1 counts both as not crossing.
 
 | Overlapping pairs | Records | Flat | Flat with scenes | Free |
 |---|---|---|---|---|
-| Identical spans | 116 | 87.4 | 92.9 | 12.6 |
-| One properly inside the other | 814 | 798.2 | 792.1 | 638.0 |
-| Crossing | 217 | 320.4 | 272.1 | 367.8 |
+| Identical spans | 116 | 87.7 | 93.2 | 12.9 |
+| One properly inside the other | 814 | 798.5 | 792.3 | 638.3 |
+| Crossing | 217 | 320.7 | 272.4 | 368.0 |
 | Crossing, as a share of pairs that are not identical | 0.21 | 0.29 | 0.26 | 0.37 |
 
-- **People share whole units, not only edges.** The records hold 116 identical pairs where
-  shared edges alone give 87.
-- **Set identical spans aside and the nesting is weaker but still there.** Each participant's
-  crossing share was compared with their own draws. Four of six fall below the 2.5th
-  percentile of the flat reference, two of six with scenes held as well, and six of six
-  against free placement.
+- **Identical spans.** The records hold 116 identical pairs where the flat reference averages
+  88. No spread was recorded for that count, so it is a description. Coders who map similar
+  utterances onto the same range of segments would produce identical spans too.
+- **Crossings with identical spans set aside.** Each participant's crossing share was compared
+  with their own draws. Against the flat reference four of six fall below the 2.5th
+  percentile at the committed seed, and five of six at eight of ten other seeds. With scenes
+  held as well, two or three of six. Against free placement, six of six.
+- **N2 with identical spans set aside is not in the receipt.** The review computed it with its
+  own code, leaving spans identical to the scored span out of the strength estimate: 0.65
+  against 0.64 for the flat reference, with one participant of six above their own draws. On
+  that count about three quarters of N2's excess over the flat reference comes from spans that
+  coincide exactly with another participant's.
 
 ### Reported without a verdict
 
-- **Per part.** N1 is 0.44 in part a and 0.49 in part b; N2 is 0.75 in both. The flat
-  reference gives 0.67 and 0.67 for N1, and 0.69 and 0.70 for N2.
+- **Per part.** N1 is 0.44 in part a and 0.49 in part b. N2 is 0.75 in part a and 0.74 in
+  part b. The flat reference gives 0.67 and 0.67 for N1, and 0.69 and 0.70 for N2.
 - **Strict nodes.** Of 378 held-out spans whose boundaries are all measured, 143 (0.38) have
   both edges stronger than everything inside. The flat reference gives 0.31, free placement
   0.08.
 - **Scenes.** Strength from all six separates annotated scene boundaries from the other
   boundaries with 0.90 in part a (25 scene boundaries among 469 measured) and 0.74 in part b
-  (21 among 459). 0.5 is no separation.
-- **Reliability of the profile.** Between halves of three participants, within parts, the
+  (21 among 459). 0.5 is no separation. The coding was made against an annotation that lists
+  scenes, so this is partly circular.
+- **Agreement between halves.** Between halves of three participants, within parts, the
   strength profile agrees at 0.41. Free placement gives 0.00 (-0.07 to 0.07).
 - **All four coded types.** 473 spans. N1 0.45, N2 0.76. Against the flat reference 6 pass N1
   and 4 pass N2: mixed. With scenes 5 and 3: mixed.
 
 ### What this says about estimating a tree's content
 
-What six people's coded spans support is a graded profile of boundaries. It is fairly
-reliable, it recovers the annotated scenes, and spans nest somewhat more than it alone
-implies. They do not support a single tree whose nodes are people's recall units: a fifth of
-overlapping pairs cross, and held-out strength gets a quarter of the way to what a tree would
-give. The assumption that each person has an independent tree is the reading these records
-speak against most plainly.
+The test does not settle whether these coded spans come from one shared tree. It supports
+three statements.
+
+1. **Coded spans of different participants are not placed independently of one another.**
+   Free placement and separate random trees both give N1 near 1 and N2 near 0.5; the records
+   give 0.46 and 0.75. Any structure in the film would do that, and so would any habit of
+   coding.
+2. **An exact shared tree is excluded**, and so is one with up to three in ten span edges
+   displaced by a segment. At four in ten the rule still says shown in 18 of 20 datasets.
+3. **Between a flat profile of popular edges and a shared tree with about half its edges
+   displaced, this test does not choose.** Neither reproduces how many spans the records
+   share outright.
+
+So a tree's content is not estimated here. What six people's coded spans do give is a graded
+profile of boundary strength. Halves of the participants agree on it at 0.41, and it separates
+the annotated scenes at 0.90 and 0.74. A tree read off that profile would be one way of drawing
+it, not a structure these records pick out over a flat segmentation with graded boundaries.
+
+**On the random tree model.** Its ensemble places boundaries at random, without reference to
+the narrative. Taken literally for six people and one film, that makes their spans unrelated,
+which they are not. The authors do not claim it. They call the ensemble a highly simplifying
+assumption for statistics over many people, and say a tree depends on the narrative as well as
+on the person (Zhong et al., arXiv 2412.01806v3, page 3). So this result is not evidence
+against the paper. The separate-trees control is also not the paper's construction: it is a
+uniform random binary tree, with each span moved to the nearest node of its length.
+
+### Notes on the fixed text
+
+The text above "Results" is left as it stood. These points say what the ticket and the code at
+`182494a9a` already fixed, or correct a description.
+
+- **Unmeasured boundaries.** A boundary that none of the other five touches has no strength
+  and is left out of a span's pairs. The ticket says so; the N2 paragraph does not. 23 of the
+  444 spans get no score because too few of their boundaries are measured.
+- **Shared edges.** An edge is shared with another participant when that participant has any
+  span edge at the same position, a start or a stop.
+- **Percentiles** are taken by linear interpolation over the draws.
+- **The controls table says the random tree model assumes a separate tree for each
+  participant.** That is too strong; see the paragraph on the model above.
 
 ### Limits
 
 - **Six participants, tuning side, one film in two parts.** This is development work on seen
   data.
 - **The spans are coders' judgements.** They were made against the segment annotation, which
-  lists scenes. Coding practice could produce shared edges and nesting that recall does not
-  have. The reference with scenes covers snapping to scenes only.
+  lists scenes. Coding practice could produce shared edges, identical spans and nesting that
+  recall does not have. The reference with scenes covers snapping to scenes only. Every
+  statement here is about coded spans.
+- **The flat reference pools starts and stops.** It keeps how many others share an edge, not
+  whether they share it as a start or as a stop. Two overlapping spans with the same start
+  never cross, so sharing on the same side lowers N1 by itself. The review tried a reference
+  that keeps the two sides apart: its mean N1 was 0.57, and three or four participants passed
+  N1. With a median of three qualifying starts it is too tight to judge by this document's
+  own standard. So "fewer crossings than shared edges give" holds for the any-edge reading
+  only.
+- **Counts of participants are good to about one**, as the other seeds show.
+- **Four outputs were added after the first run**: the pass counts in each control dataset,
+  the split of pairs, the noise levels and the other seeds. What rests on them is exploratory.
+- **Two numbers come from the review's own code and are not in the receipt**: N2 with
+  identical spans set aside, and the reference that keeps starts and stops apart.
 - **The test's own limits**, stated above before the run. They are why a single participant's
   pass is weak and why the rule counts participants.
-- **Two outputs were added after the first run**: the number of participants passing in each
-  control dataset, and the split of pairs into identical, properly nested and crossing. What
-  rests on them is exploratory.
-- **One strength estimate, one noise level.** Other choices were not tried.
+- **One strength estimate.** Other choices were not tried.
 - **Not tested:** whether more participants would sharpen N2; other films; extents taken from
   a mapper.
