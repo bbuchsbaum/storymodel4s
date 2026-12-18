@@ -1,6 +1,18 @@
 {
  "cells": [
   {
+   "ceilingOnRecallTypes": {
+    "aboveTreeCeiling": 6,
+    "fewestUnits": 38,
+    "labels": [
+     "precise",
+     "summary"
+    ],
+    "measured": true,
+    "mostUnits": 190,
+    "participantFilms": 12,
+    "treeCeiling": 64
+   },
    "grain": "annotation segment",
    "notes": {
     "caution": "every reference is coded as a start and an end segment, so a reference with gaps cannot occur in this source",
@@ -100,7 +112,115 @@
      "slopeUnitsOnFilmRows": null,
      "slopeUnitsOnRowsCovered": null,
      "treeCeiling": 64,
-     "treeSlopeUnitsOnRowsCovered": null
+     "treeSlopeUnitsOnRowsCovered": null,
+     "unitsPerParticipantFilm": [
+      {
+       "byLabel": {
+        "commentary": 7,
+        "confabulation": 4,
+        "precise": 156,
+        "summary": 34
+       },
+       "units": 201
+      },
+      {
+       "byLabel": {
+        "commentary": 8,
+        "confabulation": 12,
+        "precise": 124,
+        "summary": 28
+       },
+       "units": 172
+      },
+      {
+       "byLabel": {
+        "commentary": 5,
+        "confabulation": 2,
+        "precise": 79,
+        "summary": 18
+       },
+       "units": 104
+      },
+      {
+       "byLabel": {
+        "commentary": 8,
+        "confabulation": 1,
+        "precise": 62,
+        "summary": 31
+       },
+       "units": 102
+      },
+      {
+       "byLabel": {
+        "commentary": 4,
+        "confabulation": 1,
+        "precise": 48,
+        "summary": 26
+       },
+       "units": 79
+      },
+      {
+       "byLabel": {
+        "confabulation": 2,
+        "precise": 50,
+        "summary": 27
+       },
+       "units": 79
+      },
+      {
+       "byLabel": {
+        "commentary": 12,
+        "confabulation": 1,
+        "precise": 37,
+        "summary": 23
+       },
+       "units": 73
+      },
+      {
+       "byLabel": {
+        "commentary": 4,
+        "confabulation": 2,
+        "precise": 29,
+        "summary": 35
+       },
+       "units": 70
+      },
+      {
+       "byLabel": {
+        "commentary": 2,
+        "confabulation": 3,
+        "precise": 28,
+        "summary": 22
+       },
+       "units": 55
+      },
+      {
+       "byLabel": {
+        "commentary": 8,
+        "confabulation": 1,
+        "precise": 26,
+        "summary": 16
+       },
+       "units": 51
+      },
+      {
+       "byLabel": {
+        "commentary": 4,
+        "precise": 20,
+        "summary": 23
+       },
+       "units": 47
+      },
+      {
+       "byLabel": {
+        "commentary": 1,
+        "confabulation": 2,
+        "precise": 23,
+        "summary": 15
+       },
+       "units": 41
+      }
+     ]
     },
     "stopRule": {
      "oneRow": 555,
@@ -141,7 +261,7 @@
     ],
     "referent:none": 32,
     "referent:scene": 838,
-    "referentNoneWithCitedRows": 16,
+    "referentNoneWithStoryReference": 16,
     "units": 870
    },
    "results": {
@@ -273,7 +393,57 @@
      "slopeUnitsOnFilmRows": null,
      "slopeUnitsOnRowsCovered": null,
      "treeCeiling": 64,
-     "treeSlopeUnitsOnRowsCovered": null
+     "treeSlopeUnitsOnRowsCovered": null,
+     "unitsPerParticipantFilm": [
+      {
+       "byLabel": null,
+       "units": 204
+      },
+      {
+       "byLabel": null,
+       "units": 131
+      },
+      {
+       "byLabel": null,
+       "units": 89
+      },
+      {
+       "byLabel": null,
+       "units": 83
+      },
+      {
+       "byLabel": null,
+       "units": 55
+      },
+      {
+       "byLabel": null,
+       "units": 51
+      },
+      {
+       "byLabel": null,
+       "units": 48
+      },
+      {
+       "byLabel": null,
+       "units": 44
+      },
+      {
+       "byLabel": null,
+       "units": 42
+      },
+      {
+       "byLabel": null,
+       "units": 40
+      },
+      {
+       "byLabel": null,
+       "units": 33
+      },
+      {
+       "byLabel": null,
+       "units": 30
+      }
+     ]
     },
     "stopRule": {
      "oneRow": 283,
@@ -335,17 +505,17 @@
      "depth": 4,
      "measured": true,
      "reading": "the same statistics when each participant's units are the nodes of an independent random tree over the same film",
-     "shareCrossing": {
-      "mean": 0.400188678107431,
-      "p025": 0.3671876574757711,
-      "p975": 0.43231548425365457,
-      "usable": 200
-     },
      "sims": 200,
      "splitHalfRho": {
       "mean": 0.021260595208328334,
       "p025": -0.025073682047508112,
       "p975": 0.08284761353153677,
+      "usable": 200
+     },
+     "unitsPerParticipantFilm": {
+      "mean": 46.67,
+      "p025": 43.16458333333333,
+      "p975": 49.587500000000006,
       "usable": 200
      }
     }
@@ -551,7 +721,301 @@
      "slopeUnitsOnFilmRows": 0.8334460746723059,
      "slopeUnitsOnRowsCovered": 0.9477274630448678,
      "treeCeiling": 64,
-     "treeSlopeUnitsOnRowsCovered": 0.7356854247036139
+     "treeSlopeUnitsOnRowsCovered": 0.7356854247036139,
+     "unitsPerParticipantFilm": [
+      {
+       "byLabel": null,
+       "units": 61
+      },
+      {
+       "byLabel": null,
+       "units": 58
+      },
+      {
+       "byLabel": null,
+       "units": 57
+      },
+      {
+       "byLabel": null,
+       "units": 55
+      },
+      {
+       "byLabel": null,
+       "units": 54
+      },
+      {
+       "byLabel": null,
+       "units": 46
+      },
+      {
+       "byLabel": null,
+       "units": 45
+      },
+      {
+       "byLabel": null,
+       "units": 44
+      },
+      {
+       "byLabel": null,
+       "units": 44
+      },
+      {
+       "byLabel": null,
+       "units": 43
+      },
+      {
+       "byLabel": null,
+       "units": 39
+      },
+      {
+       "byLabel": null,
+       "units": 38
+      },
+      {
+       "byLabel": null,
+       "units": 37
+      },
+      {
+       "byLabel": null,
+       "units": 37
+      },
+      {
+       "byLabel": null,
+       "units": 35
+      },
+      {
+       "byLabel": null,
+       "units": 35
+      },
+      {
+       "byLabel": null,
+       "units": 34
+      },
+      {
+       "byLabel": null,
+       "units": 33
+      },
+      {
+       "byLabel": null,
+       "units": 33
+      },
+      {
+       "byLabel": null,
+       "units": 32
+      },
+      {
+       "byLabel": null,
+       "units": 31
+      },
+      {
+       "byLabel": null,
+       "units": 30
+      },
+      {
+       "byLabel": null,
+       "units": 30
+      },
+      {
+       "byLabel": null,
+       "units": 29
+      },
+      {
+       "byLabel": null,
+       "units": 29
+      },
+      {
+       "byLabel": null,
+       "units": 28
+      },
+      {
+       "byLabel": null,
+       "units": 28
+      },
+      {
+       "byLabel": null,
+       "units": 27
+      },
+      {
+       "byLabel": null,
+       "units": 27
+      },
+      {
+       "byLabel": null,
+       "units": 27
+      },
+      {
+       "byLabel": null,
+       "units": 25
+      },
+      {
+       "byLabel": null,
+       "units": 25
+      },
+      {
+       "byLabel": null,
+       "units": 24
+      },
+      {
+       "byLabel": null,
+       "units": 22
+      },
+      {
+       "byLabel": null,
+       "units": 22
+      },
+      {
+       "byLabel": null,
+       "units": 21
+      },
+      {
+       "byLabel": null,
+       "units": 21
+      },
+      {
+       "byLabel": null,
+       "units": 21
+      },
+      {
+       "byLabel": null,
+       "units": 21
+      },
+      {
+       "byLabel": null,
+       "units": 21
+      },
+      {
+       "byLabel": null,
+       "units": 20
+      },
+      {
+       "byLabel": null,
+       "units": 20
+      },
+      {
+       "byLabel": null,
+       "units": 19
+      },
+      {
+       "byLabel": null,
+       "units": 18
+      },
+      {
+       "byLabel": null,
+       "units": 18
+      },
+      {
+       "byLabel": null,
+       "units": 18
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 16
+      },
+      {
+       "byLabel": null,
+       "units": 16
+      },
+      {
+       "byLabel": null,
+       "units": 16
+      },
+      {
+       "byLabel": null,
+       "units": 16
+      },
+      {
+       "byLabel": null,
+       "units": 15
+      },
+      {
+       "byLabel": null,
+       "units": 14
+      },
+      {
+       "byLabel": null,
+       "units": 14
+      },
+      {
+       "byLabel": null,
+       "units": 13
+      },
+      {
+       "byLabel": null,
+       "units": 12
+      },
+      {
+       "byLabel": null,
+       "units": 11
+      },
+      {
+       "byLabel": null,
+       "units": 11
+      },
+      {
+       "byLabel": null,
+       "units": 10
+      },
+      {
+       "byLabel": null,
+       "units": 10
+      },
+      {
+       "byLabel": null,
+       "units": 10
+      },
+      {
+       "byLabel": null,
+       "units": 10
+      },
+      {
+       "byLabel": null,
+       "units": 9
+      },
+      {
+       "byLabel": null,
+       "units": 9
+      },
+      {
+       "byLabel": null,
+       "units": 9
+      },
+      {
+       "byLabel": null,
+       "units": 8
+      },
+      {
+       "byLabel": null,
+       "units": 8
+      },
+      {
+       "byLabel": null,
+       "units": 7
+      },
+      {
+       "byLabel": null,
+       "units": 6
+      },
+      {
+       "byLabel": null,
+       "units": 6
+      }
+     ]
     },
     "stopRule": {
      "oneRow": 1479,
@@ -592,7 +1056,7 @@
     "referent:film": 133,
     "referent:none": 61,
     "referent:scene": 1432,
-    "referentNoneWithCitedRows": 1,
+    "referentNoneWithStoryReference": 1,
     "units": 1626
    },
    "results": {
@@ -899,7 +1363,229 @@
      "slopeUnitsOnFilmRows": 0.8041775613994966,
      "slopeUnitsOnRowsCovered": 0.953576092920713,
      "treeCeiling": 64,
-     "treeSlopeUnitsOnRowsCovered": 0.5824427376090641
+     "treeSlopeUnitsOnRowsCovered": 0.5824427376090641,
+     "unitsPerParticipantFilm": [
+      {
+       "byLabel": null,
+       "units": 61
+      },
+      {
+       "byLabel": null,
+       "units": 60
+      },
+      {
+       "byLabel": null,
+       "units": 60
+      },
+      {
+       "byLabel": null,
+       "units": 59
+      },
+      {
+       "byLabel": null,
+       "units": 55
+      },
+      {
+       "byLabel": null,
+       "units": 47
+      },
+      {
+       "byLabel": null,
+       "units": 46
+      },
+      {
+       "byLabel": null,
+       "units": 46
+      },
+      {
+       "byLabel": null,
+       "units": 45
+      },
+      {
+       "byLabel": null,
+       "units": 45
+      },
+      {
+       "byLabel": null,
+       "units": 40
+      },
+      {
+       "byLabel": null,
+       "units": 40
+      },
+      {
+       "byLabel": null,
+       "units": 38
+      },
+      {
+       "byLabel": null,
+       "units": 37
+      },
+      {
+       "byLabel": null,
+       "units": 36
+      },
+      {
+       "byLabel": null,
+       "units": 33
+      },
+      {
+       "byLabel": null,
+       "units": 32
+      },
+      {
+       "byLabel": null,
+       "units": 31
+      },
+      {
+       "byLabel": null,
+       "units": 31
+      },
+      {
+       "byLabel": null,
+       "units": 31
+      },
+      {
+       "byLabel": null,
+       "units": 29
+      },
+      {
+       "byLabel": null,
+       "units": 27
+      },
+      {
+       "byLabel": null,
+       "units": 27
+      },
+      {
+       "byLabel": null,
+       "units": 26
+      },
+      {
+       "byLabel": null,
+       "units": 26
+      },
+      {
+       "byLabel": null,
+       "units": 24
+      },
+      {
+       "byLabel": null,
+       "units": 23
+      },
+      {
+       "byLabel": null,
+       "units": 23
+      },
+      {
+       "byLabel": null,
+       "units": 23
+      },
+      {
+       "byLabel": null,
+       "units": 22
+      },
+      {
+       "byLabel": null,
+       "units": 22
+      },
+      {
+       "byLabel": null,
+       "units": 22
+      },
+      {
+       "byLabel": null,
+       "units": 21
+      },
+      {
+       "byLabel": null,
+       "units": 20
+      },
+      {
+       "byLabel": null,
+       "units": 19
+      },
+      {
+       "byLabel": null,
+       "units": 19
+      },
+      {
+       "byLabel": null,
+       "units": 19
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 17
+      },
+      {
+       "byLabel": null,
+       "units": 16
+      },
+      {
+       "byLabel": null,
+       "units": 16
+      },
+      {
+       "byLabel": null,
+       "units": 16
+      },
+      {
+       "byLabel": null,
+       "units": 15
+      },
+      {
+       "byLabel": null,
+       "units": 15
+      },
+      {
+       "byLabel": null,
+       "units": 12
+      },
+      {
+       "byLabel": null,
+       "units": 11
+      },
+      {
+       "byLabel": null,
+       "units": 11
+      },
+      {
+       "byLabel": null,
+       "units": 10
+      },
+      {
+       "byLabel": null,
+       "units": 9
+      },
+      {
+       "byLabel": null,
+       "units": 9
+      },
+      {
+       "byLabel": null,
+       "units": 7
+      },
+      {
+       "byLabel": null,
+       "units": 6
+      }
+     ]
     },
     "stopRule": {
      "oneRow": 613,
@@ -961,17 +1647,17 @@
      "depth": 4,
      "measured": true,
      "reading": "the same statistics when each participant's units are the nodes of an independent random tree over the same film",
-     "shareCrossing": {
-      "mean": 0.4750086677083123,
-      "p025": 0.44448899824026233,
-      "p975": 0.5044160080201304,
-      "usable": 200
-     },
      "sims": 200,
      "splitHalfRho": {
       "mean": 0.0835441257223082,
       "p025": 0.02762482391255975,
       "p975": 0.14417639964602763,
+      "usable": 200
+     },
+     "unitsPerParticipantFilm": {
+      "mean": 23.622727272727275,
+      "p025": 22.563636363636363,
+      "p975": 24.582727272727272,
       "usable": 200
      }
     }
@@ -982,7 +1668,7 @@
  ],
  "commit": {
   "codeIsCommitted": true,
-  "head": "7d805f9cf80088dac8fbfc88e3150877c9be79a9"
+  "head": "22fd14abefda8aeacfef2faac613c875d5f42d20"
  },
  "filmfestivalMultiSceneAgreement": {
   "both": 175,
@@ -1020,13 +1706,19 @@
   "seed": 20261218
  },
  "schema": "storymodel4s.case-study.recall-granularity/v1",
- "stopRule": "The ticket: if most extents sit at the annotation grain, report granularity as not measurable from these records and stop. 'Most' was fixed as more than half before any record was opened. Applying it cell by cell, and still reporting measure 1, was decided while the loaders were written and before the first run; stopRuleOtherReadings gives the rule's outcome when the records are grouped differently.",
+ "stopRule": "The ticket: if most extents sit at the annotation grain, report granularity as not measurable from these records and stop. 'Most' was fixed as more than half before any count of extents from these records had been seen. Applying it cell by cell, and still reporting measure 1, was decided while the loaders were written and before the first run; stopRuleOtherReadings gives the rule's outcome when the records are grouped differently.",
  "stopRuleOtherReadings": {
   "all records": {
    "oneRow": 2930,
    "shareOneRow": 0.559908274412383,
    "trips": true,
    "unitsWithStoryReference": 5233
+  },
+  "cells finer than the scene": {
+   "oneRow": 1451,
+   "shareOneRow": 0.42340239276334984,
+   "trips": false,
+   "unitsWithStoryReference": 3427
   },
   "source human": {
    "oneRow": 2034,
