@@ -22,16 +22,16 @@ calls, no library or mapper change.
 
 1. **No, where it can be tested, for the paper's values.** On the Sherlock human coding, 8 of
    12 participant-parts hold more than the model's ceiling of 64 units, and 6 of 12 when only
-   the units typed as recall are counted. The largest holds 190. Across the FilmFestival
-   films, units grow almost in proportion to the story a participant covered (slope 0.95,
-   against 0.74 for the tree at the same coverage).
+   the units typed as recall are counted. The largest holds 201 units, 190 of them typed as
+   recall. Across the FilmFestival films, units grow almost in proportion to the story a
+   participant covered (slope 0.95, against 0.74 for the tree at the same coverage).
 2. **Not from these records.** The stop rule trips in both human-coded cells. What was computed
-   beyond it comes from the rows a saved mapper cited, and is exploratory. There, units begin
-   and end at shared places more often than chance, which is a profile of edges. Overlapping
-   spans of different participants nest only slightly more often than chance. That does not
-   show a shared tree. It does not rule one out either, because a hull of a few cited rows can
-   cross another even when the units behind them nest. Whether the edges form a hierarchy was
-   not tested.
+   beyond it comes from the rows a saved mapper cited, and is exploratory. There, a profile of
+   where units begin and end agrees between halves of the participants well above chance, and
+   its origin is uncertain. Overlapping spans of different participants nest only slightly
+   more often than chance. That does not show a shared tree. It does not rule one out either,
+   because a hull of a few cited rows can cross another even when the units behind them nest.
+   Whether the edges form a hierarchy was not tested.
 
 ## What was run
 
@@ -53,13 +53,13 @@ There were five runs.
 | `a9f8bce3d` | The ceiling counted per participant and film. Also an interval for the slope in measure 1 and for its difference from the tree's slope, added after the first run had shown 0.95 against 0.74. |
 | `38552d1da` | After a cold review of `32bf589ae`: the tree's own values for measures 3 and 4, the crossing ratio under free placement, the boundary ratio without spans that must cross, slopes on film length, and counts the review asked for. |
 | `7d805f9cf` | The stop rule's outcome under other groupings of the records. |
-| `22fd14abe` | After a second cold review, of `2b025b23c`: the ceiling counted on recall types alone, and the stop rule over the cells finer than the scene. |
+| `22fd14abe` | After a second cold review, of `2b025b23c`: the ceiling counted on recall types alone, the stop rule over the cells finer than the scene, and the simulated tree's units per film. |
 
 Everything added after the first run was added with its results in view. None of it changes
 which units enter or how the stop rule was applied.
 
-Between consecutive outputs, every value that kept its name is the same; this was checked
-value by value. Four things were withdrawn or renamed:
+Between consecutive outputs, every numeric value that kept its name is the same; this was
+checked value by value. Four things were withdrawn, renamed or reworded:
 
 - **The first run's count of sessions above the ceiling** (6, 5, 11 and 9, which was every
   session but one) was replaced by the count per participant and film (8, 4, 0 and 0). The
@@ -160,9 +160,9 @@ story a participant covered, units grow almost in proportion, and faster than th
 expects.
 
 The ticket's first measure reads "against film length", and on that basis the slope is lower.
-The model is stated on what was remembered, so it gives no slope against film length without
-a rule for how much of a film is remembered, and none is set beside those two rows. The two
-bases differ by how completely each film was covered, which the receipt gives film by film.
+The receipt holds no interval and no tree value on that basis, so those two rows stand
+without a comparison. The two bases differ by how completely each film was covered, which
+the receipt gives film by film.
 
 A participant enters a film's mean only with at least one unit placed in it. Every film has
 more units than scenes covered (38.6 units over 23.4 scenes in the longest), so a scene is
@@ -234,8 +234,8 @@ stepped up to the full group (Spearman-Brown).
 
 How to read this:
 
-- **A profile of edges is moderately reliable.** Where units begin and end is shared across
-  six participants well above both references.
+- **The profile is moderately reliable.** It agrees between halves of six participants well
+  above both references. The points below are reasons not to read that as shared boundaries.
 - **It is not a test of hierarchy.** The profile is one number per boundary. Nothing in it
   says that the spans nest, and they nest only slightly more often than chance.
 - **It may not be about boundaries.** Free placement removes two things at once: where the
@@ -248,8 +248,9 @@ How to read this:
   without shared edges.
 - **It may be the mapper.** The caution of section 3 applies in full.
 
-So these records do not show that the content of a tree can be estimated. They show a shared
-profile of edges, of uncertain origin, and little nesting beyond chance.
+So these records do not show that the content of a tree can be estimated. They show a
+profile of edges that repeats across participants, of uncertain origin, and little nesting
+beyond chance.
 
 ### Agreement between the two FilmFestival sources
 
@@ -273,7 +274,9 @@ mapper only 213, neither 971).
 - **The grain stands in for a clause.** Segments, scenes and annotation rows are not the
   model's clauses. Only the counts above 64 are free of that choice.
 - **Sherlock's two sources use different recall units** (the coders' utterances against the
-  supplied units), so their counts are not unit-for-unit comparable.
+  supplied units), so their counts are not unit-for-unit comparable. The ceiling count shows
+  it: 8 of 12 participant-parts are above 64 on the coders' utterances, and 4 of 12 on the
+  supplied units for the same recalls.
 - **The tree's values are the paper's**, branching 4 and depth 4, not fitted here. Its
   simulated units tile each film, which real recall does not: it emits 46.7 units per part on
   Sherlock and 23.6 per film on FilmFestival.
