@@ -9,9 +9,10 @@ Ticket bd-01MA56ZDX1GZCMGZ3HFSGZCRDJ. Four cells:
 - filmfestival / mapper-fine: the saved preview mapper cites annotation rows for each unit.
 
 Participants come from the tuning side of the cohort files in tools/agentmapping/cohorts. A
-record of any other participant is never parsed: a pooled table is filtered on its participant
-field before the rest of the line is read, and a bundle is chosen by file name before it is
-opened. No recall, utterance or annotation text is kept in anything this module returns.
+record of any other participant is skipped: a line of the pooled table is dropped on its first
+field before it is split, the spreadsheet reader in tools/agentmapping/musz_reading.py drops a
+row after reading its subject cell, and a bundle is chosen by file name before it is opened.
+No recall, utterance or annotation text is kept in anything this module returns.
 """
 
 from __future__ import annotations
@@ -240,6 +241,13 @@ def _place(ids: Iterable[int], at: dict[int, tuple[str, int]], dropped: frozense
     return (films.pop(), tuple(sorted(at[i][1] for i in ids))), None
 
 
+MUSZ_TYPES = frozenset(
+    ("summary", "precise", "commentary", "confabulation", "not recall", "missing")
+)
+"""The recall types this module passes on. Any other cell value is counted as ``other``, so
+that nothing typed into the spreadsheet reaches a receipt."""
+
+
 def musz_units(
     utterances_by_subject: dict[str, list[dict]],
     participant_of: dict[str, str],
@@ -249,11 +257,13 @@ def musz_units(
     units: list[Unit] = []
     notes: Counter = Counter()
     types: Counter = Counter()
+    placed_types: Counter = Counter()
     for subject in sorted(utterances_by_subject):
         participant = participant_of[subject]
         for utterance in utterances_by_subject[subject]:
             notes["utterances"] += 1
-            types[utterance["type"]] += 1
+            kind = utterance["type"] if utterance["type"] in MUSZ_TYPES else "other"
+            types[kind] += 1
             segments = utterance["segments"]
             if segments is None:
                 notes["uncoded"] += 1
@@ -264,7 +274,7 @@ def musz_units(
                         utterance["order"],
                         None,
                         (),
-                        utterance["type"],
+                        kind,
                     )
                 )
                 continue
@@ -275,6 +285,7 @@ def musz_units(
                 notes[reason] += 1
                 continue
             film, positions = placed
+            placed_types[kind] += 1
             units.append(
                 Unit(
                     participant,
@@ -282,10 +293,15 @@ def musz_units(
                     utterance["order"],
                     film,
                     positions,
-                    utterance["type"],
+                    kind,
                 )
             )
-    return units, {**dict(notes), "types": dict(types), "codedAsStartAndEnd": True}
+    return units, {
+        **dict(notes),
+        "types": dict(types),
+        "typesWithStoryReference": dict(placed_types),
+        "codedAsStartAndEnd": True,
+    }
 
 
 def mapper_units(
@@ -300,7 +316,9 @@ def mapper_units(
         notes["units"] += 1
         cited = sorted(set((unit.get("extras") or {}).get("rows") or []))
         largest = max(largest, len(cited))
-        notes[f"referent:{unit['referent']['judgement']['kind']}"] += 1
+        referent = unit["referent"]["judgement"]["kind"]
+        notes[f"referent:{referent}"] += 1
+        notes["referentNoneWithCitedRows"] += int(referent == "none" and bool(cited))
         if not cited:
             notes["noCitedRows"] += 1
             units.append(Unit(participant, session, unit["row"], None, ()))

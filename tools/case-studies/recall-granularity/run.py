@@ -41,9 +41,10 @@ def commit() -> dict:
             ["git", *args], cwd=HERE, check=True, capture_output=True, text=True
         ).stdout.strip()
 
+    imported = os.path.join(HERE, "..", "..", "agentmapping")
     return {
         "head": git("rev-parse", "HEAD"),
-        "codeIsCommitted": git("status", "--porcelain", "--", HERE) == "",
+        "codeIsCommitted": git("status", "--porcelain", "--", HERE, imported) == "",
     }
 
 
@@ -167,6 +168,10 @@ def headline(results: dict) -> str:
             + (f", difference [{_fmt(gap['lo'])}, {_fmt(gap['hi'])}]" if gap else "")
             + f", over {length['filmsWithData']} films"
         )
+        lines.append(
+            f"  slope of units on film rows {_fmt(length['slopeUnitsOnFilmRows'])}, "
+            f"on film seconds {_fmt(length['slopeUnitsOnDuration'])}"
+        )
         for key in ("extent", "boundaries", "tree"):
             if not r[key]["measured"]:
                 lines.append(f"  {key}: not measured ({r[key]['reason']})")
@@ -186,10 +191,12 @@ def headline(results: dict) -> str:
         if r["boundaries"]["measured"]:
             b = r["boundaries"]
             ci = b["participantBootstrap"]
+            either = b["informativeObservedOverExpected"]
             lines.append(
                 f"  boundaries: {b['observed']} crossings against {_fmt(b['expected'], 1)} "
                 f"expected, ratio {_fmt(b['observedOverExpected'])}"
                 + (f" [{_fmt(ci['lo'])}, {_fmt(ci['hi'])}]" if ci else "")
+                + f"; spans that could go either way {_fmt(either)}"
             )
         if r["tree"]["measured"]:
             t = r["tree"]
@@ -202,6 +209,14 @@ def headline(results: dict) -> str:
                     + (
                         f" (leave one out {_fmt(loo['min'])} to {_fmt(loo['max'])})"
                         if loo
+                        else ""
+                    )
+                    + (
+                        f"; the same ratio under free placement "
+                        f"{_fmt(c['placementNull']['mean'])} "
+                        f"[{_fmt(c['placementNull']['p025'])}, "
+                        f"{_fmt(c['placementNull']['p975'])}]"
+                        if c["placementNull"]
                         else ""
                     )
                 )
@@ -217,6 +232,24 @@ def headline(results: dict) -> str:
                         else "n/a"
                     )
                 )
+        ref = r["treeReference"]
+        if ref["measured"]:
+            parts = []
+            for label, key in (
+                ("boundary ratio", "boundaryObservedOverExpected"),
+                ("crossing ratio", "crossingOverExpected"),
+                ("split-half rho", "splitHalfRho"),
+            ):
+                s = ref[key]
+                parts.append(
+                    f"{label} {_fmt(s['mean'])} [{_fmt(s['p025'])}, {_fmt(s['p975'])}]"
+                    if s
+                    else f"{label} n/a"
+                )
+            lines.append(
+                f"  random tree on the same films ({ref['sims']} draws): "
+                + ", ".join(parts)
+            )
     a = results["filmfestivalMultiSceneAgreement"]
     lines.append(
         f"filmfestival multi-scene agreement: {a['joined']} units joined, both {a['both']}, "

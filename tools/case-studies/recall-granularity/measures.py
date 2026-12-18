@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import functools
 import math
+import random
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -172,6 +173,18 @@ def measure_length(
 
     participants = sorted({p for p, _ in count})
     slope, tree_slope = _length_slopes(films, count, covered, participants)
+    with_data = [f for f in by_film.values() if f["participants"] > 0]
+    on_rows = g.loglog_slope(
+        [f["rows"] for f in with_data], [f["meanUnits"] for f in with_data]
+    )
+    on_duration = (
+        g.loglog_slope(
+            [f["durationSeconds"] for f in with_data],
+            [f["meanUnits"] for f in with_data],
+        )
+        if all(f["durationSeconds"] for f in with_data)
+        else None
+    )
     intervals = None
     if reps > 0 and slope is not None and tree_slope is not None:
 
@@ -200,11 +213,17 @@ def measure_length(
             1 for c in count.values() if c > ceiling
         ),
         "films": by_film,
-        "filmsWithData": sum(1 for f in by_film.values() if f["participants"] > 0),
+        "filmsWithData": len(with_data),
         "slopeUnitsOnRowsCovered": slope,
         "treeSlopeUnitsOnRowsCovered": tree_slope,
+        "slopeUnitsOnFilmRows": on_rows,
+        "slopeUnitsOnDuration": on_duration,
+        "slopeReason": None
+        if slope is not None
+        else "fewer than three films with data, or no spread across them",
         "participantBootstrap": intervals,
         "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
+        "conditioning": "a participant enters a film's means only with a unit placed in it",
     }
 
 
@@ -321,6 +340,8 @@ def _respect(films: dict[str, Film], units: Sequence[Unit]) -> dict[str, float]:
         "observed": 0,
         "expected": 0.0,
         "variance": 0.0,
+        "informativeObserved": 0,
+        "informativeExpected": 0.0,
     }
     for name, film in films.items():
         spans = [u.span for u in units if u.film == name]
@@ -359,6 +380,10 @@ def measure_boundaries(
         "measured": True,
         **total,
         "observedOverExpected": total["observed"] / total["expected"],
+        "informativeObservedOverExpected": total["informativeObserved"]
+        / total["informativeExpected"]
+        if total["informativeExpected"] > 0.0
+        else None,
         "z": (total["observed"] - total["expected"]) / math.sqrt(total["variance"])
         if total["variance"] > 0
         else None,
@@ -396,6 +421,21 @@ def _pairs(film_spans: dict) -> dict[str, float]:
     return total
 
 
+def _crossing_null(spans: dict, reps: int, seed: int) -> dict | None:
+    """The crossing ratio after every span is moved to a random place in its film.
+
+    The expected count in the ratio ignores film ends, where a span has fewer places to sit.
+    This gives the ratio's value under free placement with the ends kept.
+    """
+    rng = random.Random(seed)
+    values = []
+    for _ in range(reps):
+        moved = _pairs(g.replaced(spans, rng))
+        if moved["expectedCrossing"] > 0.0:
+            values.append(moved["crossing"] / moved["expectedCrossing"])
+    return _summary(values, reps)
+
+
 def measure_tree(
     films: dict[str, Film], units: Sequence[Unit], reps: int, seed: int
 ) -> dict:
@@ -425,6 +465,7 @@ def measure_tree(
             "leaveOneParticipantOut": {"min": min(left_out), "max": max(left_out)}
             if left_out
             else None,
+            "placementNull": _crossing_null(spans, reps, seed),
             "reading": "0 = one tree fits every participant; 1 = spans placed without regard "
             "to one another",
         }
@@ -445,6 +486,90 @@ def measure_tree(
     return result
 
 
+# --------------------------------------------------------------------------------------------
+# What the random tree itself predicts for measures 3 and 4.
+# --------------------------------------------------------------------------------------------
+
+
+def _summary(values: Sequence[float], sims: int) -> dict | None:
+    if not values or len(values) * 2 < sims:
+        return None
+    return {
+        "mean": sum(values) / len(values),
+        "p025": g.percentile(values, 2.5),
+        "p975": g.percentile(values, 97.5),
+        "usable": len(values),
+    }
+
+
+def tree_reference(
+    films: dict[str, Film], units: Sequence[Unit], sims: int, seed: int
+) -> dict:
+    """Measures 3 and 4 on units drawn from the random tree, over the same films.
+
+    Every participant with a unit in a film gets one fresh tree over that film, and the nodes
+    the tree emits stand in for that participant's units there. The model's trees ignore scene
+    boundaries and are unrelated between participants, so this is its prediction for the
+    statistics above, and a check that those statistics sit near 1 and 0 for such a process.
+    The simulated units tile each film, which real recall does not.
+    """
+    if sims < 1:
+        return {"measured": False, "reason": "no simulation was asked for"}
+    mapped = _mapped(units)
+    present = {
+        name: sorted({u.participant for u in mapped if u.film == name})
+        for name in films
+    }
+    scenes = all(f.scene_of_row is not None for f in films.values())
+    rng = random.Random(seed)
+    boundary, share, crossing, rho = [], [], [], []
+    for _ in range(sims):
+        spans = {
+            name: (
+                films[name].rows,
+                {
+                    p: g.sample_tree_spans(
+                        TREE_BRANCHING, TREE_DEPTH, films[name].rows, rng
+                    )
+                    for p in present[name]
+                },
+            )
+            for name in sorted(films)
+        }
+        pairs = _pairs(spans)
+        if pairs["pairs"] > 0 and pairs["expectedCrossing"] > 0.0:
+            share.append(pairs["crossing"] / pairs["pairs"])
+            crossing.append(pairs["crossing"] / pairs["expectedCrossing"])
+        agreement = g.split_half_agreement(spans, seed=rng.randrange(2**31))
+        if agreement is not None:
+            rho.append(agreement["meanRho"])
+        if scenes:
+            observed = 0
+            expected = 0.0
+            for name, (rows, by_participant) in spans.items():
+                part = g.boundary_respect(
+                    [s for group in by_participant.values() for s in group],
+                    rows,
+                    films[name].scene_boundaries(),
+                )
+                observed += part["observed"]
+                expected += part["expected"]
+            if expected > 0.0:
+                boundary.append(observed / expected)
+    return {
+        "measured": True,
+        "sims": sims,
+        "branching": TREE_BRANCHING,
+        "depth": TREE_DEPTH,
+        "boundaryObservedOverExpected": _summary(boundary, sims),
+        "shareCrossing": _summary(share, sims),
+        "crossingOverExpected": _summary(crossing, sims),
+        "splitHalfRho": _summary(rho, sims),
+        "reading": "the same statistics when each participant's units are the nodes of an "
+        "independent random tree over the same film",
+    }
+
+
 def measure_all(
     films: dict[str, Film], units: Sequence[Unit], reps: int = 200, seed: int = 20261218
 ) -> dict:
@@ -462,9 +587,12 @@ def measure_all(
     else:
         skipped = None
     if skipped is not None:
-        out.update(extent=skipped, boundaries=skipped, tree=skipped)
+        out.update(
+            extent=skipped, boundaries=skipped, tree=skipped, treeReference=skipped
+        )
         return out
     out["extent"] = measure_extent(films, units)
     out["boundaries"] = measure_boundaries(films, units, reps, seed)
     out["tree"] = measure_tree(films, units, reps, seed)
+    out["treeReference"] = tree_reference(films, units, reps, seed)
     return out

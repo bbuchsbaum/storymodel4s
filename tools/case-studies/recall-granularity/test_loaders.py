@@ -11,6 +11,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import loaders
 import run
@@ -162,6 +163,15 @@ class Units(unittest.TestCase):
         self.assertEqual(notes["acrossFilms"], 1)
         self.assertEqual(notes["mostRowsCitedByOneUnit"], 2)
         self.assertEqual(notes["referent:scene"], 4)
+        self.assertEqual(notes["referentNoneWithCitedRows"], 0)
+
+    def test_a_unit_judged_none_that_cites_rows_is_counted(self):
+        b = bundle([([3], "none"), ([], "none"), ([4], "scene")])
+        units, notes = loaders.mapper_units(b, "P1", self.c)
+        self.assertEqual(notes["referent:none"], 2)
+        self.assertEqual(notes["referentNoneWithCitedRows"], 1)
+        # It still enters as a unit with a story reference, which the count above discloses.
+        self.assertEqual(units[0], Unit("P1", "s1", 2, "p1/film-01", (0,)))
 
     def test_unknown_row_is_refused(self):
         with self.assertRaises(loaders.LoadError):
@@ -198,6 +208,24 @@ class Units(unittest.TestCase):
         self.assertEqual(notes["reversedRanges"], 1)
         self.assertEqual(notes["acrossFilms"], 1)
         self.assertEqual(notes["types"], {"summary": 2, "commentary": 1, "precise": 1})
+        # The summary that runs across both parts is not placed.
+        self.assertEqual(notes["typesWithStoryReference"], {"summary": 1, "precise": 1})
+
+    def test_an_unknown_recall_type_is_not_passed_on(self):
+        c = loaders.sherlock_composition(
+            [(1, 1, 0.0), (2, None, 4.0), (3, 2, 9.0), (4, 3, 0.0), (5, None, 6.0)],
+            [4.0, 9.0, 15.0, 6.0, 11.0],
+        )
+        utterances = {
+            "S3": [
+                {"order": 1, "segments": (1, 2), "type": "words typed into the cell"},
+                {"order": 2, "segments": None, "type": "missing"},
+            ]
+        }
+        units, notes = loaders.musz_units(utterances, {"S3": "NN03"}, c)
+        self.assertEqual([u.label for u in units], ["other", "missing"])
+        self.assertEqual(notes["types"], {"other": 1, "missing": 1})
+        self.assertEqual(notes["typesWithStoryReference"], {"other": 1})
 
     def test_gold_scene_units_reads_only_named_participants(self):
         lines = [
@@ -276,8 +304,26 @@ class Files(unittest.TestCase):
             cohort["split"]["tuning"] = cohort["split"]["tuning"] + ["NN04"]
             with open(path, "w", encoding="utf-8") as handle:
                 json.dump(cohort, handle)
-            with self.assertRaises((loaders.LoadError, loaders.accuracy.AccuracyError)):
+            # The cohort check refuses first: the split no longer matches its rule.
+            with self.assertRaises(loaders.accuracy.AccuracyError):
                 loaders.tuning_side(path)
+
+    def test_tuning_side_has_its_own_guard(self):
+        # A cohort that got past the cohort check with a checking or a reserved id on its
+        # tuning side is still refused here.
+        for tuning, checking in (
+            (["NN03", "NN04"], ["NN04"]),
+            (["NN03", "NN01"], []),
+        ):
+            cohort = {"split": {"tuning": tuning, "checking": checking}}
+            with mock.patch.object(
+                loaders.accuracy, "load_cohort", return_value=cohort
+            ):
+                with self.assertRaises(loaders.LoadError):
+                    loaders.tuning_side("unused")
+        good = {"split": {"tuning": ["NN05", "NN03"], "checking": ["NN04"]}}
+        with mock.patch.object(loaders.accuracy, "load_cohort", return_value=good):
+            self.assertEqual(loaders.tuning_side("unused"), ["NN03", "NN05"])
 
 
 class Agreement(unittest.TestCase):

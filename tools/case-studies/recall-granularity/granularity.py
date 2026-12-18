@@ -94,6 +94,42 @@ def tree_recall_length(branching: int, depth: int, n: int) -> float:
     return expected[n]
 
 
+def sample_tree_spans(
+    branching: int, depth: int, rows: int, rng: random.Random
+) -> list[Span]:
+    """One draw of the random tree over a film of ``rows`` rows: the spans it emits, in order.
+
+    The process is the one ``tree_size_counts`` computes exactly. Each node cuts its rows into
+    ``branching`` consecutive, possibly empty pieces, every cut equally likely, and is emitted
+    when it sits at level ``depth``, holds one row, or fails to split. The emitted spans tile
+    the film.
+    """
+    if branching < 2 or depth < 1 or rows < 1:
+        raise ValueError("branching must be >= 2, depth >= 1 and rows >= 1")
+    out: list[Span] = []
+    stack = [(0, rows, 1)]
+    while stack:
+        lo, n, level = stack.pop()
+        if level == depth or n == 1:
+            out.append((lo, lo + n - 1))
+            continue
+        # Stars and bars: every weak composition of n into `branching` pieces is equally likely.
+        slots = n + branching - 1
+        bars = sorted(rng.sample(range(slots), branching - 1))
+        sizes = [b - a - 1 for a, b in zip([-1, *bars], [*bars, slots])]
+        if max(sizes) == n:
+            out.append((lo, lo + n - 1))
+            continue
+        children = []
+        at = lo
+        for size in sizes:
+            if size:
+                children.append((at, size, level + 1))
+            at += size
+        stack.extend(reversed(children))
+    return out
+
+
 # --------------------------------------------------------------------------------------------
 # Spans and boundaries.
 # --------------------------------------------------------------------------------------------
@@ -155,6 +191,8 @@ def boundary_respect(
     variance = 0.0
     used = 0
     informative = 0
+    informative_observed = 0
+    informative_expected = 0.0
     cache: dict[int, float] = {}
     for span in spans:
         n = length(span)
@@ -166,16 +204,22 @@ def boundary_respect(
             cache[n] = null_cross_probability(n, rows, boundaries)
         p = cache[n]
         used += 1
-        observed += int(crosses(span, boundaries))
+        crossed = int(crosses(span, boundaries))
+        observed += crossed
         expected += p
         variance += p * (1.0 - p)
-        informative += int(0.0 < p < 1.0)
+        if 0.0 < p < 1.0:
+            informative += 1
+            informative_observed += crossed
+            informative_expected += p
     return {
         "spans": used,
         "informative": informative,
         "observed": observed,
         "expected": expected,
         "variance": variance,
+        "informativeObserved": informative_observed,
+        "informativeExpected": informative_expected,
     }
 
 
@@ -349,7 +393,7 @@ def participant_bootstrap(
         value = statistic(draw)
         if value is not None:
             values.append(value)
-    if len(values) * 2 < reps:
+    if not values or len(values) * 2 < reps:
         return None
     return {
         "lo": percentile(values, 2.5),
@@ -472,7 +516,7 @@ def split_half_null(
         )
         if result is not None:
             values.append(result["meanRho"])
-    if len(values) * 2 < reps:
+    if not values or len(values) * 2 < reps:
         return None
     return {
         "reps": len(values),

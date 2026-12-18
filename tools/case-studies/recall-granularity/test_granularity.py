@@ -79,6 +79,48 @@ class RandomTree(unittest.TestCase):
         self.assertAlmostEqual(mean, g.tree_recall_length(4, 4, 30), delta=0.15)
 
 
+class TreeDraws(unittest.TestCase):
+    def test_spans_tile_the_film(self):
+        rng = random.Random(5)
+        for rows in (1, 2, 7, 40):
+            for _ in range(50):
+                spans = g.sample_tree_spans(4, 4, rows, rng)
+                self.assertEqual(spans[0][0], 0)
+                self.assertEqual(spans[-1][1], rows - 1)
+                for (_, hi), (lo, _) in zip(spans, spans[1:]):
+                    self.assertEqual(lo, hi + 1)
+
+    def test_depth_one_emits_the_whole_film(self):
+        self.assertEqual(g.sample_tree_spans(4, 1, 9, random.Random(0)), [(0, 8)])
+
+    def test_two_rows_three_levels(self):
+        # Two rows cut into 4 pieces: 10 cuts, 4 of which leave both rows in one piece.
+        # So the root is emitted whole with probability 0.4, and otherwise gives two units:
+        # 0.4 * 1 + 0.6 * 2 = 1.6. A process that passed an unsplit node down a level
+        # instead of emitting it would give 0.16 * 1 + 0.84 * 2 = 1.84.
+        self.assertAlmostEqual(g.tree_recall_length(4, 3, 2), 1.6)
+        rng = random.Random(11)
+        draws = [len(g.sample_tree_spans(4, 3, 2, rng)) for _ in range(20000)]
+        self.assertAlmostEqual(sum(draws) / len(draws), 1.6, delta=0.02)
+
+    def test_draws_agree_with_the_exact_sizes(self):
+        # Two implementations of one process: the mean number of emitted nodes of each size
+        # over many draws against the exact expectation.
+        rng = random.Random(3)
+        n, draws = 12, 20000
+        seen = [0] * (n + 1)
+        for _ in range(draws):
+            for lo, hi in g.sample_tree_spans(4, 4, n, rng):
+                seen[hi - lo + 1] += 1
+        exact = g.tree_size_counts(4, 4, n)
+        for size in range(1, n + 1):
+            self.assertAlmostEqual(seen[size] / draws, exact[size], delta=0.03)
+
+    def test_refuses_an_empty_film(self):
+        with self.assertRaises(ValueError):
+            g.sample_tree_spans(4, 4, 0, random.Random(0))
+
+
 class Spans(unittest.TestCase):
     def test_relation(self):
         self.assertEqual(g.relation((0, 3), (1, 2)), "nested")
@@ -118,6 +160,15 @@ class Spans(unittest.TestCase):
         self.assertEqual(result["observed"], 1)
         self.assertAlmostEqual(result["expected"], 3 * (1 / 9) + 1.0)
         self.assertAlmostEqual(result["variance"], 3 * (1 / 9) * (8 / 9))
+        # The must-cross span is the only crossing, so none of the three others crossed.
+        self.assertEqual(result["informativeObserved"], 0)
+        self.assertAlmostEqual(result["informativeExpected"], 3 * (1 / 9))
+
+    def test_boundary_respect_informative_crossing(self):
+        # (4, 5) crosses the boundary after row 4 and could have avoided it (1 place in 9).
+        result = g.boundary_respect([(4, 5), (0, 9)], 10, frozenset({4}))
+        self.assertEqual((result["observed"], result["informativeObserved"]), (2, 1))
+        self.assertAlmostEqual(result["informativeExpected"], 1 / 9)
 
     def test_null_pair_crossing(self):
         # Equal lengths 2: offsets -1, 0, +1 overlap; only 0 nests. Crossing = 2/3.
@@ -192,6 +243,10 @@ class Statistics(unittest.TestCase):
         self.assertIsNone(g.kappa_2x2(7, 0, 0, 0))
         self.assertIsNone(g.kappa_2x2(0, 0, 0, 0))
 
+    def test_bootstrap_with_no_draws_is_unmeasured(self):
+        self.assertIsNone(g.participant_bootstrap(["a", "b"], lambda d: 1.0, 0, 0))
+        self.assertIsNone(g.participant_bootstrap(["a", "b"], lambda d: None, 10, 0))
+
     def test_percentile(self):
         self.assertEqual(g.percentile([1, 2, 3, 4, 5], 50), 3)
         self.assertAlmostEqual(g.percentile([0, 10], 25), 2.5)
@@ -205,6 +260,35 @@ class Statistics(unittest.TestCase):
         self.assertIsNone(
             g.participant_bootstrap(["a", "b"], lambda draw: None, reps=10, seed=1)
         )
+
+    def test_participant_bootstrap_resamples(self):
+        # Two participants. A draw is aa, ab, ba or bb, so the share of "a" in it is 1, 0.5,
+        # 0.5 or 0, each draw a quarter of the time. Over 400 draws both ends are reached.
+        result = g.participant_bootstrap(
+            ["a", "b"], lambda draw: draw.count("a") / len(draw), reps=400, seed=1
+        )
+        self.assertEqual(
+            (result["lo"], result["hi"], result["usable"]), (0.0, 1.0, 400)
+        )
+
+    def test_halves_of_an_even_group(self):
+        halves = g._halves(list("abcd"), 200, random.Random(0))
+        # Three ways to split four into two pairs, each listed once, from the side holding a.
+        self.assertEqual(halves, [("a", "b"), ("a", "c"), ("a", "d")])
+
+    def test_halves_of_an_odd_group(self):
+        halves = g._halves(list("abcde"), 200, random.Random(0))
+        # The smaller half has two of five: 10 distinct pairs, none a mirror of another.
+        self.assertEqual(len(halves), 10)
+        self.assertEqual(len(set(halves)), 10)
+        self.assertTrue(all(len(h) == 2 for h in halves))
+
+    def test_halves_are_sampled_above_the_limit(self):
+        # Eight participants have 70 halves of four; with a limit of 20, 20 are drawn.
+        halves = g._halves(list("abcdefgh"), 20, random.Random(0))
+        self.assertEqual(len(halves), 20)
+        self.assertTrue(all(len(set(h)) == 4 for h in halves))
+        self.assertGreater(len(set(halves)), 10)
 
 
 class TreeContent(unittest.TestCase):

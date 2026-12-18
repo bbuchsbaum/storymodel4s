@@ -9,6 +9,7 @@ Participant b: rows (0,1,2,3), (4,5), and (6,9), the last with a gap inside its 
 
 import unittest
 
+import granularity as g
 import measures as m
 
 FILM = m.Film("f", 10, (0, 0, 0, 0, 0, 1, 1, 1, 1, 1), 100.0)
@@ -111,6 +112,57 @@ class Length(unittest.TestCase):
         )
 
 
+class LengthSlopes(unittest.TestCase):
+    # One participant. Films x, y, z have 10, 100 and 1000 rows and last 3, 24 and 192
+    # seconds. The participant covers 4, 16 and 64 rows of them in 2, 4 and 8 units.
+    SIZES = (("x", 10, 3.0, 2, 2), ("y", 100, 24.0, 4, 4), ("z", 1000, 192.0, 8, 8))
+
+    def cell(self):
+        films = {n: m.Film(n, rows, None, sec) for n, rows, sec, _, _ in self.SIZES}
+        units = [
+            m.Unit("a", "s", i, n, tuple(range(i * width, (i + 1) * width)))
+            for n, _, _, count, width in self.SIZES
+            for i in range(count)
+        ]
+        return films, units
+
+    def test_three_slopes(self):
+        r = m.measure_length(*self.cell())
+        # Units double while rows covered quadruple: log 2 / log 4.
+        self.assertAlmostEqual(r["slopeUnitsOnRowsCovered"], 0.5)
+        # Units double while film rows grow tenfold: log 2 / log 10.
+        self.assertAlmostEqual(r["slopeUnitsOnFilmRows"], 0.30103, places=5)
+        # Units double while seconds grow eightfold: log 2 / log 8.
+        self.assertAlmostEqual(r["slopeUnitsOnDuration"], 1 / 3)
+        self.assertIsNone(r["slopeReason"])
+
+    def test_tree_units_come_from_rows_covered(self):
+        r = m.measure_length(*self.cell())
+        # The tree is asked about the rows a participant covered, not the film's rows:
+        # 4 covered rows of film x, where the film itself has 10.
+        self.assertAlmostEqual(
+            r["films"]["x"]["treeMeanUnits"], g.tree_recall_length(4, 4, 4)
+        )
+        self.assertGreater(
+            g.tree_recall_length(4, 4, 10) - g.tree_recall_length(4, 4, 4), 1.0
+        )
+        self.assertAlmostEqual(
+            r["films"]["z"]["treeMeanUnits"], g.tree_recall_length(4, 4, 64)
+        )
+
+    def test_no_slope_under_three_films(self):
+        films, units = self.cell()
+        r = m.measure_length(films, [u for u in units if u.film != "z"])
+        self.assertIsNone(r["slopeUnitsOnRowsCovered"])
+        self.assertIsNone(r["slopeUnitsOnFilmRows"])
+        self.assertIn("fewer than three films", r["slopeReason"])
+
+    def test_no_duration_slope_without_durations(self):
+        films, units = self.cell()
+        films["y"] = m.Film("y", 100, None, None)
+        self.assertIsNone(m.measure_length(films, units)["slopeUnitsOnDuration"])
+
+
 class Extent(unittest.TestCase):
     def test_distribution_and_gaps(self):
         r = m.measure_extent(FILMS, UNITS)
@@ -170,6 +222,34 @@ class Boundaries(unittest.TestCase):
         # Null: length 2 -> 1/9 (twice); length 3 -> 2/8; length 4 -> 3/7 (twice).
         self.assertAlmostEqual(r["expected"], 2 / 9 + 2 / 8 + 6 / 7)
         self.assertAlmostEqual(r["observedOverExpected"], 1 / (2 / 9 + 2 / 8 + 6 / 7))
+        # Every span here could go either way, so the informative ratio is the same.
+        self.assertAlmostEqual(
+            r["informativeObservedOverExpected"], 1 / (2 / 9 + 2 / 8 + 6 / 7)
+        )
+
+    def test_must_cross_spans_leave_the_informative_ratio(self):
+        units = [
+            m.Unit("a", "s", 0, "f", (4, 5)),
+            m.Unit("a", "s", 1, "f", tuple(range(10))),
+            m.Unit("b", "s", 0, "f", (0, 1)),
+        ]
+        r = m.measure_boundaries(FILMS, units, reps=20, seed=1)
+        # Three spans, one of which must cross. All: 2 crossings over 1/9 + 1 + 1/9.
+        self.assertAlmostEqual(r["observedOverExpected"], 2 / (2 / 9 + 1))
+        # Without it: 1 crossing over 2/9.
+        self.assertAlmostEqual(r["informativeObservedOverExpected"], 4.5)
+
+    def test_interval_follows_the_draw(self):
+        # Participant a's three spans all cross the boundary; b's three never do. A span of
+        # two rows crosses it from 1 of 9 places. A draw of a twice gives 6 / (6 / 9) = 9, of
+        # b twice gives 0, and of one each gives 4.5.
+        units = [m.Unit("a", "s", i, "f", (4, 5)) for i in range(3)] + [
+            m.Unit("b", "s", i, "f", (0, 1)) for i in range(3)
+        ]
+        r = m.measure_boundaries(FILMS, units, reps=400, seed=1)
+        self.assertAlmostEqual(r["observedOverExpected"], 4.5)
+        self.assertAlmostEqual(r["participantBootstrap"]["lo"], 0.0)
+        self.assertAlmostEqual(r["participantBootstrap"]["hi"], 9.0)
 
     def test_scene_grain_is_not_measurable(self):
         films = {"f": m.Film("f", 10, None, None)}
@@ -191,11 +271,68 @@ class Tree(unittest.TestCase):
         # Leaving out either of two participants leaves no pair.
         self.assertIsNone(r["crossing"]["leaveOneParticipantOut"])
 
+    def test_leave_one_out_with_three_participants(self):
+        units = [
+            m.Unit("a", "s", 0, "f", (0, 1, 2, 3)),
+            m.Unit("b", "s", 0, "f", (2, 3, 4, 5)),
+            m.Unit("c", "s", 0, "f", (0, 1, 2, 3, 4, 5)),
+        ]
+        r = m.measure_tree(FILMS, units, reps=10, seed=1)
+        # a and b cross; c holds both. Null: lengths (4,4) -> 6/7; (4,6) -> 6/9, twice.
+        self.assertEqual((r["pairs"], r["nested"]), (3, 2))
+        self.assertAlmostEqual(
+            r["crossing"]["observedOverExpected"], 1 / (6 / 7 + 4 / 3)
+        )
+        # Without a or without b no pair crosses; without c the one pair left crosses.
+        loo = r["crossing"]["leaveOneParticipantOut"]
+        self.assertAlmostEqual(loo["min"], 0.0)
+        self.assertAlmostEqual(loo["max"], 7 / 6)
+
+    def test_crossing_under_free_placement(self):
+        # Two participants with one two-row span each in a film of three rows. Each span has
+        # two places. Two of the four joint placements put them on the same rows (nested) and
+        # two make them cross, and the null expects 2 / 3 of a crossing for such a pair. So
+        # the ratio is 0 or 1.5, each half the time.
+        films = {"f": m.Film("f", 3, None, None)}
+        units = [m.Unit("a", "s", 0, "f", (0, 1)), m.Unit("b", "s", 0, "f", (1, 2))]
+        null = m.measure_tree(films, units, reps=400, seed=1)["crossing"][
+            "placementNull"
+        ]
+        self.assertEqual((null["p025"], null["p975"], null["usable"]), (0.0, 1.5, 400))
+        self.assertAlmostEqual(null["mean"], 0.75, delta=0.15)
+
     def test_one_participant_is_not_measurable(self):
         r = m.measure_tree(
             FILMS, [u for u in UNITS if u.participant == "a"], reps=5, seed=1
         )
         self.assertFalse(r["measured"])
+
+
+class TreeReference(unittest.TestCase):
+    def test_tree_reference_is_boundary_blind_and_unshared(self):
+        # Six participants, one 120-row film with a scene boundary every 10 rows. Units drawn
+        # from independent random trees cross scene boundaries as often as placement predicts,
+        # cross one another as often as placement predicts, and share no boundary profile.
+        film = m.Film("f", 120, tuple(r // 10 for r in range(120)), None)
+        units = [m.Unit(p, "s", 0, "f", (0,)) for p in "abcdef"]
+        ref = m.tree_reference({"f": film}, units, sims=200, seed=7)
+        self.assertTrue(ref["measured"])
+        self.assertEqual(ref["boundaryObservedOverExpected"]["usable"], 200)
+        self.assertAlmostEqual(
+            ref["boundaryObservedOverExpected"]["mean"], 1.0, delta=0.05
+        )
+        self.assertAlmostEqual(ref["crossingOverExpected"]["mean"], 1.0, delta=0.05)
+        self.assertAlmostEqual(ref["splitHalfRho"]["mean"], 0.0, delta=0.05)
+
+    def test_tree_reference_without_scenes_or_draws(self):
+        film = m.Film("f", 30, None, None)
+        units = [m.Unit(p, "s", 0, "f", (0,)) for p in "ab"]
+        ref = m.tree_reference({"f": film}, units, sims=20, seed=1)
+        self.assertIsNone(ref["boundaryObservedOverExpected"])
+        self.assertIsNotNone(ref["crossingOverExpected"])
+        self.assertFalse(
+            m.tree_reference({"f": film}, units, sims=0, seed=1)["measured"]
+        )
 
 
 class All(unittest.TestCase):
