@@ -106,6 +106,37 @@ class Against(unittest.TestCase):
             reference["crossing"] / reference["expectedCrossing"],
         )
 
+    def test_identical(self):
+        others = n.Others([(0, 1), (2, 5), (2, 5), (2, 6), (1, 5)])
+        self.assertEqual(others.identical((2, 5)), 2)
+        self.assertEqual(others.identical((2, 4)), 0)
+        self.assertEqual(others.identical((0, 1)), 1)
+
+    def test_pair_kinds(self):
+        # Met from both sides: 4 nested of which 2 identical, 6 crossing. Halved: 1 identical,
+        # 1 properly nested, 3 crossing. Of the 8 non-identical meetings 6 cross.
+        self.assertEqual(
+            n.pair_kinds([4, 6, 0.0], 2, halve=True),
+            {
+                "identical": 1,
+                "properlyNested": 1,
+                "crossing": 3,
+                "crossingShareOfDifferent": 0.75,
+            },
+        )
+        self.assertEqual(
+            n.pair_kinds([4, 6, 0.0], 2, halve=False),
+            {
+                "identical": 2,
+                "properlyNested": 2,
+                "crossing": 6,
+                "crossingShareOfDifferent": 0.75,
+            },
+        )
+        self.assertIsNone(
+            n.pair_kinds([2, 0, 0.0], 2, halve=False)["crossingShareOfDifferent"]
+        )
+
     def test_ratio_halves_and_one_sided_does_not(self):
         self.assertEqual(
             n.ratio([4, 6, 5.0]),
@@ -322,6 +353,32 @@ class ViewStatistics(unittest.TestCase):
             stats["nodeShare"], {"fullyMeasured": 3, "nodes": 1, "share": 1 / 3}
         )
 
+    def test_pair_kinds_by_hand(self):
+        # PAIR: A's (4, 7) and B's (4, 7) are one span twice; the other two pairs cross.
+        stats = n.View(PAIR).statistics()
+        self.assertEqual(
+            stats["pairKinds"],
+            {
+                "identical": 1,
+                "properlyNested": 0,
+                "crossing": 2,
+                "crossingShareOfDifferent": 1.0,
+            },
+        )
+        self.assertEqual(stats["pairKindsByParticipant"]["A"]["identical"], 1)
+        self.assertEqual(stats["pairKindsByParticipant"]["B"]["crossing"], 2)
+        # A's (0, 5) against B's (1, 3), (0, 5) and (4, 8): inside, identical, crossing.
+        three = {"a": (10, {"A": [(0, 5)], "B": [(1, 3), (0, 5), (4, 8)]})}
+        self.assertEqual(
+            n.View(three).statistics()["pairKinds"],
+            {
+                "identical": 1,
+                "properlyNested": 1,
+                "crossing": 1,
+                "crossingShareOfDifferent": 0.5,
+            },
+        )
+
     def test_participants_weigh_equally_whatever_their_span_counts(self):
         # C has one span scored 1; D has three scored 0. The mean of means is 0.5, the mean
         # over spans would be 0.25.
@@ -431,6 +488,17 @@ class Reference(unittest.TestCase):
             self.assertEqual(ref["byParticipant"][person]["n2"]["mean"], 1.0)
         self.assertEqual(ref["pooledMean"]["n1"], 0.0)
         self.assertEqual(ref["pooledMean"]["n2"], 1.0)
+        # The one pair is identical in every draw, so no draw has a non-identical pair.
+        self.assertEqual(
+            ref["pooledMean"]["pairKinds"],
+            {
+                "identical": 1.0,
+                "properlyNested": 0.0,
+                "crossing": 0.0,
+                "crossingShareOfDifferent": None,
+            },
+        )
+        self.assertIsNone(ref["byParticipant"]["A"]["crossingShareOfDifferent"])
 
     def test_draws_come_from_the_moved_spans(self):
         # Twelve rows, A (0, 5) and B (3, 8), both six rows, seven starts each.
@@ -445,6 +513,13 @@ class Reference(unittest.TestCase):
         self.assertEqual(a["usable"], 3000)
         self.assertAlmostEqual(b["mean"], 5 / 6 * 1.1, delta=0.03)
         self.assertAlmostEqual(b["usable"] / 3000, 6 / 7, delta=0.03)
+        # A draw of A has a non-identical pair unless A lands on B (start 3): 6 of 7 draws,
+        # and that pair always crosses. For B it is starts 1..5: 5 of 7 draws.
+        a_share = ref["byParticipant"]["A"]["crossingShareOfDifferent"]
+        b_share = ref["byParticipant"]["B"]["crossingShareOfDifferent"]
+        self.assertEqual((a_share["mean"], b_share["mean"]), (1.0, 1.0))
+        self.assertAlmostEqual(a_share["usable"] / 3000, 6 / 7, delta=0.03)
+        self.assertAlmostEqual(b_share["usable"] / 3000, 5 / 7, delta=0.03)
         # The recorded spans cross, ratio 1.1, which is the largest value a draw can take.
         self.assertAlmostEqual(view.statistics()["n1"]["ratio"], 1.1)
         self.assertAlmostEqual(a["p975"], 1.1)
@@ -763,6 +838,38 @@ class Judged(unittest.TestCase):
         self.assertEqual(self.tree["rule"]["flat"]["n2Passes"], 6)
         self.assertEqual(self.tree["rule"]["flat"]["outcome"], "shown")
         self.assertEqual(self.tree["rule"]["flat"]["n1OverReferenceMean"], 0.0)
+
+    def test_the_crossing_test_on_non_identical_pairs(self):
+        tree = self.tree["rule"]["flat"]["afterFirstRun"]
+        apart = self.apart["rule"]["flat"]["afterFirstRun"]
+        self.assertEqual(tree["participantsBelowOnDifferentPairs"], 6)
+        self.assertEqual(sorted(tree["belowOnDifferentPairs"]), self.tree["participants"])
+        self.assertLessEqual(apart["participantsBelowOnDifferentPairs"], 1)
+
+    def test_different_pairs_by_hand(self):
+        # A's share 0.2 is below A's 2.5th percentile 0.3; B's 0.5 is not below 0.4; C has no
+        # non-identical pair.
+        observed = {
+            "pairKindsByParticipant": {
+                "A": {"crossingShareOfDifferent": 0.2},
+                "B": {"crossingShareOfDifferent": 0.5},
+                "C": {"crossingShareOfDifferent": None},
+            }
+        }
+        ref = {
+            "byParticipant": {
+                "A": {"crossingShareOfDifferent": {"p025": 0.3, "p975": 0.9}},
+                "B": {"crossingShareOfDifferent": {"p025": 0.4, "p975": 0.9}},
+                "C": {"crossingShareOfDifferent": {"p025": 0.4, "p975": 0.9}},
+            }
+        }
+        self.assertEqual(
+            n.different_pairs(observed, ref, ["A", "B", "C"]),
+            {
+                "belowOnDifferentPairs": {"A": True, "B": False, "C": None},
+                "participantsBelowOnDifferentPairs": 1,
+            },
+        )
 
     def test_separate_trees_are_not_shown(self):
         self.assertTrue(self.apart["measured"])

@@ -87,6 +87,10 @@ class Others:
         self.starts = [lo for lo, _ in self.spans]
         self.longest = max((hi - lo + 1 for lo, hi in self.spans), default=0)
 
+    def identical(self, span: Span) -> int:
+        """How many of the other spans are this very span."""
+        return bisect.bisect_right(self.spans, span) - bisect.bisect_left(self.spans, span)
+
     def against(self, span: Span) -> tuple[int, int, float]:
         """(nested, crossing, expected crossing) over the other spans that overlap ``span``.
 
@@ -111,6 +115,25 @@ class Others:
             theirs = other_hi - other_lo + 1
             expected += (2 * min(mine, theirs) - 2) / (mine + theirs - 1)
         return nested, crossing, expected
+
+
+def pair_kinds(tally: Sequence[float], identical: int, halve: bool) -> dict:
+    """Overlapping pairs split three ways. Added after the first run on the records.
+
+    A nested pair is either the same span twice or one span properly inside the other. Only
+    the second kind is more than a shared unit. ``crossingShareOfDifferent`` is the share of
+    crossing pairs among the pairs that are not identical; ``None`` when there is none.
+    ``halve`` when every pair was met from both participants.
+    """
+    nested, crossing, _ = tally
+    by = 2 if halve else 1
+    different = nested + crossing - identical
+    return {
+        "identical": identical // by,
+        "properlyNested": (nested - identical) // by,
+        "crossing": crossing // by,
+        "crossingShareOfDifferent": None if different == 0 else crossing / different,
+    }
 
 
 def ratio(tally: Sequence[float]) -> dict:
@@ -360,12 +383,16 @@ class View:
         part_score: dict[str, dict[str, list]] = {
             part: {p: [0.0, 0] for p in self.participants} for part in self.parts
         }
-        nodes = measured = entered = 0
+        nodes = measured = entered = same = 0
+        own_same: dict[str, int] = {p: 0 for p in self.participants}
         for (participant, part), cell in self.cells.items():
             mine = cell["spans"] if spans is None else spans[(participant, part)]
             for span in mine:
                 entered += 1
                 nested, crossing, expected = cell["others"].against(span)
+                alike = cell["others"].identical(span)
+                same += alike
+                own_same[participant] += alike
                 for tally in (total, own[participant], by_part[part]):
                     tally[0] += nested
                     tally[1] += crossing
@@ -392,6 +419,10 @@ class View:
                 "fullyMeasured": measured,
                 "nodes": nodes,
                 "share": None if measured == 0 else nodes / measured,
+            },
+            "pairKinds": pair_kinds(total, same, halve=True),
+            "pairKindsByParticipant": {
+                p: pair_kinds(own[p], own_same[p], halve=False) for p in self.participants
             },
         }
 
@@ -454,6 +485,10 @@ def reference(view: View, rule: str, reps: int, rng: random.Random) -> dict:
     n1: dict[str, list] = {p: [] for p in view.participants}
     n2: dict[str, list] = {p: [] for p in view.participants}
     pooled_n1, pooled_n2, share = [], [], []
+    different: dict[str, list] = {p: [] for p in view.participants}
+    kinds: dict[str, list] = {
+        k: [] for k in ("identical", "properlyNested", "crossing", "crossingShareOfDifferent")
+    }
     by_part: dict[str, list] = {part: [] for part in view.parts}
     n2_by_part: dict[str, list] = {part: [] for part in view.parts}
     for _ in range(reps):
@@ -461,6 +496,11 @@ def reference(view: View, rule: str, reps: int, rng: random.Random) -> dict:
         for p in view.participants:
             n1[p].append(stats["n1ByParticipant"][p]["ratio"])
             n2[p].append(stats["n2"]["byParticipant"][p])
+            different[p].append(
+                stats["pairKindsByParticipant"][p]["crossingShareOfDifferent"]
+            )
+        for kind, values in kinds.items():
+            values.append(stats["pairKinds"][kind])
         pooled_n1.append(stats["n1"]["ratio"])
         pooled_n2.append(stats["n2"]["mean"])
         share.append(stats["nodeShare"]["share"])
@@ -470,10 +510,15 @@ def reference(view: View, rule: str, reps: int, rng: random.Random) -> dict:
     return {
         "reps": reps,
         "byParticipant": {
-            p: {"n1": summary(n1[p], reps), "n2": summary(n2[p], reps)}
+            p: {
+                "n1": summary(n1[p], reps),
+                "n2": summary(n2[p], reps),
+                "crossingShareOfDifferent": summary(different[p], reps),
+            }
             for p in view.participants
         },
         "pooledMean": {
+            "pairKinds": {kind: _mean(values, reps) for kind, values in kinds.items()},
             "n1": _mean(pooled_n1, reps),
             "n2": _mean(pooled_n2, reps),
             "nodeShare": _mean(share, reps),
@@ -562,6 +607,25 @@ def participant_tests(observed: dict, ref: dict, participants: Sequence[str]) ->
     return tests
 
 
+def different_pairs(observed: dict, ref: dict, participants: Sequence[str]) -> dict:
+    """Added after the first run, without a verdict: the crossing test on non-identical pairs.
+
+    For each participant, is the share of crossing pairs among their non-identical overlapping
+    pairs below the 2.5th percentile of their own draws?
+    """
+    below = {
+        p: _below(
+            observed["pairKindsByParticipant"][p]["crossingShareOfDifferent"],
+            ref["byParticipant"][p]["crossingShareOfDifferent"],
+        )
+        for p in participants
+    }
+    return {
+        "belowOnDifferentPairs": below,
+        "participantsBelowOnDifferentPairs": sum(1 for v in below.values() if v),
+    }
+
+
 def judge(
     parts: Parts,
     scene_boundaries: Mapping[str, frozenset[int]] | None,
@@ -602,6 +666,7 @@ def judge(
             "referenceTooTight": tight,
             "outcome": settled(outcome(n1_passes, n2_passes), tight),
             "n1OverReferenceMean": _over(observed["n1"]["ratio"], ref["pooledMean"]["n1"]),
+            "afterFirstRun": different_pairs(observed, ref, view.participants),
         }
     return out
 
