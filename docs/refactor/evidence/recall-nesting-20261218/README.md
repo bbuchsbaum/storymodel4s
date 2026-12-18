@@ -120,8 +120,8 @@ pass it at 20 spans, against 5.6 for N1), and a "mixed" is weak evidence either 
 
 ## Results
 
-Nothing above this heading was changed after the first run. What it leaves unsaid, and one
-description in it that is too strong, are listed under "Notes on the fixed text" below.
+Nothing above this heading was changed after the first run. What it leaves unsaid, and two
+descriptions in it that need correcting, are listed under "Notes on the fixed text" below.
 
 ### Outcome
 
@@ -137,9 +137,9 @@ added after the first run and are exploratory.
   and free placement 1.00.
 - **Held-out boundary strength is above the flat reference for three of six.** N2 is 0.75
   against 0.69.
-- **An exact shared tree is excluded, and a nearly exact one is unlikely.** 217 pairs cross,
-  and a tree's nodes never do. A simulated shared tree with a quarter of its span edges off by
-  one segment is called shown in 19 of 20 datasets.
+- **An exact shared tree is excluded, and one with a quarter of its span edges off by a
+  segment is unlikely.** 217 pairs cross, and a tree's nodes never do. With a quarter of the
+  edges off, a simulated shared tree is called shown in 19 of 20 datasets.
 - **A noisier shared tree is not excluded.** With a third of the edges off, 2 of 20 datasets
   come out mixed. With about four in ten off, 12 of 20 do, as the records do.
 - **A flat profile is not excluded either.** The rule says mixed on 13 of the 60 flat
@@ -259,10 +259,11 @@ Built from the records' own 444 spans. The last two columns are means over the 2
 Added after the two reviews; no verdict. The fixed test has one noise level, so on its own it
 excludes a shared tree only at that level.
 
-A noise level is the chance that each edge of a span is moved one segment, either way. A move
-that would leave the part or bring a span under two segments is refused, and 36% of the spans
-are two segments long, so fewer edges move than are tried. The second column counts them, over
-17,760 edges a level.
+A noise level is the chance that a move of each edge of a span is tried, one segment either
+way. A move that would leave the part or bring a span under two segments is refused, and 36%
+of the spans are two segments long, so fewer edges move than are tried. The second column
+counts them. It is a separate count, on 20 trees of its own a level (17,760 edges), and is
+good to about 0.01.
 
 Each row is 20 simulated datasets judged with 100 draws; the pass and pair columns are means.
 
@@ -350,7 +351,7 @@ three statements.
    coding.
 2. **An exact shared tree is excluded**: 217 pairs cross. A simulated one with a quarter of
    its span edges displaced by a segment is called shown in 19 of 20 datasets, and with a
-   third displaced in 18 of 20, so a tree that close to exact is unlikely.
+   third displaced in 18 of 20, so a shared tree with that few edges displaced is unlikely.
 3. **Between a flat profile of popular edges and a shared tree with about four in ten of its
    edges displaced, the rule's outcome does not choose.** The pass counts lean toward the
    tree: it gives 5.9 and 4.3 participants passing, against 6 and 3 or 4 here, and no flat
@@ -411,7 +412,7 @@ The text above "Results" is left as it stood. These points say what the ticket a
 - **The tree that is excluded is the simulated kind.** One random binary tree a part, with
   each span moved to the nearest node of its length. Exact, it gives 190 identical pairs
   against 116 in the records. A shared tree whose members seldom pick the same node was not
-  simulated, and N2 would have less power against it.
+  simulated. N2 would probably have less power against it; that was not run.
 - **Counts of participants are good to about one**, as the other seeds show.
 - **Five outputs were added after the first run**: the pass counts in each control dataset,
   the split of pairs, the noise levels, the other seeds and the count of edges moved. What
