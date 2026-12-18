@@ -217,10 +217,13 @@ crossings by the number expected for spans of those lengths at a random offset.
 | FilmFestival, mapper | 3,122 | 0.45 | 0.88 | 0.85 to 0.89 | 0.99 (0.96 to 1.02) | 0.98 (0.94 to 1.02) |
 
 "Free placement" moves every span to a random place in its film. "Random tree" gives each
-participant an independent tree over the same film, which is what the model assumes. The
-observed ratio sits below both references: overlapping spans of different participants cross
-about a tenth less often than unrelated spans would. Put the other way, 70% and 55% of the
-overlapping pairs nest, where the same count of expected crossings gives 66% and 49%.
+participant an independent tree over the same film. That is what the model's random ensemble
+amounts to if each person's tree is taken as a separate draw from it. The paper does not claim
+that: it calls the ensemble a highly simplifying assumption, and says a tree depends on the
+narrative as well as on the person (page 3 of arXiv 2412.01806v3). The observed ratio sits
+below both references: overlapping spans of different participants cross about a tenth less
+often than unrelated spans would. Put the other way, 70% and 55% of the overlapping pairs
+nest, where the same count of expected crossings gives 66% and 49%.
 
 One tree shared by all participants would give a ratio of 0 if each span were a unit's whole
 extent. These spans are hulls of at most three cited rows, and two such hulls can cross even
