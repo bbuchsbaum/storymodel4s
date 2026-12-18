@@ -13,7 +13,7 @@ import random
 import statistics
 
 from common import TUNE, enter_work_dir, load_leaves
-from trees import parse_outline
+from trees import check_tree, parse_outline
 
 TOL = 15
 
@@ -29,12 +29,17 @@ def movie_pos(us, i):
     return b if b is not None else a
 
 
-def top_breaks(s, run):
+def top_breaks(s, run, n):
     t = parse_outline(f"indep/{s}{run}/tree.txt")
+    errs = check_tree(t, n)
+    if errs:
+        raise SystemExit(f"I{run} {s}: invalid tree {errs[:3]}")
     return [nd["e"] for nd in t[:-1]]
 
 
 def hit_rate(xs, ys, tol):
+    if not xs:
+        raise ValueError("no placeable breaks")
     return sum(any(abs(a - b) <= tol for b in ys) for a in xs) / len(xs)
 
 
@@ -47,7 +52,7 @@ def main():
         pos = {
             s: [
                 p
-                for p in (movie_pos(leaves[s], i) for i in top_breaks(s, run))
+                for p in (movie_pos(leaves[s], i) for i in top_breaks(s, run, len(leaves[s])))
                 if p is not None
             ]
             for s in TUNE
@@ -57,7 +62,8 @@ def main():
                 if sa == sb:
                     continue
                 obs.append(hit_rate(pos[sa], pos[sb], TOL))
-                nb, n = len(top_breaks(sb, run)), len(leaves[sb])
+                n = len(leaves[sb])
+                nb = len(top_breaks(sb, run, n))
                 draws = []
                 for _ in range(100):
                     rand = [

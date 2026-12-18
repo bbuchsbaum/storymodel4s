@@ -68,6 +68,20 @@ class Parsing(unittest.TestCase):
             top[0]["c"][1]["s"] = 4  # child gap inside the first part
             self.assertTrue(t.check_tree(top, 6))
 
+    def test_an_outline_that_parses_to_nothing_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "tree.txt")
+            with open(p, "w") as f:
+                f.write("1\u201312 | en dash, not a hyphen\n")
+            top = t.parse_outline(p)
+            self.assertEqual(top, [])
+            self.assertTrue(t.check_tree(top, 12))
+            self.assertEqual(t.check_tree(top, 12, allow_flat=True), [])
+
+    def test_an_empty_node_is_rejected(self):
+        top = [{"s": 1, "e": 3, "c": []}, {"s": 4, "e": 3, "c": []}, {"s": 4, "e": 6, "c": []}]
+        self.assertTrue(t.check_tree(top, 6))
+
 
 class LabelsToTree(unittest.TestCase):
     def test_pooled_tree_shape(self):
@@ -96,7 +110,19 @@ class Distances(unittest.TestCase):
         self.assertEqual(t.dist(anc, 2, 3, 6), 3)  # A
         self.assertEqual(t.dist(anc, 3, 4, 6), 6)  # root
         self.assertEqual(t.dist(anc, 4, 6, 6), 3)  # B
-        self.assertEqual(t.boundary_profile(top, 6), [2, 3, 6, 3, 3])
+        # inside a leaf group no node separates neighbours: strength 1, below every real break
+        self.assertEqual(t.boundary_profile(top, 6), [1, 3, 6, 1, 1])
+
+    def test_a_large_flat_group_does_not_outrank_real_breaks(self):
+        # A1 1-3 | A2 4-6 | B1 7-30: the real breaks are after 3 (inside A) and 6 (top level)
+        top = t.labels_to_tree([(1, 3, "A1"), (4, 6, "A2"), (7, 30, "B1")])
+        prof = t.boundary_profile(top, 30)
+        self.assertEqual(prof[2], 6)
+        self.assertEqual(prof[5], 30)
+        self.assertEqual(sorted(set(prof[i] for i in range(29) if i not in (2, 5))), [1])
+
+    def test_a_flat_tree_has_no_breaks(self):
+        self.assertEqual(t.boundary_profile([], 4), [1, 1, 1])
 
     def test_all_pairs_caps_and_is_deterministic(self):
         self.assertEqual(len(t.all_pairs(10)), 45)
@@ -108,7 +134,7 @@ class Distances(unittest.TestCase):
         for n in [2, 3, 7, 40, 200]:
             for _ in range(20):
                 top = t.random_tree(n, rng=rng)
-                self.assertEqual(t.check_tree(top, n), [], n)
+                self.assertEqual(t.check_tree(top, n, allow_flat=True), [], n)
 
 
 class Agreement(unittest.TestCase):
@@ -139,9 +165,15 @@ class Agreement(unittest.TestCase):
 class Matched(unittest.TestCase):
     def test_strongest_boundaries_first(self):
         top = t.labels_to_tree(RUNS)
-        self.assertEqual(matched.ranked_boundaries(top, 6)[0], 3)
+        self.assertEqual(matched.ranked_boundaries(top, 6)[:2], [3, 2])
         self.assertEqual(matched.top_level_count(top), 1)
         self.assertEqual(matched.run_count(top), 2)  # A1|A2 and A|B
+
+    def test_episode_k_picks_the_leaf_group_breaks(self):
+        top = t.labels_to_tree([(1, 3, "A1"), (4, 6, "A2"), (7, 30, "B1")])
+        k = matched.run_count(top)
+        self.assertEqual(k, 2)
+        self.assertEqual(sorted(matched.ranked_boundaries(top, 30)[:k]), [3, 6])
 
     def test_f1_with_tolerance(self):
         self.assertEqual(matched.f1([10, 20], [11, 30]), 0.5)

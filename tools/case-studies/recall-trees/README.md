@@ -28,8 +28,8 @@ Results and limits are in the
 A pooled tree is root > act runs > episode runs > utterances. A bare act code is a summary
 utterance attached to the act node. Because the scaffold is shared, a node means the same story
 stretch for every person. That shared identity is why the scaffold is kept: it serves as a
-coordinate system for per-person node recall and compression. It does not make trees more
-reliable (see the evidence README).
+coordinate system for per-person node recall and compression. This run gave no evidence that
+it makes trees more reliable (see the evidence README).
 
 ## Files
 
@@ -39,7 +39,7 @@ reliable (see the evidence README).
 | `trees.py` | parsing, coverage checks, labels to tree, distances, random trees |
 | `arms.py` | loads the four arms; reports and drops any tree failing coverage |
 | `compare.py` | agreement with nulls, movie validity, shapes, label ARI: `results.json` |
-| `matched.py` | top-k boundary F1 at P1's granularity: `matched.json` |
+| `matched.py` | top-k break F1 at P1's granularity: `matched.json` |
 | `shared.py` | do isolated trees break at the same film points across people? |
 | `validity.py` | a scaffold's codes against the human movie spans |
 | `receipt.py` | numbers-and-hashes receipt for `docs/refactor/evidence/` |

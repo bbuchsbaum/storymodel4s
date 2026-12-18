@@ -4,8 +4,9 @@ Run: python3 tools/case-studies/recall-trees/matched.py
 
 Why: the arms cut recall at different granularities, so a rank correlation alone can mix
 "disagree" with "cut more finely". Here each tree contributes its k strongest boundaries, with
-k set by P1 for that participant (its act boundaries, or its leaf-group boundaries), and two
-trees are scored by F1 with a tolerance of one utterance. Null: k boundaries at random.
+k set by P1 for that participant (its top-level run breaks, or its leaf-group breaks), and two
+trees are scored by F1 with a tolerance of one utterance; the tolerant match may pair one break
+with two neighbours. Null: k boundaries at random.
 Tuning participants only.
 """
 

@@ -97,7 +97,13 @@ def parse_outline(path):
     return stack[0][1]["c"]
 
 
-def check_tree(top, n):
+def check_tree(top, n, allow_flat=False):
+    """Coverage errors of a tree over 1..n; empty means valid.
+
+    An empty top level is a flat tree (every utterance a child of the root). It is valid only
+    with allow_flat: random_tree can return one, but a coder's outline that parses to nothing
+    has failed to parse.
+    """
     errs = []
 
     def chk(nodes, s, e, path):
@@ -105,14 +111,18 @@ def check_tree(top, n):
         for nd in nodes:
             if nd["s"] != pos:
                 errs.append(f'{path}: expected {pos}, got {nd["s"]}-{nd["e"]}')
+            if nd["e"] < nd["s"]:
+                errs.append(f'{path}: empty node {nd["s"]}-{nd["e"]}')
             pos = nd["e"] + 1
             if nd["c"]:
                 chk(nd["c"], nd["s"], nd["e"], f'{path}/{nd["s"]}-{nd["e"]}')
         if pos != e + 1:
             errs.append(f"{path}: children end at {pos - 1}, parent ends {e}")
 
-    if top:  # an empty top level is a flat tree: every utterance a child of the root
+    if top:
         chk(top, 1, n, "root")
+    elif not allow_flat:
+        errs.append("root: no nodes (outline did not parse?)")
     return errs
 
 
@@ -166,8 +176,29 @@ def dist(anc, i, j, n):
 
 
 def boundary_profile(top, n):
+    """Strength of the break after each utterance i (1..n-1).
+
+    A break between two children of a node scores that node's size, so a break at the top level
+    scores n. Two neighbours inside one leaf group are not separated by any node and score 1,
+    below every real break; scoring them by the group's size would rank a non-break inside a
+    large flat group above a real break inside a smaller node.
+    """
     anc = lca_size_matrix(top, n)
-    return [dist(anc, i, i + 1, n) for i in range(1, n)]
+    leaf_groups = set()
+
+    def walk(nodes):
+        for nd in nodes:
+            if nd["c"]:
+                walk(nd["c"])
+            else:
+                leaf_groups.add((nd["s"], nd["e"]))
+
+    walk(top)
+    out = []
+    for i in range(1, n):
+        lca = next(((s, e) for s, e in anc[i] if s <= i + 1 <= e), None)
+        out.append(1 if (lca in leaf_groups or (lca is None and not top)) else dist(anc, i, i + 1, n))
+    return out
 
 
 def pair_dists(top, n, pairs):

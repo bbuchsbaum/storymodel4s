@@ -13,10 +13,12 @@ Can a hierarchical tree over a spoken recall be constructed reliably? Does pooli
 
 ## Answer
 
-- **Yes, trees can be built reliably, at least LLM to LLM.** Two independent constructions of
-  the same recall agree well above a shape-preserving null, by both methods.
-- **Pooling did not make trees more reliable.** Two independent agglomerative trees of one recall
-  agreed slightly more with each other than the two independent pooled codings did.
+- **Two independent constructions of the same recall agree well above a shape-preserving
+  null, by both methods.** This is agreement between instances of one LLM, on six recalls for
+  the isolated method. It is not human reliability.
+- **No evidence that pooling helps reliability here.** Two independent agglomerative trees of
+  one recall agreed somewhat more with each other than the two independent pooled codings did.
+  The arms also differ in format, depth and blinding (see Limits), so this is not a clean test.
 - **Pooling buys shared node identity.** Under a pooled scaffold, node A3 or E2 means the same
   story stretch for every person. Per-person node recall and compression can then be compared
   across people.
@@ -35,28 +37,32 @@ The pooled scaffolds have these sizes:
 
 Every label set and tree passed the coverage checks.
 
-**Agreement.** "Boundary rho" is the Spearman correlation of tree distance between neighbouring
-utterances. "Pair-distance rho" is the same over all utterance pairs. Each null cyclically
-relabels the second tree's leaves, which keeps its shape and breaks its alignment.
+**Agreement.** "Boundary rho" is the Spearman correlation of break strength between neighbouring
+utterances. A break between two children of a node scores the node's size; neighbours inside
+one leaf group are not separated and score 1. "Pair-distance rho" correlates the size of the
+smallest common node over all utterance pairs. Each null cyclically relabels the second tree's
+leaves, which keeps its shape and breaks its alignment.
 
 | Pair | Participants | Boundary rho, mean (range) | Null | Pair-distance rho | Null |
 |---|---|---|---|---|---|
-| P1 ~ P2 | 17 | 0.66 (0.50–0.83) | 0.00 | 0.85 | 0.51 |
-| P1 ~ P2 | tuning 6 | 0.69 (0.50–0.81) | 0.00 | 0.87 | 0.51 |
-| Ia ~ Ib | tuning 6 | 0.74 (0.61–0.90) | −0.02 | 0.90 | 0.52 |
-| P1 ~ Ia / Ib | tuning 6 | 0.46 / 0.43 | ≈0 | 0.78 / 0.75 | ≈0.51 |
-| P2 ~ Ia / Ib | tuning 6 | 0.47 / 0.46 | ≈0 | 0.83 / 0.78 | ≈0.51 |
+| P1 ~ P2 | 17 | 0.73 (0.61–0.85) | −0.01 | 0.85 | 0.51 |
+| P1 ~ P2 | tuning 6 | 0.73 (0.61–0.82) | −0.01 | 0.87 | 0.51 |
+| Ia ~ Ib | tuning 6 | 0.82 (0.75–0.94) | −0.02 | 0.90 | 0.52 |
+| P1 ~ Ia / Ib | tuning 6 | 0.56 / 0.58 | ≈0 | 0.78 / 0.75 | ≈0.51 |
+| P2 ~ Ia / Ib | tuning 6 | 0.57 / 0.61 | ≈0 | 0.83 / 0.78 | ≈0.51 |
 
 **Granularity-matched boundary F1** (tuning 6). Each tree contributes its k strongest
-boundaries, with k set by P1's act or episode count for that participant. A match tolerates
-one utterance of offset.
+breaks, with k set by P1 for that participant: its number of top-level runs ("acts"; an act
+interrupted by other speech counts again) or of leaf groups ("episodes"). A match tolerates one
+utterance of offset. The null draws k breaks at random against the first tree, so pairs that
+share a first tree share a null.
 
 | Pair | Acts F1 (null) | Episodes F1 (null) |
 |---|---|---|
-| P1 ~ P2 | 0.73 (0.18) | 0.80 (0.50) |
-| Ia ~ Ib | 0.80 (0.20) | 0.88 (0.53) |
-| P1 ~ Ia / Ib | 0.60 / 0.53 (0.18) | 0.74 / 0.75 (0.50) |
-| P2 ~ Ia / Ib | 0.67 / 0.66 (0.18) | 0.69 / 0.70 (0.47) |
+| P1 ~ P2 | 0.73 (0.18) | 0.83 (0.51) |
+| Ia ~ Ib | 0.80 (0.20) | 0.89 (0.54) |
+| P1 ~ Ia / Ib | 0.60 / 0.53 (0.18) | 0.78 / 0.79 (0.51) |
+| P2 ~ Ia / Ib | 0.67 / 0.66 (0.18) | 0.76 / 0.73 (0.50) |
 
 **Other measures.**
 
@@ -85,6 +91,11 @@ one utterance of offset.
   pooling and isolation rests on six recalls.
 - **The pooled and isolated arms differ in more than pooling.** They also differ in format
   (labels versus outline), depth and granularity. The matched F1 controls for granularity only.
+- **Pair distance is the size of the smallest common node.** Two utterances inside one large
+  flat group are therefore "farther apart" than two in different episodes of a small act. The
+  pair-distance column and movie validity inherit this; the boundary measure does not.
+- **The validity.py and shared.py numbers are printed, not stored in the receipt.** They come
+  from running those scripts at this commit on the hashed files.
 - **No human tree exists to validate against.** "Movie validity" checks only that tree distance
   tracks film distance, which any reasonable segmentation would do.
 - **Exposure.** All 17 participants were coded, the checking and reserved sides included. By
