@@ -129,19 +129,19 @@ description in it that is too strong, are listed under "Notes on the fixed text"
 By the rule that is neither "shown" nor "not shown", and no claim about nesting is made either
 way.
 
-What was measured, as description. The last four points rest on outputs added after the first
-run and are exploratory.
+What was measured, and what the simulated datasets allow. The last four points rest on outputs
+added after the first run and are exploratory.
 
 - **Crossings are fewer than the flat reference gives, for all six participants.** Coded spans
   of different participants cross at 0.46 of the chance rate. The flat reference gives 0.67
   and free placement 1.00.
 - **Held-out boundary strength is above the flat reference for three of six.** N2 is 0.75
   against 0.69.
-- **An exact or nearly exact shared tree is excluded.** The rule calls a shared tree shown in
-  20 of 20 simulated datasets, and in 19 of 20 with three in ten span edges off by one
-  segment.
-- **A noisier shared tree is not excluded.** With four in ten edges off, 2 of 20 datasets come
-  out mixed. With half of them off, 12 of 20 do, as the records do.
+- **An exact shared tree is excluded, and a nearly exact one is unlikely.** 217 pairs cross,
+  and a tree's nodes never do. A simulated shared tree with a quarter of its span edges off by
+  one segment is called shown in 19 of 20 datasets.
+- **A noisier shared tree is not excluded.** With a third of the edges off, 2 of 20 datasets
+  come out mixed. With about four in ten off, 12 of 20 do, as the records do.
 - **A flat profile is not excluded either.** The rule says mixed on 13 of the 60 flat
   datasets. In none of them do more than 2 participants pass a measure, against 6 and 3 here.
 - **Neither simulated account matches the records.** The records hold 116 identical pairs of
@@ -158,19 +158,21 @@ run and are exploratory.
 | `de13063aa` | Adds one output: how many participants passed in each simulated control dataset. |
 | `5f3a3acfe` | Adds a second: overlapping pairs split into identical spans, one span properly inside another, and crossing. |
 | `61c161853` | After a cold review of `5fc1eb06a`: the shared-tree control at four more noise levels, and the rule with ten other seeds. It also stops rounding down halved pair counts in a reference's draws. |
+| `6c142d2c9` | After a second review, of `83c05d2f1`: counts the span edges each noise level really moves. |
 
-The last three runs add outputs after the first, with its outcome in view. No measure,
+The last four runs add outputs after the first, with its outcome in view. No measure,
 reference, control, threshold or rule changed, and no added output enters the rule. All 833
 values of the first run come back unchanged in every later run, apart from the commit id.
 Between the third and fourth runs the only other values that change are the 18 mean pair
-counts of the references, by about a quarter of a pair each.
+counts of the references, by about a quarter of a pair each. The fifth run changes no earlier
+value.
 
 File times cannot show that no earlier run was made. None was: before the fixing commit the
 code had been run on invented spans only (`nesting_design_check.py`). That rests on the working
 session's own account.
 
-`receipt.json` is the fourth run's `results.json`, byte for byte. It names the commit, the six
-participants, and the SHA-256 of the two files read. The directory's 222 unit tests run with
+`receipt.json` is the fifth run's `results.json`, byte for byte. It names the commit, the six
+participants, and the SHA-256 of the two files read. The directory's 224 unit tests run with
 `bash tools/ci/python-tool-tests.sh tools/case-studies/recall-granularity`; the hosted check
 does not run them.
 
@@ -244,9 +246,9 @@ Built from the records' own 444 spans. The last two columns are means over the 2
 | edges | 0 | 4 | 16 | at most 2 | at most 1 | 0.86 | 0.63 |
 | tree-edges | 0 | 8 | 12 | at most 2 | at most 2 | 0.79 | 0.67 |
 
-- **The rule has the power at the fixed noise level.** It finds a shared tree, and one with a
-  fifth of its edges off by one segment, every time at this size. So the records are not a
-  shared tree with that little noise.
+- **The rule has the power at the fixed noise level.** It finds a shared tree, and one with
+  about a sixth of its edges off by one segment, every time at this size. So the records are
+  not a shared tree with that little noise.
 - **The rule does not fire on shared edges.** It returns Shown on none of the 60 flat
   datasets, so a "shown" would have been reliable.
 - **A "mixed" is common without any nesting**: 13 of the 60 flat datasets. The pass counts in
@@ -254,24 +256,31 @@ Built from the records' own 444 spans. The last two columns are means over the 2
 
 ### A shared tree with more noise
 
-Added after the review; no verdict. The fixed test has one noise level, so on its own it
-excludes a shared tree only at that level. Each row is 20 simulated datasets judged with 100
-draws; the pass and pair columns are means.
+Added after the two reviews; no verdict. The fixed test has one noise level, so on its own it
+excludes a shared tree only at that level.
 
-| Share of edges moved one segment | Shown | Mixed | N1 | N2 | Passing N1 | Passing N2 | Identical pairs | Crossing pairs |
-|---|---|---|---|---|---|---|---|---|
-| 0 (the tree control) | 20 | 0 | 0.00 | 0.90 | 6.0 | 6.0 | 189.7 | 0.0 |
-| 0.2 (the noisy-tree control) | 20 | 0 | 0.29 | 0.79 | 6.0 | 5.95 | 110.4 | 129.8 |
-| 0.3 | 19 | 1 | 0.38 | 0.75 | 6.0 | 5.8 | 86.5 | 180.0 |
-| 0.4 | 18 | 2 | 0.47 | 0.71 | 6.0 | 5.4 | 70.2 | 229.3 |
-| 0.5 | 8 | 12 | 0.53 | 0.68 | 5.9 | 4.3 | 57.1 | 265.8 |
-| 0.7 | 3 | 17 | 0.61 | 0.64 | 5.9 | 3.0 | 45.2 | 313.4 |
-| The records | | mixed | 0.46 | 0.75 | 6 | 3 | 116 | 217 |
+A noise level is the chance that each edge of a span is moved one segment, either way. A move
+that would leave the part or bring a span under two segments is refused, and 36% of the spans
+are two segments long, so fewer edges move than are tried. The second column counts them, over
+17,760 edges a level.
 
-No level reproduces the records. Their crossing ratio is that of a tree with four in ten edges
-moved, their N2 that of three in ten, their count of identical pairs that of two in ten, and
-their three passes on N2 that of seven in ten. A participant passes N2 against the dataset's
-own flat reference, so the same N2 can pass in one dataset and fail in another.
+Each row is 20 simulated datasets judged with 100 draws; the pass and pair columns are means.
+
+| Chance a move is tried | Share of edges moved | Shown | Mixed | N1 | N2 | Passing N1 | Passing N2 | Identical pairs | Crossing pairs |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 (the tree control) | 0 | 20 | 0 | 0.00 | 0.90 | 6.0 | 6.0 | 189.7 | 0.0 |
+| 0.2 (the noisy-tree control) | 0.17 | 20 | 0 | 0.29 | 0.79 | 6.0 | 5.95 | 110.4 | 129.8 |
+| 0.3 | 0.25 | 19 | 1 | 0.38 | 0.75 | 6.0 | 5.8 | 86.5 | 180.0 |
+| 0.4 | 0.33 | 18 | 2 | 0.47 | 0.71 | 6.0 | 5.4 | 70.2 | 229.3 |
+| 0.5 | 0.42 | 8 | 12 | 0.53 | 0.68 | 5.9 | 4.3 | 57.1 | 265.8 |
+| 0.7 | 0.59 | 3 | 17 | 0.61 | 0.64 | 5.9 | 3.0 | 45.2 | 313.4 |
+| The records | | | mixed | 0.46 | 0.75 | 6 | 3 | 116 | 217 |
+
+No level reproduces the records. Their crossing ratio is that of a tree with a third of its
+edges moved, their N2 that of a quarter, and their count of identical pairs that of a sixth.
+Their three or four passes on N2 lie between the last two rows. A participant passes N2
+against the dataset's own flat reference, so the same N2 can pass in one dataset and fail in
+another.
 
 ### Other seeds
 
@@ -339,24 +348,32 @@ three statements.
    Free placement and separate random trees both give N1 near 1 and N2 near 0.5; the records
    give 0.46 and 0.75. Any structure in the film would do that, and so would any habit of
    coding.
-2. **An exact shared tree is excluded**, and so is one with up to three in ten span edges
-   displaced by a segment. At four in ten the rule still says shown in 18 of 20 datasets.
-3. **Between a flat profile of popular edges and a shared tree with about half its edges
-   displaced, this test does not choose.** Neither reproduces how many spans the records
-   share outright.
+2. **An exact shared tree is excluded**: 217 pairs cross. A simulated one with a quarter of
+   its span edges displaced by a segment is called shown in 19 of 20 datasets, and with a
+   third displaced in 18 of 20, so a tree that close to exact is unlikely.
+3. **Between a flat profile of popular edges and a shared tree with about four in ten of its
+   edges displaced, the rule's outcome does not choose.** The pass counts lean toward the
+   tree: it gives 5.9 and 4.3 participants passing, against 6 and 3 or 4 here, and no flat
+   dataset gives more than 2. Three things argue against leaning on that. Most of N2's excess
+   over the flat reference is spans that coincide exactly. The flat reference pools starts
+   and stops. And neither account reproduces how many spans the records share outright.
+
+Statements 2 and 3 rest on the noise levels added after the first run, and are exploratory.
 
 So a tree's content is not estimated here. What six people's coded spans do give is a graded
 profile of boundary strength. Halves of the participants agree on it at 0.41, and it separates
 the annotated scenes at 0.90 and 0.74. A tree read off that profile would be one way of drawing
-it, not a structure these records pick out over a flat segmentation with graded boundaries.
+it. It has not been shown to be a structure these records pick out over a flat segmentation
+with graded boundaries.
 
 **On the random tree model.** Its ensemble places boundaries at random, without reference to
-the narrative. Taken literally for six people and one film, that makes their spans unrelated,
-which they are not. The authors do not claim it. They call the ensemble a highly simplifying
-assumption for statistics over many people, and say a tree depends on the narrative as well as
-on the person (Zhong et al., arXiv 2412.01806v3, page 3). So this result is not evidence
-against the paper. The separate-trees control is also not the paper's construction: it is a
-uniform random binary tree, with each span moved to the nearest node of its length.
+the narrative. If each person's tree for one film is taken as a separate draw from it, their
+spans are unrelated, which they are not. The authors do not claim that. They call the ensemble
+a highly simplifying assumption about the trees that encode different narratives in the minds
+of different people, and say a tree depends on the narrative as well as on the person (Zhong
+et al., arXiv 2412.01806v3, page 3). So this result is not evidence against the paper. The
+separate-trees control is also not the paper's construction: it is a uniform random binary
+tree, with each span moved to the nearest node of its length.
 
 ### Notes on the fixed text
 
@@ -371,6 +388,9 @@ The text above "Results" is left as it stood. These points say what the ticket a
 - **Percentiles** are taken by linear interpolation over the draws.
 - **The controls table says the random tree model assumes a separate tree for each
   participant.** That is too strong; see the paragraph on the model above.
+- **Noise.** "With probability 0.2" is the chance that a move is tried. A move that would
+  leave the part or bring a span under two segments is refused, so about a sixth of the edges
+  move.
 
 ### Limits
 
@@ -385,13 +405,21 @@ The text above "Results" is left as it stood. These points say what the ticket a
   never cross, so sharing on the same side lowers N1 by itself. The review tried a reference
   that keeps the two sides apart: its mean N1 was 0.57, and three or four participants passed
   N1. With a median of three qualifying starts it is too tight to judge by this document's
-  own standard. So "fewer crossings than shared edges give" holds for the any-edge reading
-  only.
+  own standard. A control of the review's, with spans placed by start popularity times stop
+  popularity, did not fire the rule: 17 not shown, 3 mixed, at most 2 passing. So "fewer
+  crossings than shared edges give" holds for the any-edge reading only.
+- **The tree that is excluded is the simulated kind.** One random binary tree a part, with
+  each span moved to the nearest node of its length. Exact, it gives 190 identical pairs
+  against 116 in the records. A shared tree whose members seldom pick the same node was not
+  simulated, and N2 would have less power against it.
 - **Counts of participants are good to about one**, as the other seeds show.
-- **Four outputs were added after the first run**: the pass counts in each control dataset,
-  the split of pairs, the noise levels and the other seeds. What rests on them is exploratory.
-- **Two numbers come from the review's own code and are not in the receipt**: N2 with
-  identical spans set aside, and the reference that keeps starts and stops apart.
+- **Five outputs were added after the first run**: the pass counts in each control dataset,
+  the split of pairs, the noise levels, the other seeds and the count of edges moved. What
+  rests on them is exploratory.
+- **Three numbers come from the review's own code and are not in the receipt**: N2 with
+  identical spans set aside, the reference that keeps starts and stops apart, and the control
+  placed by start and stop popularity. The review's scripts are kept outside the repository,
+  under the data root at `study/recall-nesting/review-scripts-20261218/`.
 - **The test's own limits**, stated above before the run. They are why a single participant's
   pass is weak and why the rule counts participants.
 - **One strength estimate.** Other choices were not tried.

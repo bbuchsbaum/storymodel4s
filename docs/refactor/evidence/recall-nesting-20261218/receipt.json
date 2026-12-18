@@ -860,6 +860,33 @@
   },
   "recallTypes": {
    "afterReview": {
+    "edgesMoved": {
+     "0.2": {
+      "edges": 17760,
+      "moved": 2934,
+      "share": 0.1652027027027027
+     },
+     "0.3": {
+      "edges": 17760,
+      "moved": 4426,
+      "share": 0.24921171171171172
+     },
+     "0.4": {
+      "edges": 17760,
+      "moved": 5878,
+      "share": 0.33096846846846845
+     },
+     "0.5": {
+      "edges": 17760,
+      "moved": 7452,
+      "share": 0.4195945945945946
+     },
+     "0.7": {
+      "edges": 17760,
+      "moved": 10558,
+      "share": 0.594481981981982
+     }
+    },
     "noiseSweep": {
      "0.3": {
       "datasets": 20,
@@ -2527,7 +2554,7 @@
  },
  "commit": {
   "codeIsCommitted": true,
-  "head": "61c16185362a6e5777512ad1ef4b271469ab3164"
+  "head": "6c142d2c9c87d90607ef110334db8bfd36c37ef1"
  },
  "draws": {
   "controlDatasets": 20,
