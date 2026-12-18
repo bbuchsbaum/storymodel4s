@@ -137,6 +137,19 @@ class Against(unittest.TestCase):
             n.pair_kinds([2, 0, 0.0], 2, halve=False)["crossingShareOfDifferent"]
         )
 
+    def test_pair_kinds_halves_an_odd_count_exactly(self):
+        # A draw moves one participant at a time, so its counts need not be even: 3 nested of
+        # which 1 identical, and 2 crossing, are half a pair, one pair and one pair.
+        self.assertEqual(
+            n.pair_kinds([3, 2, 0.0], 1, halve=True),
+            {
+                "identical": 0.5,
+                "properlyNested": 1,
+                "crossing": 1,
+                "crossingShareOfDifferent": 0.5,
+            },
+        )
+
     def test_ratio_halves_and_one_sided_does_not(self):
         self.assertEqual(
             n.ratio([4, 6, 5.0]),
@@ -187,6 +200,10 @@ class Strength(unittest.TestCase):
     def test_a_span_counted_twice_counts_twice(self):
         # Two participants with the same span: boundary 0 has two ends of two, 3/4.
         self.assertEqual(n.strength([(1, 2), (1, 2)], 3), [3 / 4, 1 / 4])
+
+    def test_a_span_can_end_at_the_last_boundary(self):
+        # Three rows, boundaries 0 and 1. (0, 1) bridges boundary 0 and ends at boundary 1.
+        self.assertEqual(n.strength([(0, 1)], 3), [1 / 3, 2 / 3])
 
 
 class EdgeOverInterior(unittest.TestCase):
@@ -379,6 +396,24 @@ class ViewStatistics(unittest.TestCase):
             },
         )
 
+    def test_n2_by_part_by_hand(self):
+        # Part a, four rows: both hold the whole part, so each scores 1.
+        # Part b, six rows. B's (0, 1) and (2, 5) both end at boundary 1 and bridge 0 and 2:
+        # strengths 1/3, 3/4, 1/3. A's (1, 2) has edges 0 and 2 and boundary 1 inside: both
+        # edges are weaker, score 0. A's (1, 2) gives strengths 2/3, 1/3, 2/3 and nothing
+        # beyond. B's (0, 1): the part's start beats boundary 0, boundary 1 does not: 1/2.
+        # B's (2, 5): boundary 1 loses to boundary 2, the part's end beats it: 1/2.
+        two = {
+            "a": (4, {"A": [(0, 3)], "B": [(0, 3)]}),
+            "b": (6, {"A": [(1, 2)], "B": [(0, 1), (2, 5)]}),
+        }
+        stats = n.View(two).statistics()
+        self.assertEqual(stats["n2ByPart"]["a"]["mean"], 1.0)
+        self.assertEqual(stats["n2ByPart"]["b"]["byParticipant"], {"A": 0.0, "B": 0.5})
+        self.assertEqual(stats["n2ByPart"]["b"]["mean"], 0.25)
+        # Over both parts A has 1 and 0, B has 1, 1/2 and 1/2.
+        self.assertEqual(stats["n2"]["byParticipant"], {"A": 0.5, "B": 2 / 3})
+
     def test_participants_weigh_equally_whatever_their_span_counts(self):
         # C has one span scored 1; D has three scored 0. The mean of means is 0.5, the mean
         # over spans would be 0.25.
@@ -524,6 +559,26 @@ class Reference(unittest.TestCase):
         self.assertAlmostEqual(view.statistics()["n1"]["ratio"], 1.1)
         self.assertAlmostEqual(a["p975"], 1.1)
         self.assertEqual(a["p025"], 0.0)
+
+    def test_each_pooled_mean_is_the_mean_of_its_own_statistic(self):
+        view = n.View(invented(random.Random(21)), None, ("free",))
+        rng = random.Random(3)
+        draws = [view.statistics(view.moved("free", rng)) for _ in range(5)]
+        pooled = n.reference(view, "free", 5, random.Random(3))["pooledMean"]
+
+        def mean(pick):
+            return sum(pick(d) for d in draws) / 5
+
+        self.assertEqual(pooled["n1"], mean(lambda d: d["n1"]["ratio"]))
+        self.assertEqual(pooled["n2"], mean(lambda d: d["n2"]["mean"]))
+        self.assertEqual(pooled["nodeShare"], mean(lambda d: d["nodeShare"]["share"]))
+        for part in view.parts:
+            self.assertEqual(pooled["n1ByPart"][part], mean(lambda d: d["n1ByPart"][part]["ratio"]))
+            self.assertEqual(pooled["n2ByPart"][part], mean(lambda d: d["n2ByPart"][part]["mean"]))
+        # The five statistics differ, so a mean taken from the wrong one would show.
+        values = [pooled["n1"], pooled["n2"], pooled["nodeShare"]]
+        values += list(pooled["n1ByPart"].values()) + list(pooled["n2ByPart"].values())
+        self.assertEqual(len(set(values)), 7)
 
     def test_summary(self):
         values = [float(v) for v in range(101)]
@@ -726,6 +781,12 @@ class Trees(unittest.TestCase):
         self.assertEqual(seen, {(4, 8), (4, 10), (6, 8), (6, 10)})
         # In a two-row part every move leaves the part or empties the span.
         self.assertEqual(n.jitter((0, 1), 2, 1.0, random.Random(0)), (0, 1))
+
+    def test_jitter_never_leaves_a_span_of_one_row(self):
+        # Both edges of (3, 5) move. Moving both inward would leave row 4 alone, so that move
+        # is refused and the span stays; the other three moves are made.
+        moved = {n.jitter((3, 5), 20, 1.0, random.Random(k)) for k in range(40)}
+        self.assertEqual(moved, {(2, 4), (2, 6), (3, 5), (4, 6)})
 
     def test_spans_of_one_shared_tree_never_cross(self):
         base = invented(random.Random(21))
@@ -965,6 +1026,91 @@ class Judged(unittest.TestCase):
         self.assertLessEqual(max(apart["n1"] + apart["n2"]), 1)
         self.assertNotIn("shown", result["separate-trees"]["outcomes"])
         self.assertGreater(result["separate-trees"]["meanN1"], 0.7)
+        # N2 is near 1 on a shared tree and near 1/2 on separate ones, where N1 is 0 and 1.
+        self.assertGreater(result["tree"]["meanN2"], 0.9)
+        self.assertLess(abs(result["separate-trees"]["meanN2"] - 0.5), 0.1)
+        self.assertEqual(result["tree"]["meanPairKinds"]["crossing"], 0.0)
+        self.assertGreater(result["tree"]["meanPairKinds"]["identical"], 100)
+        self.assertGreater(
+            result["separate-trees"]["meanPairKinds"]["crossing"],
+            result["separate-trees"]["meanPairKinds"]["identical"],
+        )
+
+    def test_controls_are_the_named_datasets_judged_with_their_own_seeds(self):
+        mine = n.simulated(
+            lambda rng: n.control_dataset("noisy-tree", self.base, rng),
+            3,
+            40,
+            "c:control:noisy-tree",
+        )
+        self.assertEqual(n.controls(self.base, 3, 40, "c")["noisy-tree"], mine)
+        rng = random.Random("c:control:noisy-tree")
+        counts = []
+        for index in range(3):
+            data = n.control_dataset("noisy-tree", self.base, rng)
+            judged = n.judge(data, None, ("flat",), 40, f"c:control:noisy-tree:{index}")
+            counts.append(judged["rule"]["flat"]["n2Passes"])
+        self.assertEqual(mine["participantsPassing"]["n2"], counts)
+
+    def test_noise_sweep(self):
+        swept = n.noise_sweep(self.base, (0.0, 0.9), 3, 40, "c")
+        self.assertEqual(sorted(swept), ["0.0", "0.9"])
+        # Without noise it is the shared tree: nothing crosses and the rule says shown.
+        self.assertEqual(swept["0.0"]["outcomes"], {"shown": 3})
+        self.assertEqual(swept["0.0"]["meanN1"], 0.0)
+        # With nearly every edge moved, spans cross and fewer of them coincide.
+        self.assertGreater(swept["0.9"]["meanN1"], 0.4)
+        self.assertNotIn("shown", swept["0.9"]["outcomes"])
+        self.assertLess(
+            swept["0.9"]["meanPairKinds"]["identical"],
+            swept["0.0"]["meanPairKinds"]["identical"],
+        )
+        self.assertEqual(
+            swept["0.9"],
+            n.simulated(
+                lambda rng: n.tree_dataset(self.base, rng, shared=True, noise=0.9),
+                3,
+                40,
+                "c:noise:0.9",
+            ),
+        )
+
+    def test_other_seeds(self):
+        noisy = n.tree_dataset(self.base, random.Random(31), shared=True, noise=0.9)
+        again = n.other_seeds(noisy, None, ("flat",), 40, ["s0", "s4"])
+        self.assertEqual(sorted(again), ["s0", "s4"])
+        for seed, verdicts in again.items():
+            flat = n.judge(noisy, None, ("flat",), 40, seed)["rule"]["flat"]
+            self.assertEqual(
+                verdicts,
+                {
+                    "flat": {
+                        "n1Passes": flat["n1Passes"],
+                        "n2Passes": flat["n2Passes"],
+                        "outcome": flat["outcome"],
+                        "participantsBelowOnDifferentPairs": flat["afterFirstRun"][
+                            "participantsBelowOnDifferentPairs"
+                        ],
+                    }
+                },
+            )
+        # The two seeds give different counts on the same dataset, which is the point.
+        self.assertEqual((again["s0"]["flat"]["n1Passes"], again["s0"]["flat"]["n2Passes"]), (4, 1))
+        self.assertEqual((again["s4"]["flat"]["n1Passes"], again["s4"]["flat"]["n2Passes"]), (6, 2))
+        self.assertEqual(again["s0"]["flat"]["participantsBelowOnDifferentPairs"], 4)
+        self.assertEqual(again["s4"]["flat"]["participantsBelowOnDifferentPairs"], 5)
+        self.assertEqual(again["s0"]["flat"]["outcome"], "mixed")
+        exact = n.tree_dataset(self.base, random.Random(31), shared=True)
+        self.assertEqual(
+            n.other_seeds(exact, None, ("flat",), 40, ["a"])["a"]["flat"]["outcome"], "shown"
+        )
+
+    def test_other_seeds_on_an_unmeasurable_dataset(self):
+        thin = {
+            name: (rows, {p: spans[:2] for p, spans in by.items()})
+            for name, (rows, by) in self.base.items()
+        }
+        self.assertEqual(n.other_seeds(thin, None, ("flat",), 10, ["x"]), {"x": None})
 
 
 def judged(outcome="not shown", n2=0.6, flat_n2=0.5):
@@ -1207,6 +1353,22 @@ class Analysis(unittest.TestCase):
         self.assertNotIn("treeControlShownShare", self.plain["reading"])
         self.assertEqual(self.plain["result"], self.full["result"])
 
+    def test_checks_added_after_the_review(self):
+        later = self.full["afterReview"]
+        self.assertNotIn("afterReview", self.plain)
+        self.assertEqual(sorted(later["noiseSweep"]), ["0.3", "0.4", "0.5", "0.7"])
+        self.assertEqual(later["noiseSweep"]["0.5"]["datasets"], 2)
+        self.assertEqual(later["noiseSweep"]["0.5"]["reps"], 20)
+        self.assertEqual(list(later["otherSeeds"]), [f"5:again:{i}" for i in range(1, 11)])
+        scenes = {name: film.scene_boundaries() for name, film in self.films.items()}
+        self.assertEqual(
+            later["otherSeeds"]["5:again:3"],
+            n.other_seeds(self.parts, scenes, ("flat", "flat-scene"), 30, ["5:again:3"])[
+                "5:again:3"
+            ],
+        )
+        self.assertEqual(sorted(later["otherSeeds"]["5:again:3"]), ["flat", "flat-scene"])
+
     def test_scene_separation_uses_each_part_s_own_scenes(self):
         extra = self.full["withoutVerdict"]
         self.assertEqual(sorted(extra["sceneSeparation"]), sorted(self.parts))
@@ -1239,6 +1401,8 @@ class Analysis(unittest.TestCase):
         self.assertIn("control tree", text)
         self.assertIn("not measurable", text)
         self.assertIn("flat-scene", text)
+        self.assertIn("shared tree at noise 0.7", text)
+        self.assertIn("seed 5:again:10: flat N1", text)
 
 
 if __name__ == "__main__":

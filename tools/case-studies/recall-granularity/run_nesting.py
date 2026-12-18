@@ -32,6 +32,8 @@ SCHEMA = "storymodel4s.case-study.recall-nesting/v1"
 TICKET = "bd-01MA5GM131DV0MX7XCFXJ8XBVF"
 RECALL_TYPES = ("precise", "summary")
 ALL_TYPES = ("precise", "summary", "commentary", "confabulation")
+OTHER_SEEDS = 10
+"""How many other seeds the rule is run with, a check added after the review."""
 """The coders' types that enter: the first is the ticket's main analysis, the second its repeat."""
 
 
@@ -109,6 +111,24 @@ def analysis(films, parts: dict, args, with_controls: bool) -> dict:
             parts, args.reps, random.Random(f"{seed}:split-half")
         ),
     }
+    if with_controls:
+        # Added after the review of the first results. Neither enters the rule.
+        out["afterReview"] = {
+            "noiseSweep": nesting.noise_sweep(
+                parts,
+                nesting.NOISE_SWEEP,
+                args.control_datasets,
+                args.control_reps,
+                seed,
+            ),
+            "otherSeeds": nesting.other_seeds(
+                parts,
+                scenes,
+                ("flat", "flat-scene"),
+                args.reps,
+                [f"{seed}:again:{i}" for i in range(1, OTHER_SEEDS + 1)],
+            ),
+        }
     return out
 
 
@@ -200,6 +220,20 @@ def headline(results: dict) -> str:
             + f"; split-half {_fmt((extra['splitHalf'] or {}).get('meanRho'))}"
             + f" against free {_fmt((extra['splitHalfFree'] or {}).get('mean'))}"
         )
+        later = entry.get("afterReview", {})
+        for level, swept in later.get("noiseSweep", {}).items():
+            lines.append(
+                f"  shared tree at noise {level}: {swept['outcomes']}; mean N1 "
+                f"{_fmt(swept['meanN1'])}, N2 {_fmt(swept['meanN2'])}"
+            )
+        for seed, verdicts in later.get("otherSeeds", {}).items():
+            lines.append(
+                f"  seed {seed}: "
+                + "; ".join(
+                    f"{rule} N1 {v['n1Passes']}, N2 {v['n2Passes']}, {v['outcome']}"
+                    for rule, v in (verdicts or {}).items()
+                )
+            )
     return "\n".join(lines)
 
 

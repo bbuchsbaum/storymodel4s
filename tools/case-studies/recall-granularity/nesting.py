@@ -129,11 +129,21 @@ def pair_kinds(tally: Sequence[float], identical: int, halve: bool) -> dict:
     by = 2 if halve else 1
     different = nested + crossing - identical
     return {
-        "identical": identical // by,
-        "properlyNested": (nested - identical) // by,
-        "crossing": crossing // by,
+        "identical": _shared_out(identical, by),
+        "properlyNested": _shared_out(nested - identical, by),
+        "crossing": _shared_out(crossing, by),
         "crossingShareOfDifferent": None if different == 0 else crossing / different,
     }
+
+
+def _shared_out(count: int, by: int):
+    """``count / by``, kept whole when it divides.
+
+    A draw moves one participant at a time against the others as recorded, so its summed
+    counts need not be even. Flooring the half lowered a reference's mean count by up to half a
+    pair, which the review of the first results found.
+    """
+    return count // by if count % by == 0 else count / by
 
 
 def ratio(tally: Sequence[float]) -> dict:
@@ -803,41 +813,110 @@ def control_dataset(kind: str, parts: Parts, rng: random.Random) -> dict:
     raise ValueError(f"unknown control {kind}")
 
 
+def simulated(make, datasets: int, reps: int, stem: str) -> dict:
+    """The rule against the flat reference on ``datasets`` simulated datasets.
+
+    ``make`` builds one dataset from the generator seeded with ``stem``; dataset ``i`` is
+    judged with the seed ``stem:i``.
+    """
+    rng = random.Random(stem)
+    outcomes: dict[str, int] = defaultdict(int)
+    passes: dict[str, list] = {"n1": [], "n2": []}
+    kinds: dict[str, list] = {"identical": [], "crossing": []}
+    n1, n2 = [], []
+    for index in range(datasets):
+        judged = judge(make(rng), None, ("flat",), reps, f"{stem}:{index}")
+        if not judged["measured"]:
+            outcomes["not measurable"] += 1
+            continue
+        outcomes[judged["rule"]["flat"]["outcome"]] += 1
+        passes["n1"].append(judged["rule"]["flat"]["n1Passes"])
+        passes["n2"].append(judged["rule"]["flat"]["n2Passes"])
+        n1.append(judged["observed"]["n1"]["ratio"])
+        n2.append(judged["observed"]["n2"]["mean"])
+        for kind, values in kinds.items():
+            values.append(judged["observed"]["pairKinds"][kind])
+    usable_n1 = [v for v in n1 if v is not None]
+    usable_n2 = [v for v in n2 if v is not None]
+    return {
+        "datasets": datasets,
+        "reps": reps,
+        "outcomes": dict(sorted(outcomes.items())),
+        # Added after the first run on the records, to read a "mixed" against: how many
+        # participants passed each measure in every simulated dataset.
+        "participantsPassing": {k: list(v) for k, v in sorted(passes.items())},
+        "meanParticipantsPassing": {
+            k: (sum(v) / len(v) if v else None) for k, v in sorted(passes.items())
+        },
+        "meanN1": sum(usable_n1) / len(usable_n1) if usable_n1 else None,
+        "meanN2": sum(usable_n2) / len(usable_n2) if usable_n2 else None,
+        # Added after the review of the first results.
+        "meanPairKinds": {k: (sum(v) / len(v) if v else None) for k, v in sorted(kinds.items())},
+    }
+
+
 def controls(parts: Parts, datasets: int, reps: int, seed: str) -> dict:
     """The rule's outcome on simulated datasets of each control, against the flat reference."""
+    return {
+        kind: simulated(
+            lambda rng, kind=kind: control_dataset(kind, parts, rng),
+            datasets,
+            reps,
+            f"{seed}:control:{kind}",
+        )
+        for kind in CONTROLS
+    }
+
+
+NOISE_SWEEP = (0.3, 0.4, 0.5, 0.7)
+"""Noise levels above the fixed control's 0.2, tried after the review. They carry no verdict."""
+
+
+def noise_sweep(parts: Parts, levels: Sequence[float], datasets: int, reps: int, seed: str) -> dict:
+    """Added after the review: the shared-tree control with more of its edges moved.
+
+    The fixed test has one noise level, so on its own it excludes a shared tree only at that
+    level. This shows what the rule and the two measures do as the noise grows.
+    """
+    return {
+        str(level): simulated(
+            lambda rng, level=level: tree_dataset(parts, rng, shared=True, noise=level),
+            datasets,
+            reps,
+            f"{seed}:noise:{level}",
+        )
+        for level in levels
+    }
+
+
+def other_seeds(
+    parts: Parts,
+    scene_boundaries: Mapping[str, frozenset[int]] | None,
+    rules: Sequence[str],
+    reps: int,
+    seeds: Sequence[str],
+) -> dict:
+    """Added after the review: the rule on the same dataset with other seeds for the draws.
+
+    A participant close to a percentile passes with one seed and not with another, so the
+    counts of participants passing are not exact. ``None`` for a dataset that is not measurable.
+    """
     out = {}
-    for kind in CONTROLS:
-        rng = random.Random(f"{seed}:control:{kind}")
-        outcomes: dict[str, int] = defaultdict(int)
-        passes: dict[str, list] = {"n1": [], "n2": []}
-        n1, n2 = [], []
-        for index in range(datasets):
-            data = control_dataset(kind, parts, rng)
-            judged = judge(
-                data, None, ("flat",), reps, f"{seed}:control:{kind}:{index}"
-            )
-            if not judged["measured"]:
-                outcomes["not measurable"] += 1
-                continue
-            outcomes[judged["rule"]["flat"]["outcome"]] += 1
-            passes["n1"].append(judged["rule"]["flat"]["n1Passes"])
-            passes["n2"].append(judged["rule"]["flat"]["n2Passes"])
-            n1.append(judged["observed"]["n1"]["ratio"])
-            n2.append(judged["observed"]["n2"]["mean"])
-        usable_n1 = [v for v in n1 if v is not None]
-        usable_n2 = [v for v in n2 if v is not None]
-        out[kind] = {
-            "datasets": datasets,
-            "reps": reps,
-            "outcomes": dict(sorted(outcomes.items())),
-            # Added after the first run on the records, to read a "mixed" against: how many
-            # participants passed each measure in every simulated dataset.
-            "participantsPassing": {k: list(v) for k, v in sorted(passes.items())},
-            "meanParticipantsPassing": {
-                k: (sum(v) / len(v) if v else None) for k, v in sorted(passes.items())
-            },
-            "meanN1": sum(usable_n1) / len(usable_n1) if usable_n1 else None,
-            "meanN2": sum(usable_n2) / len(usable_n2) if usable_n2 else None,
+    for seed in seeds:
+        judged = judge(parts, scene_boundaries, rules, reps, seed)
+        if not judged["measured"]:
+            out[seed] = None
+            continue
+        out[seed] = {
+            rule: {
+                "n1Passes": verdict["n1Passes"],
+                "n2Passes": verdict["n2Passes"],
+                "outcome": verdict["outcome"],
+                "participantsBelowOnDifferentPairs": verdict["afterFirstRun"][
+                    "participantsBelowOnDifferentPairs"
+                ],
+            }
+            for rule, verdict in judged["rule"].items()
         }
     return out
 
