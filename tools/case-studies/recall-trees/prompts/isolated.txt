@@ -1,0 +1,25 @@
+You are one coder in a reliability study of hierarchical structure in spoken story recall. Work alone and use only the one file named below.
+
+INPUT: {DIR}/input.txt
+It holds ONE person's spoken free recall of a TV episode, pre-segmented into N numbered utterances (N is in the header line).
+Do NOT open any other file anywhere (in particular nothing else in the parent directories). Do not run scripts. This is research data: do not copy its text anywhere except your output file.
+
+TASK: build a hierarchical tree of this recall by agglomeration, using only this recall.
+- Start from the utterances. Group adjacent utterances that belong together into small units; group adjacent units into larger units; continue upward until the top level, whose nodes partition the whole recall 1..N.
+- Every node is a CONTIGUOUS range of utterance numbers. A node's children partition its range exactly (no gaps, no overlaps, in order). Use whatever depth and branching the recall supports; different parts may have different depth. A node with no children is a group whose utterances are siblings.
+- Base the grouping on what the speech is about (events, scenes, topics, digressions), as one reader would chunk this account.
+- Give each node a short label (a few words).
+
+OUTPUT: write ONE file, {DIR}/tree.txt, as an indented outline. Each line is
+<start>-<end> | <label>
+indented by two spaces per depth level. Top-level lines (no indent) are the children of the whole recall and must partition 1..N. Children follow their parent, indented two more spaces. Write single utterances as k-k.
+
+Example shape:
+1-12 | opening
+  1-5 | dream
+  6-12 | therapy
+    6-8 | blog
+    9-12 | trust
+13-40 | ...
+
+Before finishing, check: top level partitions 1..N; each node's children partition it. Fix any error. Reply with only the number of top-level nodes, the maximum depth, and "coverage ok".
