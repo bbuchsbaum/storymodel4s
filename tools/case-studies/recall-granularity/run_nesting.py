@@ -32,9 +32,9 @@ SCHEMA = "storymodel4s.case-study.recall-nesting/v1"
 TICKET = "bd-01MA5GM131DV0MX7XCFXJ8XBVF"
 RECALL_TYPES = ("precise", "summary")
 ALL_TYPES = ("precise", "summary", "commentary", "confabulation")
+"""The coders' types that enter: the first is the ticket's main analysis, the second its repeat."""
 OTHER_SEEDS = 10
 """How many other seeds the rule is run with, a check added after the review."""
-"""The coders' types that enter: the first is the ticket's main analysis, the second its repeat."""
 
 
 def records(data: str, cohorts: str):
@@ -119,6 +119,12 @@ def analysis(films, parts: dict, args, with_controls: bool) -> dict:
                 nesting.NOISE_SWEEP,
                 args.control_datasets,
                 args.control_reps,
+                seed,
+            ),
+            "edgesMoved": nesting.edges_moved(
+                parts,
+                (nesting.NOISE, *nesting.NOISE_SWEEP),
+                args.control_datasets,
                 seed,
             ),
             "otherSeeds": nesting.other_seeds(
@@ -225,6 +231,10 @@ def headline(results: dict) -> str:
             lines.append(
                 f"  shared tree at noise {level}: {swept['outcomes']}; mean N1 "
                 f"{_fmt(swept['meanN1'])}, N2 {_fmt(swept['meanN2'])}"
+            )
+        for level, count in later.get("edgesMoved", {}).items():
+            lines.append(
+                f"  noise {level} moves {_fmt(count['share'], 3)} of {count['edges']} edges"
             )
         for seed, verdicts in later.get("otherSeeds", {}).items():
             lines.append(

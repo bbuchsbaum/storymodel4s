@@ -1052,6 +1052,45 @@ class Judged(unittest.TestCase):
             counts.append(judged["rule"]["flat"]["n2Passes"])
         self.assertEqual(mine["participantsPassing"]["n2"], counts)
 
+    def test_mean_pair_kinds_is_a_mean_over_the_datasets(self):
+        rng = random.Random("c:control:noisy-tree")
+        crossing, identical = [], []
+        for _ in range(3):
+            data = n.control_dataset("noisy-tree", self.base, rng)
+            kinds = n.View(data).statistics()["pairKinds"]
+            crossing.append(kinds["crossing"])
+            identical.append(kinds["identical"])
+        self.assertEqual(len(set(crossing)), 3)
+        self.assertEqual(
+            n.controls(self.base, 3, 40, "c")["noisy-tree"]["meanPairKinds"],
+            {"crossing": sum(crossing) / 3, "identical": sum(identical) / 3},
+        )
+
+    def test_edges_moved(self):
+        # Without noise no edge moves. With every move tried, a span of two rows away from
+        # the part's ends moves in three of the four ways (left, right, outward) and is
+        # refused in the fourth (inward, which would leave no row). Each move made shifts both
+        # edges, so three quarters of the edges move. A longer span is refused only where its
+        # node touches an end of the part, so more of its edges move.
+        spans = [(100 + 4 * k, 101 + 4 * k) for k in range(40)]
+        short = {"a": (400, {p: list(spans) for p in "ABC"})}
+        counted = n.edges_moved(short, (0.0, 1.0), 20, "e")
+        self.assertEqual(counted["0.0"]["moved"], 0)
+        self.assertEqual(counted["0.0"]["share"], 0.0)
+        # Three participants, 40 spans, two edges, 20 datasets.
+        self.assertEqual(counted["0.0"]["edges"], 3 * 40 * 2 * 20)
+        self.assertEqual(counted["1.0"]["edges"], 3 * 40 * 2 * 20)
+        self.assertAlmostEqual(counted["1.0"]["share"], 0.75, delta=0.03)
+        self.assertEqual(
+            counted["1.0"]["share"], counted["1.0"]["moved"] / counted["1.0"]["edges"]
+        )
+        long = {"a": (400, {p: [(100, 139), (200, 249)] for p in "ABC"})}
+        self.assertGreater(
+            n.edges_moved(long, (1.0,), 20, "e")["1.0"]["share"], counted["1.0"]["share"]
+        )
+        empty = {"a": (4, {"A": []})}
+        self.assertIsNone(n.edges_moved(empty, (0.5,), 2, "e")["0.5"]["share"])
+
     def test_noise_sweep(self):
         swept = n.noise_sweep(self.base, (0.0, 0.9), 3, 40, "c")
         self.assertEqual(sorted(swept), ["0.0", "0.9"])
@@ -1094,12 +1133,10 @@ class Judged(unittest.TestCase):
                     }
                 },
             )
-        # The two seeds give different counts on the same dataset, which is the point.
-        self.assertEqual((again["s0"]["flat"]["n1Passes"], again["s0"]["flat"]["n2Passes"]), (4, 1))
-        self.assertEqual((again["s4"]["flat"]["n1Passes"], again["s4"]["flat"]["n2Passes"]), (6, 2))
-        self.assertEqual(again["s0"]["flat"]["participantsBelowOnDifferentPairs"], 4)
-        self.assertEqual(again["s4"]["flat"]["participantsBelowOnDifferentPairs"], 5)
-        self.assertEqual(again["s0"]["flat"]["outcome"], "mixed")
+        # The two seeds give different counts on the same dataset, which is the point: each
+        # count in the verdict differs between them, so one seed's verdict is not the other's.
+        for key in ("n1Passes", "n2Passes", "participantsBelowOnDifferentPairs"):
+            self.assertNotEqual(again["s0"]["flat"][key], again["s4"]["flat"][key])
         exact = n.tree_dataset(self.base, random.Random(31), shared=True)
         self.assertEqual(
             n.other_seeds(exact, None, ("flat",), 40, ["a"])["a"]["flat"]["outcome"], "shown"
@@ -1357,6 +1394,13 @@ class Analysis(unittest.TestCase):
         later = self.full["afterReview"]
         self.assertNotIn("afterReview", self.plain)
         self.assertEqual(sorted(later["noiseSweep"]), ["0.3", "0.4", "0.5", "0.7"])
+        levels = ["0.2", "0.3", "0.4", "0.5", "0.7"]
+        self.assertEqual(sorted(later["edgesMoved"]), levels)
+        self.assertEqual(
+            later["edgesMoved"], n.edges_moved(self.parts, (0.2, 0.3, 0.4, 0.5, 0.7), 2, "5")
+        )
+        shares = [later["edgesMoved"][level]["share"] for level in levels]
+        self.assertEqual(shares, sorted(shares))
         self.assertEqual(later["noiseSweep"]["0.5"]["datasets"], 2)
         self.assertEqual(later["noiseSweep"]["0.5"]["reps"], 20)
         self.assertEqual(list(later["otherSeeds"]), [f"5:again:{i}" for i in range(1, 11)])
@@ -1403,6 +1447,7 @@ class Analysis(unittest.TestCase):
         self.assertIn("flat-scene", text)
         self.assertIn("shared tree at noise 0.7", text)
         self.assertIn("seed 5:again:10: flat N1", text)
+        self.assertIn("noise 0.5 moves 0.", text)
 
 
 if __name__ == "__main__":

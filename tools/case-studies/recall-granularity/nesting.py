@@ -889,6 +889,39 @@ def noise_sweep(parts: Parts, levels: Sequence[float], datasets: int, reps: int,
     }
 
 
+def edges_moved(
+    parts: Parts, levels: Sequence[float], datasets: int, seed: str
+) -> dict:
+    """Added after the second review: the share of span edges a noise level really moves.
+
+    A noise level is the chance that ``jitter`` tries to move an edge. A move that would leave
+    the part or bring the span under two rows is refused, so fewer edges move than are tried,
+    and fewest among short spans. Counted over ``datasets`` shared trees a level, on the spans
+    ``tree_dataset`` jitters: every entering span's node, before spans that end up equal are
+    counted once. The generator is this function's own.
+    """
+    out = {}
+    for level in levels:
+        rng = random.Random(f"{seed}:moved:{level}")
+        edges = moved = 0
+        for _ in range(datasets):
+            for part in sorted(parts):
+                rows, by = parts[part]
+                nodes = tree_nodes(rows, rng)
+                for participant in sorted(by):
+                    for span in entering(by[participant]):
+                        node = node_near(nodes, span, rng)
+                        after = jitter(node, rows, level, rng)
+                        edges += 2
+                        moved += int(after[0] != node[0]) + int(after[1] != node[1])
+        out[str(level)] = {
+            "edges": edges,
+            "moved": moved,
+            "share": None if edges == 0 else moved / edges,
+        }
+    return out
+
+
 def other_seeds(
     parts: Parts,
     scene_boundaries: Mapping[str, frozenset[int]] | None,
