@@ -846,6 +846,16 @@ class Judged(unittest.TestCase):
         self.assertEqual(
             result["tree"]["meanParticipantsPassing"], {"n1": 6.0, "n2": 6.0}
         )
+        self.assertEqual(
+            result["tree"]["participantsPassing"], {"n1": [6, 6, 6], "n2": [6, 6, 6]}
+        )
+        apart = result["separate-trees"]["participantsPassing"]
+        self.assertEqual((len(apart["n1"]), len(apart["n2"])), (3, 3))
+        self.assertEqual(
+            result["separate-trees"]["meanParticipantsPassing"]["n1"],
+            sum(apart["n1"]) / 3,
+        )
+        self.assertLessEqual(max(apart["n1"] + apart["n2"]), 1)
         self.assertNotIn("shown", result["separate-trees"]["outcomes"])
         self.assertGreater(result["separate-trees"]["meanN1"], 0.7)
 

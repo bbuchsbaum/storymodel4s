@@ -765,6 +765,9 @@ def controls(parts: Parts, datasets: int, reps: int, seed: str) -> dict:
             "datasets": datasets,
             "reps": reps,
             "outcomes": dict(sorted(outcomes.items())),
+            # Added after the first run on the records, to read a "mixed" against: how many
+            # participants passed each measure in every simulated dataset.
+            "participantsPassing": {k: list(v) for k, v in sorted(passes.items())},
             "meanParticipantsPassing": {
                 k: (sum(v) / len(v) if v else None) for k, v in sorted(passes.items())
             },
