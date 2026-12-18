@@ -117,11 +117,12 @@ class LengthSlopes(unittest.TestCase):
     # seconds. The participant covers 4, 16 and 64 rows of them in 2, 4 and 8 units.
     SIZES = (("x", 10, 3.0, 2, 2), ("y", 100, 24.0, 4, 4), ("z", 1000, 192.0, 8, 8))
 
-    def cell(self):
-        films = {n: m.Film(n, rows, None, sec) for n, rows, sec, _, _ in self.SIZES}
+    def cell(self, sizes=None):
+        sizes = sizes or self.SIZES
+        films = {n: m.Film(n, rows, None, sec) for n, rows, sec, _, _ in sizes}
         units = [
             m.Unit("a", "s", i, n, tuple(range(i * width, (i + 1) * width)))
-            for n, _, _, count, width in self.SIZES
+            for n, _, _, count, width in sizes
             for i in range(count)
         ]
         return films, units
@@ -149,6 +150,74 @@ class LengthSlopes(unittest.TestCase):
         self.assertAlmostEqual(
             r["films"]["z"]["treeMeanUnits"], g.tree_recall_length(4, 4, 64)
         )
+
+    def test_tree_slope_and_its_difference(self):
+        # Films of 1000, 100 and 64 rows, of which the participant covers 4, 16 and 64.
+        sizes = (("x", 1000, None, 2, 2), ("y", 100, None, 4, 4), ("z", 64, None, 8, 8))
+        r = m.measure_length(*self.cell(sizes), reps=20, seed=1)
+        expected = g.loglog_slope(
+            [4, 16, 64], [g.tree_recall_length(4, 4, n) for n in (4, 16, 64)]
+        )
+        self.assertAlmostEqual(r["treeSlopeUnitsOnRowsCovered"], expected)
+        # The tree saturates, so its slope is below 1; it is 0.74 here. Asked about the
+        # films' rows instead of the rows covered, it would come out negative.
+        self.assertAlmostEqual(expected, 0.7409, places=4)
+        wrong = g.loglog_slope(
+            [4, 16, 64], [g.tree_recall_length(4, 4, n) for n in (1000, 100, 64)]
+        )
+        self.assertLess(wrong, 0.0)
+        # One participant, so every resample is that participant and the interval is a point:
+        # the observed slope of 0.5 minus the tree's.
+        gap = r["participantBootstrap"]["slopeMinusTree"]
+        self.assertAlmostEqual(gap["lo"], 0.5 - expected)
+        self.assertAlmostEqual(gap["hi"], 0.5 - expected)
+
+    def test_the_ceiling_itself_is_not_above_it(self):
+        films = {"f": m.Film("f", 100, None, None)}
+        units = [m.Unit("a", "s", i, "f", (i,)) for i in range(64)]
+        units += [m.Unit("b", "s", i, "f", (i,)) for i in range(65)]
+        r = m.measure_length(films, units)
+        self.assertEqual(
+            (r["participantFilms"], r["participantFilmsAboveTreeCeiling"]), (2, 1)
+        )
+
+    def test_units_per_participant_film(self):
+        films = {"f": m.Film("f", 10, None, None)}
+        units = [
+            m.Unit("a", "s", 0, "f", (0,), "precise"),
+            m.Unit("a", "s", 1, "f", (1,), "precise"),
+            m.Unit("a", "s", 2, "f", (2,), "commentary"),
+            m.Unit("b", "s", 0, "f", (0,), "summary"),
+            m.Unit("b", "s", 1, None, (), "commentary"),
+        ]
+        per = m.measure_length(films, units)["unitsPerParticipantFilm"]
+        # Largest first, no participant id; the unit without a story reference is not counted.
+        self.assertEqual(
+            per,
+            [
+                {"units": 3, "byLabel": {"commentary": 1, "precise": 2}},
+                {"units": 1, "byLabel": {"summary": 1}},
+            ],
+        )
+        unlabelled = m.measure_length(FILMS, UNITS)["unitsPerParticipantFilm"]
+        self.assertEqual(unlabelled, [{"units": 3, "byLabel": None}] * 2)
+
+    def test_above_ceiling_on_chosen_labels(self):
+        per = [
+            {"units": 80, "byLabel": {"precise": 60, "summary": 10, "commentary": 10}},
+            {"units": 70, "byLabel": {"precise": 40, "summary": 20, "commentary": 10}},
+            {"units": 66, "byLabel": {"precise": 65}},
+            {"units": 64, "byLabel": {"precise": 64}},
+        ]
+        r = m.above_ceiling(per, ("precise", "summary"))
+        # 70, 60, 65 and 64 units: two are above 64, and 64 itself is not.
+        self.assertEqual((r["participantFilms"], r["aboveTreeCeiling"]), (4, 2))
+        self.assertEqual((r["fewestUnits"], r["mostUnits"]), (60, 70))
+        self.assertEqual(r["labels"], ["precise", "summary"])
+        self.assertFalse(
+            m.above_ceiling([{"units": 3, "byLabel": None}], ("x",))["measured"]
+        )
+        self.assertFalse(m.above_ceiling([], ("x",))["measured"])
 
     def test_no_slope_under_three_films(self):
         films, units = self.cell()
@@ -335,6 +404,52 @@ class TreeReference(unittest.TestCase):
             m.tree_reference({"f": film}, units, sims=0, seed=1)["measured"]
         )
 
+    def test_summary(self):
+        # 0, 1, ..., 100: mean 50, and the 2.5th and 97.5th percentiles are 2.5 and 97.5.
+        s = m._summary([float(v) for v in range(101)], 101)
+        self.assertEqual(
+            (s["mean"], s["p025"], s["p975"], s["usable"]), (50.0, 2.5, 97.5, 101)
+        )
+        # Fewer than half of the draws usable: unmeasured. Exactly half: measured.
+        self.assertIsNone(m._summary([1.0] * 4, 10))
+        self.assertIsNotNone(m._summary([1.0] * 5, 10))
+        self.assertIsNone(m._summary([], 0))
+
+    def test_each_participant_gets_a_tree_only_where_they_have_a_unit(self):
+        # a is only in film x and b only in film y, so no film holds two participants and
+        # nothing can cross.
+        films = {"x": m.Film("x", 40, None, None), "y": m.Film("y", 40, None, None)}
+        units = [m.Unit("a", "s", 0, "x", (0,)), m.Unit("b", "s", 0, "y", (0,))]
+        ref = m.tree_reference(films, units, sims=30, seed=2)
+        self.assertIsNone(ref["crossingOverExpected"])
+        self.assertIsNone(ref["splitHalfRho"])
+
+    def test_each_tree_is_drawn_over_its_own_film(self):
+        # One participant in a film of 60 rows and one in a film of 10. The mean number of
+        # emitted units per tree is the mean of the exact values for 60 and for 10 rows.
+        films = {"x": m.Film("x", 60, None, None), "y": m.Film("y", 10, None, None)}
+        units = [m.Unit("a", "s", 0, "x", (0,)), m.Unit("b", "s", 0, "y", (0,))]
+        ref = m.tree_reference(films, units, sims=2000, seed=4)
+        exact = (g.tree_recall_length(4, 4, 60) + g.tree_recall_length(4, 4, 10)) / 2
+        self.assertAlmostEqual(
+            ref["unitsPerParticipantFilm"]["mean"], exact, delta=0.15
+        )
+        # Drawing both over 60 rows, or both over 10, would be off by several units.
+        self.assertGreater(
+            g.tree_recall_length(4, 4, 60) - g.tree_recall_length(4, 4, 10), 5.0
+        )
+
+    def test_boundary_ratio_pools_every_film(self):
+        # Film y has one scene, so no span in it can cross a boundary and it adds nothing to
+        # the expected count. The ratio still exists because film x contributes.
+        films = {
+            "x": m.Film("x", 40, tuple(r // 5 for r in range(40)), None),
+            "y": m.Film("y", 40, (0,) * 40, None),
+        }
+        units = [m.Unit(p, "s", 0, f, (0,)) for p in "ab" for f in "xy"]
+        ref = m.tree_reference(films, units, sims=50, seed=3)
+        self.assertEqual(ref["boundaryObservedOverExpected"]["usable"], 50)
+
 
 class All(unittest.TestCase):
     def test_runs_every_measure_when_the_rule_holds(self):
@@ -349,7 +464,7 @@ class All(unittest.TestCase):
         r = m.measure_all(FILMS, units, reps=10, seed=1)
         self.assertTrue(r["stopRule"]["trips"])
         self.assertTrue(r["length"]["measured"])
-        for key in ("extent", "boundaries", "tree"):
+        for key in ("extent", "boundaries", "tree", "treeReference"):
             self.assertFalse(r[key]["measured"])
             self.assertTrue(r[key]["reason"].startswith("stop rule"))
 

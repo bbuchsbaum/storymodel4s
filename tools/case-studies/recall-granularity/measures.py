@@ -147,12 +147,16 @@ def measure_length(
     per_session: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
     covered: dict[tuple[str, str], set[int]] = defaultdict(set)
     count: dict[tuple[str, str], int] = defaultdict(int)
+    labelled: dict[tuple[str, str], dict[str, int]] = defaultdict(dict)
     for u in units:
         per_session[(u.participant, u.session)][0] += 1
         if u.film is not None:
+            key = (u.participant, u.film)
             per_session[(u.participant, u.session)][1] += 1
-            covered[(u.participant, u.film)].update(u.rows)
-            count[(u.participant, u.film)] += 1
+            covered[key].update(u.rows)
+            count[key] += 1
+            if u.label is not None:
+                labelled[key][u.label] = labelled[key].get(u.label, 0) + 1
 
     by_film = {}
     for name in sorted(films):
@@ -212,6 +216,15 @@ def measure_length(
         "participantFilmsAboveTreeCeiling": sum(
             1 for c in count.values() if c > ceiling
         ),
+        "unitsPerParticipantFilm": sorted(
+            (
+                {"units": count[key], "byLabel": dict(sorted(labelled[key].items()))}
+                if key in labelled
+                else {"units": count[key], "byLabel": None}
+                for key in count
+            ),
+            key=lambda row: (-row["units"], sorted((row["byLabel"] or {}).items())),
+        ),
         "films": by_film,
         "filmsWithData": len(with_data),
         "slopeUnitsOnRowsCovered": slope,
@@ -224,6 +237,31 @@ def measure_length(
         "participantBootstrap": intervals,
         "slopeReading": "1 = constant grain (units grow with story covered); 0 = saturated",
         "conditioning": "a participant enters a film's means only with a unit placed in it",
+    }
+
+
+def above_ceiling(per_participant_film: Sequence[dict], labels: Sequence[str]) -> dict:
+    """Participant-films above the tree's ceiling when only units with these labels count.
+
+    ``per_participant_film`` is ``unitsPerParticipantFilm`` of `measure_length`.
+    """
+    if any(row["byLabel"] is None for row in per_participant_film):
+        return {"measured": False, "reason": "a unit in this cell carries no label"}
+    if not per_participant_film:
+        return {"measured": False, "reason": "no unit has a story reference"}
+    ceiling = TREE_BRANCHING ** (TREE_DEPTH - 1)
+    counts = [
+        sum(row["byLabel"].get(label, 0) for label in labels)
+        for row in per_participant_film
+    ]
+    return {
+        "measured": True,
+        "labels": sorted(labels),
+        "treeCeiling": ceiling,
+        "participantFilms": len(counts),
+        "aboveTreeCeiling": sum(1 for c in counts if c > ceiling),
+        "fewestUnits": min(counts),
+        "mostUnits": max(counts),
     }
 
 
@@ -523,7 +561,8 @@ def tree_reference(
     }
     scenes = all(f.scene_of_row is not None for f in films.values())
     rng = random.Random(seed)
-    boundary, share, crossing, rho = [], [], [], []
+    trees = sum(len(ps) for ps in present.values())
+    boundary, crossing, rho, emitted = [], [], [], []
     for _ in range(sims):
         spans = {
             name: (
@@ -537,9 +576,12 @@ def tree_reference(
             )
             for name in sorted(films)
         }
+        if trees:
+            emitted.append(
+                sum(len(s) for _, by in spans.values() for s in by.values()) / trees
+            )
         pairs = _pairs(spans)
         if pairs["pairs"] > 0 and pairs["expectedCrossing"] > 0.0:
-            share.append(pairs["crossing"] / pairs["pairs"])
             crossing.append(pairs["crossing"] / pairs["expectedCrossing"])
         agreement = g.split_half_agreement(spans, seed=rng.randrange(2**31))
         if agreement is not None:
@@ -562,8 +604,8 @@ def tree_reference(
         "sims": sims,
         "branching": TREE_BRANCHING,
         "depth": TREE_DEPTH,
+        "unitsPerParticipantFilm": _summary(emitted, sims),
         "boundaryObservedOverExpected": _summary(boundary, sims),
-        "shareCrossing": _summary(share, sims),
         "crossingOverExpected": _summary(crossing, sims),
         "splitHalfRho": _summary(rho, sims),
         "reading": "the same statistics when each participant's units are the nodes of an "

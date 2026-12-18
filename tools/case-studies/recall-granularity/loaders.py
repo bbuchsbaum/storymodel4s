@@ -318,7 +318,6 @@ def mapper_units(
         largest = max(largest, len(cited))
         referent = unit["referent"]["judgement"]["kind"]
         notes[f"referent:{referent}"] += 1
-        notes["referentNoneWithCitedRows"] += int(referent == "none" and bool(cited))
         if not cited:
             notes["noCitedRows"] += 1
             units.append(Unit(participant, session, unit["row"], None, ()))
@@ -328,6 +327,8 @@ def mapper_units(
             notes[reason] += 1
             continue
         film, positions = placed
+        # A unit the mapper judged to refer to nothing, placed by the rows it still cited.
+        notes["referentNoneWithStoryReference"] += int(referent == "none")
         units.append(Unit(participant, session, unit["row"], film, positions))
     return units, {**dict(notes), "mostRowsCitedByOneUnit": largest}
 

@@ -261,6 +261,19 @@ class Statistics(unittest.TestCase):
             g.participant_bootstrap(["a", "b"], lambda draw: None, reps=10, seed=1)
         )
 
+    def test_participant_bootstrap_needs_half_its_draws(self):
+        # Two participants: a draw is aa, ab, ba or bb, a quarter each.
+        only_aa = g.participant_bootstrap(
+            ["a", "b"], lambda d: 1.0 if d == ["a", "a"] else None, reps=400, seed=1
+        )
+        self.assertIsNone(only_aa)
+        not_bb = g.participant_bootstrap(
+            ["a", "b"], lambda d: None if d == ["b", "b"] else 1.0, reps=400, seed=1
+        )
+        self.assertEqual((not_bb["lo"], not_bb["hi"]), (1.0, 1.0))
+        self.assertGreater(not_bb["usable"], 250)
+        self.assertLess(not_bb["usable"], 350)
+
     def test_participant_bootstrap_resamples(self):
         # Two participants. A draw is aa, ab, ba or bb, so the share of "a" in it is 1, 0.5,
         # 0.5 or 0, each draw a quarter of the time. Over 400 draws both ends are reached.

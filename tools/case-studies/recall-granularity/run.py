@@ -31,10 +31,13 @@ TICKET = "bd-01MA56ZDX1GZCMGZ3HFSGZCRDJ"
 STOP_RULE = (
     "The ticket: if most extents sit at the annotation grain, report granularity as not "
     "measurable from these records and stop. 'Most' was fixed as more than half before any "
-    "record was opened. Applying it cell by cell, and still reporting measure 1, was decided "
-    "while the loaders were written and before the first run; stopRuleOtherReadings gives the "
-    "rule's outcome when the records are grouped differently."
+    "count of extents from these records had been seen. Applying it cell by cell, and still "
+    "reporting measure 1, was decided while the loaders were written and before the first run; "
+    "stopRuleOtherReadings gives the rule's outcome when the records are grouped differently."
 )
+
+RECALL_TYPES = ("precise", "summary")
+"""The coders' types that are recall of the film, for the ceiling count without the rest."""
 
 
 def commit() -> dict:
@@ -99,12 +102,19 @@ def multi_scene_agreement(human: loaders.Cell, mapper: loaders.Cell) -> dict:
 
 
 def stop_rule_readings(cells: list[dict]) -> dict:
-    """The stop rule when the same extents are grouped by study, by source, or not at all."""
+    """The stop rule when the same extents are grouped differently.
+
+    The groups are every record, each study, each source, and the cells whose grain is finer
+    than the scene. "All records" counts a recall once for each source that covers it.
+    """
     groups: dict[str, list[int]] = {}
     for cell in cells:
         rule = cell["results"]["stopRule"]
         source = "human" if cell["source"].startswith("human") else "mapper"
-        for key in ("all records", f"study {cell['study']}", f"source {source}"):
+        keys = ["all records", f"study {cell['study']}", f"source {source}"]
+        if cell["grain"] != "scene":
+            keys.append("cells finer than the scene")
+        for key in keys:
             total = groups.setdefault(key, [0, 0])
             total[0] += rule["oneRow"]
             total[1] += rule["unitsWithStoryReference"]
@@ -136,17 +146,19 @@ def build(args) -> dict:
         "cells": [],
     }
     for cell in cells:
-        out["cells"].append(
-            {
-                "study": cell.study,
-                "source": cell.source,
-                "grain": cell.grain,
-                "notes": cell.notes,
-                "results": measures.measure_all(
-                    cell.films, cell.units, args.reps, args.seed
-                ),
-            }
-        )
+        results = measures.measure_all(cell.films, cell.units, args.reps, args.seed)
+        record = {
+            "study": cell.study,
+            "source": cell.source,
+            "grain": cell.grain,
+            "notes": cell.notes,
+            "results": results,
+        }
+        if "types" in cell.notes:
+            record["ceilingOnRecallTypes"] = measures.above_ceiling(
+                results["length"]["unitsPerParticipantFilm"], RECALL_TYPES
+            )
+        out["cells"].append(record)
     human = next(
         c for c in cells if (c.study, c.source) == ("filmfestival", "human-scene")
     )
@@ -196,6 +208,13 @@ def headline(results: dict) -> str:
             f"  slope of units on film rows {_fmt(length['slopeUnitsOnFilmRows'])}, "
             f"on film seconds {_fmt(length['slopeUnitsOnDuration'])}"
         )
+        only = cell.get("ceilingOnRecallTypes")
+        if only and only["measured"]:
+            lines.append(
+                f"  counting only {' and '.join(only['labels'])} units: "
+                f"{only['aboveTreeCeiling']} of {only['participantFilms']} above the ceiling, "
+                f"{only['fewestUnits']} to {only['mostUnits']} units"
+            )
         for key in ("extent", "boundaries", "tree"):
             if not r[key]["measured"]:
                 lines.append(f"  {key}: not measured ({r[key]['reason']})")
@@ -260,6 +279,7 @@ def headline(results: dict) -> str:
         if ref["measured"]:
             parts = []
             for label, key in (
+                ("units per participant-film", "unitsPerParticipantFilm"),
                 ("boundary ratio", "boundaryObservedOverExpected"),
                 ("crossing ratio", "crossingOverExpected"),
                 ("split-half rho", "splitHalfRho"),

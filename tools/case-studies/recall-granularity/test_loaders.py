@@ -163,13 +163,15 @@ class Units(unittest.TestCase):
         self.assertEqual(notes["acrossFilms"], 1)
         self.assertEqual(notes["mostRowsCitedByOneUnit"], 2)
         self.assertEqual(notes["referent:scene"], 4)
-        self.assertEqual(notes["referentNoneWithCitedRows"], 0)
+        self.assertEqual(notes["referentNoneWithStoryReference"], 0)
 
     def test_a_unit_judged_none_that_cites_rows_is_counted(self):
-        b = bundle([([3], "none"), ([], "none"), ([4], "scene")])
+        # The third cites rows of two films and is left out, so it is not counted here.
+        b = bundle([([3], "none"), ([], "none"), ([8, 9], "none"), ([4], "scene")])
         units, notes = loaders.mapper_units(b, "P1", self.c)
-        self.assertEqual(notes["referent:none"], 2)
-        self.assertEqual(notes["referentNoneWithCitedRows"], 1)
+        self.assertEqual(notes["referent:none"], 3)
+        self.assertEqual(notes["acrossFilms"], 1)
+        self.assertEqual(notes["referentNoneWithStoryReference"], 1)
         # It still enters as a unit with a story reference, which the count above discloses.
         self.assertEqual(units[0], Unit("P1", "s1", 2, "p1/film-01", (0,)))
 
@@ -220,11 +222,12 @@ class Units(unittest.TestCase):
             "S3": [
                 {"order": 1, "segments": (1, 2), "type": "words typed into the cell"},
                 {"order": 2, "segments": None, "type": "missing"},
+                {"order": 3, "segments": None, "type": "more words"},
             ]
         }
         units, notes = loaders.musz_units(utterances, {"S3": "NN03"}, c)
-        self.assertEqual([u.label for u in units], ["other", "missing"])
-        self.assertEqual(notes["types"], {"other": 1, "missing": 1})
+        self.assertEqual([u.label for u in units], ["other", "missing", "other"])
+        self.assertEqual(notes["types"], {"other": 2, "missing": 1})
         self.assertEqual(notes["typesWithStoryReference"], {"other": 1})
 
     def test_gold_scene_units_reads_only_named_participants(self):
@@ -328,18 +331,27 @@ class Files(unittest.TestCase):
 
 class StopRuleReadings(unittest.TestCase):
     def test_groupings(self):
-        def cell(study, source, one, units):
+        def cell(study, source, grain, one, units):
             rule = {"oneRow": one, "unitsWithStoryReference": units}
-            return {"study": study, "source": source, "results": {"stopRule": rule}}
+            return {
+                "study": study,
+                "source": source,
+                "grain": grain,
+                "results": {"stopRule": rule},
+            }
 
         readings = run.stop_rule_readings(
             [
-                cell("s", "human-fine", 6, 10),
-                cell("s", "mapper-fine", 1, 10),
-                cell("f", "human-scene", 9, 10),
-                cell("f", "mapper-fine", 4, 10),
+                cell("s", "human-fine", "annotation segment", 6, 10),
+                cell("s", "mapper-fine", "annotation row", 1, 10),
+                cell("f", "human-scene", "scene", 9, 10),
+                cell("f", "mapper-fine", "annotation row", 4, 10),
             ]
         )
+        # The three cells finer than the scene: 11 of 30.
+        fine = readings["cells finer than the scene"]
+        self.assertEqual((fine["oneRow"], fine["unitsWithStoryReference"]), (11, 30))
+        self.assertFalse(fine["trips"])
         # 20 of 40 is not more than half; the human sources are 15 of 20.
         self.assertEqual(readings["all records"]["oneRow"], 20)
         self.assertFalse(readings["all records"]["trips"])
@@ -352,8 +364,18 @@ class StopRuleReadings(unittest.TestCase):
 
     def test_no_units_is_unmeasured(self):
         rule = {"oneRow": 0, "unitsWithStoryReference": 0}
-        cells = [{"study": "s", "source": "human-fine", "results": {"stopRule": rule}}]
-        self.assertIsNone(run.stop_rule_readings(cells)["all records"]["trips"])
+        cells = [
+            {
+                "study": "s",
+                "source": "human-fine",
+                "grain": "scene",
+                "results": {"stopRule": rule},
+            }
+        ]
+        reading = run.stop_rule_readings(cells)["all records"]
+        self.assertIsNone(reading["trips"])
+        self.assertIsNone(reading["shareOneRow"])
+        self.assertNotIn("cells finer than the scene", run.stop_rule_readings(cells))
 
 
 class Agreement(unittest.TestCase):
