@@ -1,6 +1,6 @@
 """Compare recall trees across construction arms; writes results.json in the work directory.
 
-Run: python3 tools/case-studies/recall-trees/compare.py
+Run: python3 tools/case-studies/recall-trees/compare.py [OUT.json, default results.json]
 
 Agreement between two trees over the same recall:
 - boundary rho: Spearman of the boundary-strength profiles (tree distance between utterance i
@@ -16,15 +16,15 @@ human-coded movie midpoints (Musz & Chen 2022 segments).
 import json
 import random
 import statistics
+import sys
 from collections import Counter
 
 from arms import load_arms
 from common import TUNE, enter_work_dir, load_leaves
 from trees import (
+    tree_metric,
     all_pairs,
     boundary_profile,
-    dist,
-    lca_size_matrix,
     pair_dists,
     spearman,
 )
@@ -67,7 +67,7 @@ def shape(top):
     return {"top": len(top), "depth": depth(top), "nodes": count(top)}
 
 
-def movie_validity(top, us, n):
+def movie_validity(top, us, n, metric="size"):
     mid = {
         u["i"]: (u["ms"] + u["me"]) / 2
         for u in us
@@ -75,31 +75,42 @@ def movie_validity(top, us, n):
     }
     idx = sorted(mid)
     pairs = [(i, j) for k, i in enumerate(idx) for j in idx[k + 1 :]]
-    d = pair_dists(top, n, pairs)
+    d = pair_dists(top, n, pairs, metric)
     return spearman(d, [abs(mid[i] - mid[j]) for i, j in pairs])
 
 
 def agree(t1, t2, n, shifts=30, seed=1):
+    """Boundary and pair-distance agreement, each with a cyclic-relabel null on tree 2.
+
+    pairdist_* use the size metric (as in PR 43); level_* use the level metric.
+    """
     pairs = all_pairs(n)
     b1, b2 = boundary_profile(t1, n), boundary_profile(t2, n)
-    d1, d2 = pair_dists(t1, n, pairs), pair_dists(t2, n, pairs)
+    out = {"boundary_rho": spearman(b1, b2)}
+    d1 = {m: pair_dists(t1, n, pairs, m) for m in ("size", "level")}
+    d2 = {m: pair_dists(t2, n, pairs, m) for m in ("size", "level")}
+    out["pairdist_rho"] = spearman(d1["size"], d2["size"])
+    out["level_rho"] = spearman(d1["level"], d2["level"])
+    f2 = {m: tree_metric(t2, n, m) for m in ("break", "size", "level")}
     rng = random.Random(seed)
-    nb, nd = [], []
-    anc2 = lca_size_matrix(t2, n)
+    nulls = {"boundary_null": [], "pairdist_null": [], "level_null": []}
     for _ in range(shifts):
         k = rng.randrange(1, n)
 
         def sg(i, k=k):
             return (i - 1 + k) % n + 1
 
-        nb.append(spearman(b1, [dist(anc2, sg(i), sg(i + 1), n) for i in range(1, n)]))
-        nd.append(spearman(d1, [dist(anc2, sg(i), sg(j), n) for i, j in pairs]))
-    return {
-        "boundary_rho": spearman(b1, b2),
-        "boundary_null": statistics.mean(nb),
-        "pairdist_rho": spearman(d1, d2),
-        "pairdist_null": statistics.mean(nd),
-    }
+        nulls["boundary_null"].append(
+            spearman(b1, [f2["break"](sg(i), sg(i + 1)) for i in range(1, n)])
+        )
+        nulls["pairdist_null"].append(
+            spearman(d1["size"], [f2["size"](sg(i), sg(j)) for i, j in pairs])
+        )
+        nulls["level_null"].append(
+            spearman(d1["level"], [f2["level"](sg(i), sg(j)) for i, j in pairs])
+        )
+    out.update({k: statistics.mean(v) for k, v in nulls.items()})
+    return out
 
 
 def per_utterance(runs, n, f):
@@ -116,11 +127,12 @@ def main():
     n_of = {s: len(us) for s, us in leaves.items()}
     arms, p1, p2 = load_arms(n_of)
 
-    res = {"shapes": {}, "validity": {}, "agreement": {}, "ari": {}}
+    res = {"shapes": {}, "validity": {}, "validity_level": {}, "agreement": {}, "ari": {}}
     for a, trees in arms.items():
         for s, t in trees.items():
             res["shapes"][f"{a}/{s}"] = shape(t)
             res["validity"][f"{a}/{s}"] = movie_validity(t, leaves[s], n_of[s])
+            res["validity_level"][f"{a}/{s}"] = movie_validity(t, leaves[s], n_of[s], "level")
     for x, y in ARM_PAIRS:
         if x not in arms or y not in arms:
             continue
@@ -135,7 +147,8 @@ def main():
             ),
             "episode": ari(per_utterance(p1[s], n, str), per_utterance(p2[s], n, str)),
         }
-    with open("results.json", "w") as f:
+    out_name = sys.argv[1] if len(sys.argv) > 1 else "results.json"
+    with open(out_name, "w") as f:
         json.dump(res, f, indent=1)
 
     def summ(prefix, key, subjects=None):
@@ -158,14 +171,15 @@ def main():
                 f"  null {summ(f'{x}~{y}', 'boundary_null', subset)[0]:.2f}"
                 f" | pair-dist rho {summ(f'{x}~{y}', 'pairdist_rho', subset)[0]:.2f}"
                 f"  null {summ(f'{x}~{y}', 'pairdist_null', subset)[0]:.2f}"
+                f" | level rho {summ(f'{x}~{y}', 'level_rho', subset)[0]:.2f}"
+                f"  null {summ(f'{x}~{y}', 'level_null', subset)[0]:.2f}"
             )
-    print("\n== movie validity: rho(tree distance, movie distance), tuning six ==")
-    for a in arms:
-        v = [res["validity"][f"{a}/{s}"] for s in TUNE if f"{a}/{s}" in res["validity"]]
-        if v:
-            print(
-                f"{a}: mean {statistics.mean(v):.2f}  ({', '.join(f'{x:.2f}' for x in v)})"
-            )
+    for key, name in [("validity", "size"), ("validity_level", "level")]:
+        print(f"\n== movie validity ({name} metric): rho(tree distance, movie distance), tuning six ==")
+        for a in arms:
+            v = [res[key][f"{a}/{s}"] for s in TUNE if f"{a}/{s}" in res[key]]
+            if v:
+                print(f"{a}: mean {statistics.mean(v):.2f}  ({', '.join(f'{x:.2f}' for x in v)})")
     print("\n== shapes, tuning six: (participant, top-level nodes, depth, nodes) ==")
     for a in arms:
         print(

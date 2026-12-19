@@ -1,0 +1,172 @@
+"""Known-answer tests for nodes.py on invented recalls. No data root needed.
+
+Run: bash tools/ci/python-tool-tests.sh tools/case-studies/recall-trees
+"""
+
+import math
+import random
+import unittest
+
+import nodes as nd
+
+
+def utt(i, ms, me, words):
+    return {"i": i, "ms": ms, "me": me, "text": " ".join(["w"] * words)}
+
+
+# Three people, episodes A1 (film 0-99), A2 (100-299), B1 (300-399). Text is filler words.
+LEAVES = {
+    "p": [
+        utt(1, 0, 99, 10),
+        utt(2, 100, 299, 5),
+        utt(3, 300, 399, 5),
+        utt(4, None, None, 4),
+    ],
+    "q": [utt(1, 100, 299, 6), utt(2, 0, 99, 6), utt(3, 300, 399, 8)],
+    "r": [utt(1, 0, 99, 2), utt(2, 0, 99, 2), utt(3, 300, 399, 4)],
+}
+RUNS = {
+    "p": [(1, 1, "A1"), (2, 2, "A2"), (3, 3, "B1"), (4, 4, "X")],
+    "q": [(1, 1, "A2"), (2, 2, "A1"), (3, 3, "B1")],
+    "r": [(1, 1, "A1"), (2, 2, "A1"), (3, 3, "B1")],
+}
+EPISODES = ["A1", "A2", "B1"]
+
+
+class Helpers(unittest.TestCase):
+    def test_codebook_codes_keep_order_and_drop_x(self):
+        lines = [
+            "# head",
+            "A  act",
+            "A1   ep",
+            "A2   ep",
+            "B  act",
+            "X  non-story",
+            "",
+            "B1 ep",
+        ]
+        self.assertEqual(nd.codebook_codes(lines), ["A", "A1", "A2", "B", "B1"])
+
+    def test_merged_joins_only_adjacent_same_code(self):
+        runs = [(1, 2, "A1"), (3, 4, "A1"), (5, 5, "B1"), (6, 6, "A1")]
+        self.assertEqual(nd.merged(runs), [(1, 4, "A1"), (5, 5, "B1"), (6, 6, "A1")])
+
+    def test_extent_needs_enough_utterances_and_people(self):
+        self.assertIsNone(nd.extent([("a", 0, 9), ("b", 0, 9)]))  # 2 utterances
+        self.assertIsNone(nd.extent([("a", 0, 9)] * 3))  # 1 person
+        self.assertEqual(nd.extent([("a", 0, 9), ("b", 10, 19), ("b", 20, 29)]), 30)
+
+    def test_kendall_tau(self):
+        self.assertEqual(nd.kendall_tau([1, 2, 3], [5, 6, 7]), 1.0)
+        self.assertEqual(nd.kendall_tau([1, 2, 3], [7, 6, 5]), -1.0)
+        self.assertAlmostEqual(nd.kendall_tau([1, 2, 3], [5, 7, 6]), 1 / 3)
+        self.assertIsNone(nd.kendall_tau([1], [1]))
+
+
+class Table(unittest.TestCase):
+    def setUp(self):
+        nd.MIN_UTTS, nd.MIN_PEOPLE = 1, 1  # tiny fixture: one span is enough
+        self.t = nd.node_table(RUNS, LEAVES, EPISODES, ["p", "q", "r"])
+
+    def tearDown(self):
+        nd.MIN_UTTS, nd.MIN_PEOPLE = 3, 2
+
+    def test_recall_words_and_share(self):
+        p = self.t["p"]
+        self.assertTrue(p["A1"]["recalled"])
+        self.assertEqual(p["A1"]["words"], 10)
+        self.assertAlmostEqual(p["A1"]["share"], 10 / 20)  # X words are not story words
+        self.assertFalse(self.t["r"]["A2"]["recalled"])
+        self.assertEqual(self.t["r"]["A1"]["utterances"], 2)
+        self.assertEqual(self.t["r"]["A1"]["runs"], 1)  # adjacent runs merge
+
+    def test_extent_is_leave_one_out(self):
+        # A2 spans come from p and q only; for p the extent uses q's span alone, and for r both
+        self.assertEqual(self.t["p"]["A2"]["extent"], 200)
+        self.assertEqual(self.t["r"]["A2"]["extent"], 200)
+        # r's A1 utterances never set r's own extent: others say 0-99
+        self.assertEqual(self.t["r"]["A1"]["extent"], 100)
+
+    def test_ratio(self):
+        p = self.t["p"]["A1"]
+        self.assertAlmostEqual(p["ratio"], math.log(0.5 / (100 / nd.FILM_SEGMENTS)))
+        self.assertIsNone(self.t["r"]["A2"]["ratio"])
+
+    def test_order(self):
+        self.assertEqual(nd.order_tau(self.t["p"], EPISODES), 1.0)
+        self.assertAlmostEqual(nd.order_tau(self.t["q"], EPISODES), 1 / 3)
+
+
+class Consistency(unittest.TestCase):
+    def table(self, people, values):
+        return {
+            s: {
+                c: {"recalled": True, "share": v, "ratio": v}
+                for c, v in zip([f"E{k}" for k in range(len(values[s]))], values[s])
+            }
+            for s in people
+        }
+
+    def test_identical_profiles_beat_the_null(self):
+        people = ["a", "b", "c", "d"]
+        prof = [float(k) for k in range(12)]
+        t = self.table(people, {s: prof for s in people})
+        r = nd.pairwise_consistency(t, "ratio", people, random.Random(0), shuffles=200)
+        self.assertAlmostEqual(r["observed"], 1.0)
+        self.assertLess(r["null_mean"], 0.3)
+        self.assertLess(r["p"], 0.01)
+
+    def test_unrelated_profiles_do_not(self):
+        rng = random.Random(1)
+        people = ["a", "b", "c", "d"]
+        t = self.table(people, {s: [rng.random() for _ in range(12)] for s in people})
+        r = nd.pairwise_consistency(t, "ratio", people, random.Random(0), shuffles=200)
+        self.assertGreater(r["p"], 0.05)
+
+    def test_ratio_is_circular_and_residual_is_calibrated(self):
+        # Shares are pure noise; film extents vary 50-fold and are the same for everyone. Over 60
+        # invented studies, "ratio" finds agreement nearly always; "residual" at about the
+        # nominal 5% rate.
+        def study(seed):
+            rng = random.Random(seed)
+            people = [f"s{k}" for k in range(6)]
+            exts = [10 * 1.3**k for k in range(16)]
+            t = {}
+            for s in people:
+                t[s] = {}
+                for k, e in enumerate(exts):
+                    share = math.exp(rng.gauss(0, 0.7)) / 100
+                    t[s][f"E{k}"] = {
+                        "recalled": True,
+                        "share": share,
+                        "extent": e,
+                        "ratio": math.log(share / (e / nd.FILM_SEGMENTS)),
+                    }
+            nd.add_residuals(t, people)
+            return [
+                nd.pairwise_consistency(t, key, people, random.Random(seed + 99), shuffles=60)["p"]
+                for key in ("ratio", "resid")
+            ]
+
+        ps = [study(seed) for seed in range(60)]
+        self.assertGreater(sum(r < 0.05 for r, _ in ps) / 60, 0.9)
+        self.assertLess(sum(q < 0.05 for _, q in ps) / 60, 0.15)
+
+    def test_residuals_remove_a_proportional_extent_effect(self):
+        t = {"a": {f"E{k}": {"recalled": True, "share": 0.001 * e, "extent": e} for k, e in enumerate([5, 10, 40, 80])}}
+        slopes = nd.add_residuals(t, ["a"])
+        self.assertAlmostEqual(slopes["a"], 1.0)
+        for r in t["a"].values():
+            self.assertAlmostEqual(r["resid"], 0.0)
+
+    def test_recall_consistency(self):
+        eps = [f"E{k}" for k in range(10)]
+        people = ["a", "b", "c", "d"]
+        same = {s: {c: {"recalled": c in eps[:5]} for c in eps} for s in people}
+        r = nd.recall_consistency(same, eps, people, random.Random(0), shuffles=200)
+        self.assertEqual(r["observed"], 4.0)  # five episodes by all four, five by none
+        self.assertLess(r["p"], 0.01)
+
+
+if __name__ == "__main__":
+    unittest.main()

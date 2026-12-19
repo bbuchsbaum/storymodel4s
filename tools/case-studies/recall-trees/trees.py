@@ -152,58 +152,60 @@ def labels_to_tree(runs):
 
 
 # ---------- distances ----------
-def lca_size_matrix(top, n):
-    """For every utterance i, the chain of ancestor ranges (smallest first)."""
-    anc = [[] for _ in range(n + 1)]
+METRICS = ("size", "break", "level")
 
-    def walk(nodes):
+
+def tree_metric(top, n, metric="size"):
+    """Return d(i, j), a tree distance between utterances i and j (1-based).
+
+    size:  the size of the smallest node containing both (the root has size n). Two utterances
+           in one large flat group count as farther apart than two in different children of a
+           small node, so sizes are comparable only within one branch.
+    break: as size, but neighbours inside one leaf group score 1, below every real break.
+           Used for break strength between neighbouring utterances.
+    level: 1 inside one leaf group; otherwise 2 + (deepest node depth) - (depth of the smallest
+           common node), with top-level nodes at depth 1 and the root at 0. A deeper common node
+           is always closer, whatever its size.
+    A flat tree (no nodes) puts every utterance in one leaf group: break and level score 1.
+    """
+    if metric not in METRICS:
+        raise ValueError(f"unknown metric {metric!r}")
+    chain = [[] for _ in range(n + 1)]  # per utterance: (s, e, depth, is_leaf), smallest first
+    deepest = 0
+
+    def walk(nodes, depth):
+        nonlocal deepest
         for nd in nodes:
+            deepest = max(deepest, depth)
             for i in range(nd["s"], nd["e"] + 1):
-                anc[i].append((nd["s"], nd["e"]))
-            walk(nd["c"])
+                chain[i].append((nd["s"], nd["e"], depth, not nd["c"]))
+            walk(nd["c"], depth + 1)
 
-    walk(top)
+    walk(top, 1)
     for i in range(1, n + 1):
-        anc[i] = list(reversed(anc[i]))  # smallest first
-    return anc
+        chain[i].reverse()
+    root = (1, n, 0, not top)
 
-
-def dist(anc, i, j, n):
-    for s, e in anc[i]:
-        if s <= j <= e:
+    def d(i, j):
+        s, e, depth, leaf = next(((s, e, dp, lf) for s, e, dp, lf in chain[i] if s <= j <= e), root)
+        if metric == "size":
             return e - s + 1
-    return n
+        if leaf:
+            return 1
+        return e - s + 1 if metric == "break" else 2 + deepest - depth
+
+    return d
 
 
 def boundary_profile(top, n):
-    """Strength of the break after each utterance i (1..n-1).
-
-    A break between two children of a node scores that node's size, so a break at the top level
-    scores n. Two neighbours inside one leaf group are not separated by any node and score 1,
-    below every real break; scoring them by the group's size would rank a non-break inside a
-    large flat group above a real break inside a smaller node.
-    """
-    anc = lca_size_matrix(top, n)
-    leaf_groups = set()
-
-    def walk(nodes):
-        for nd in nodes:
-            if nd["c"]:
-                walk(nd["c"])
-            else:
-                leaf_groups.add((nd["s"], nd["e"]))
-
-    walk(top)
-    out = []
-    for i in range(1, n):
-        lca = next(((s, e) for s, e in anc[i] if s <= i + 1 <= e), None)
-        out.append(1 if (lca in leaf_groups or (lca is None and not top)) else dist(anc, i, i + 1, n))
-    return out
+    """Strength of the break after each utterance i (1..n-1); see tree_metric("break")."""
+    d = tree_metric(top, n, "break")
+    return [d(i, i + 1) for i in range(1, n)]
 
 
-def pair_dists(top, n, pairs):
-    anc = lca_size_matrix(top, n)
-    return [dist(anc, i, j, n) for i, j in pairs]
+def pair_dists(top, n, pairs, metric="size"):
+    d = tree_metric(top, n, metric)
+    return [d(i, j) for i, j in pairs]
 
 
 def all_pairs(n, cap=60000, seed=0):

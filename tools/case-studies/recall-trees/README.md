@@ -12,8 +12,9 @@ The leaves are the human utterance segmentation of Musz & Chen (2022): 3,452 utt
 17 participants. A tree is a nested family of contiguous utterance ranges. The idea comes from
 the random tree model of Zhong et al. (arXiv 2412.01806). That model is not fitted here.
 
-Results and limits are in the
-[evidence README](../../../docs/refactor/evidence/recall-trees-20261218/README.md).
+Results and limits are in two evidence READMEs:
+[trees](../../../docs/refactor/evidence/recall-trees-20261218/README.md) (2026-12-18) and
+[node measures](../../../docs/refactor/evidence/recall-nodes-20261219/README.md) (2026-12-19).
 
 ## Arms
 
@@ -36,14 +37,17 @@ it makes trees more reliable (see the evidence README).
 | File | Does |
 |---|---|
 | `build_leaves.py` | Musz & Chen workbook to `leaves.json` and the coder inputs |
-| `trees.py` | parsing, coverage checks, labels to tree, distances, random trees |
+| `trees.py` | parsing, coverage checks, labels to tree, three distances, random trees |
 | `arms.py` | loads the four arms; reports and drops any tree failing coverage |
 | `compare.py` | agreement with nulls, movie validity, shapes, label ARI: `results.json` |
 | `matched.py` | top-k break F1 at P1's granularity: `matched.json` |
 | `shared.py` | do isolated trees break at the same film points across people? |
 | `validity.py` | a scaffold's codes against the human movie spans |
 | `receipt.py` | numbers-and-hashes receipt for `docs/refactor/evidence/` |
+| `nodes.py` | per-person recall, compression and order on a pooled scaffold (tuning six) |
+| `receipt_nodes.py` | receipt for the 2026-12-19 run |
 | `test_trees.py` | known-answer tests on hand-built trees |
+| `test_nodes.py` | known-answer tests for `nodes.py`, including the ratio circularity |
 
 ## Data and privacy
 
@@ -69,6 +73,9 @@ python3 $T/shared.py
 python3 $T/validity.py p1_labels.txt
 python3 $T/validity.py p2/p2_output.txt "# LABELS"
 python3 $T/receipt.py docs/refactor/evidence/recall-trees-20261218/receipt.json
+python3 $T/compare.py results-20261219.json        # adds the level metric
+python3 $T/nodes.py nodes-20261219.json
+python3 $T/receipt_nodes.py docs/refactor/evidence/recall-nodes-20261219/receipt.json
 bash tools/ci/python-tool-tests.sh $T
 ```
 
