@@ -76,6 +76,33 @@ class Helpers(unittest.TestCase):
         self.assertEqual(fm.break_even(null), 0.3)
         self.assertIsNone(fm.break_even({"0.100": {"p": 0.01}}))
 
+    def test_null_noise_removes_the_mapping_error_part(self):
+        table, _ = study(random.Random(4), 0.0)
+        people = list(table)
+        tau = 0.3
+        fits, model = fm.null_model(table, people, tau)
+        xs = list(model["x"].values())
+        lam = (statistics.pvariance(xs) - tau * tau) / statistics.pvariance(xs)
+        self.assertAlmostEqual(model["lam"], lam)
+        for s in people:
+            rows = [r for r in table[s].values() if r["recalled"]]
+            x = [math.log(r["extent"]) for r in rows]
+            y = [math.log(r["share"]) for r in rows]
+            b_hat, a = nd.ols(x, y)
+            rv = sum((w - a - b_hat * u) ** 2 for u, w in zip(x, y)) / (len(x) - 2)
+            _, _, b, noise = fits[s]
+            self.assertAlmostEqual(b, b_hat / lam)
+            self.assertAlmostEqual(noise, math.sqrt(rv - b_hat**2 * tau**2 / lam))
+
+    def test_true_extents_shrink_toward_the_mean(self):
+        model = {"x": {"lo": -2.0, "hi": 0.0}, "mean": -1.0, "lam": 0.6, "sd": 0.3}
+        rng = random.Random(8)
+        draws = [fm.draw_true(model, rng) for _ in range(4000)]
+        for c, want in (("lo", -1.6), ("hi", -0.4)):
+            v = [d[c] for d in draws]
+            self.assertAlmostEqual(statistics.mean(v), want, delta=0.02)
+            self.assertAlmostEqual(statistics.pstdev(v), 0.3, delta=0.02)
+
     def test_drop_one_refits_without_the_episode(self):
         table, _ = study(random.Random(3), 0.8)
         people = list(table)
@@ -111,16 +138,19 @@ class FixedExtent(unittest.TestCase):
             self.assertEqual(t[s]["A1"]["extent"], 0.25)
             self.assertIsNone(t[s]["A2"]["extent"])
         self.assertAlmostEqual(t["p"]["A1"]["ratio"], math.log((2 / 3) / 0.25))
+        with self.assertRaises(KeyError):
+            nd.node_table(runs, leaves, ["A1", "A2"], ["p", "q"], fixed_extent={"A1": 0.25})
 
 
-def study(rng, u_sd, tau=0.4, n_eps=25, people=6):
+def study(rng, u_sd, tau=0.4, n_eps=25, people=6, extent_sd=0.8, single=False):
     """An invented study: true extents, two independent mappers with log error SD tau, and
-    log shares a + b log(true extent) + u (shared, SD u_sd) + noise. Returns (table, tau_hat)."""
+    log shares a + b log(true extent) + u (shared, SD u_sd) + noise. The mapped extent is the
+    mappers' geometric mean, or mapper A alone when `single`. Returns (table, tau_hat)."""
     eps = [f"E{k}" for k in range(n_eps)]
-    true = {c: math.exp(rng.gauss(math.log(0.03), 0.8)) for c in eps}
+    true = {c: math.exp(rng.gauss(math.log(0.03), extent_sd)) for c in eps}
     a_map = {c: true[c] * math.exp(rng.gauss(0, tau)) for c in eps}
     b_map = {c: true[c] * math.exp(rng.gauss(0, tau)) for c in eps}
-    mapped = {c: math.sqrt(a_map[c] * b_map[c]) for c in eps}
+    mapped = a_map if single else {c: math.sqrt(a_map[c] * b_map[c]) for c in eps}
     u = {c: rng.gauss(0, u_sd) for c in eps}
     table = {}
     for p in range(people):
@@ -142,11 +172,13 @@ def study(rng, u_sd, tau=0.4, n_eps=25, people=6):
 class MappingNull(unittest.TestCase):
     """The shuffle null ignores shared mapping error; the mapping-error null must not."""
 
-    def rates(self, u_sd, tau, n=30):
+    def rates(self, u_sd, tau, n=30, true_tau=False, **kw):
         rng = random.Random(2026)
         cal = shuf = 0
         for k in range(n):
-            table, tau_hat = study(rng, u_sd, tau)
+            table, tau_hat = study(rng, u_sd, tau, **kw)
+            if true_tau:
+                tau_hat = tau
             people = list(table)
             r = fm.analyse(
                 table, people, (tau_hat,), seed=k, sims=200, shuffles=200
@@ -159,6 +191,13 @@ class MappingNull(unittest.TestCase):
         cal, shuf = self.rates(u_sd=0.0, tau=1.0)
         self.assertLessEqual(cal, 0.10)
         self.assertGreaterEqual(shuf, 0.40)
+
+    def test_data_like_regime_is_not_anticonservative(self):
+        # 35 episodes, extent SD 0.7, one mapper, null at the true tau: reliability about 0.7,
+        # where the real data's break-even sits; no slack from the geometric mean. Measured
+        # over 200 studies the size is about 7% at a nominal 5% (3% at 1%): mildly liberal.
+        cal, _ = self.rates(0.0, 0.4, n=60, true_tau=True, n_eps=35, extent_sd=0.7, single=True)
+        self.assertLessEqual(cal, 0.12)
 
     def test_real_shared_residual_is_detected(self):
         cal, _ = self.rates(u_sd=0.8, tau=0.4)

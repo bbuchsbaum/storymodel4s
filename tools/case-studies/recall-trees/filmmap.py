@@ -204,21 +204,27 @@ def null_model(table, people, tau):
             (u - mx) ** 2 for u in x
         )
         a = my - b_hat * mx
-        resid_var = statistics.pvariance([w - a - b_hat * u for u, w in zip(x, y)])
+        # n - 2 degrees of freedom: a and b_hat were fitted on these points
+        resid_var = sum((w - a - b_hat * u) ** 2 for u, w in zip(x, y)) / (len(x) - 2)
         b = b_hat / lam
         noise_var = max(resid_var - b * b * lam * tau * tau, 0.05 * resid_var)
         fits[s] = ([c for c, _ in rows], x, b, math.sqrt(noise_var))
     return fits, {"x": xs, "mean": m, "lam": lam, "sd": math.sqrt(lam) * tau}
 
 
+def draw_true(model, rng):
+    """One draw of the true log extents given the mapped ones: N(m + lam (x - m), lam tau^2)."""
+    lam, m, sd = model["lam"], model["mean"], model["sd"]
+    return {c: m + lam * (x - m) + rng.gauss(0, sd) for c, x in model["x"].items()}
+
+
 def simulate_null(fits, model, people, rng, sims=1000):
     """Mean pairwise residual Spearman when only shared mapping error links people: each
     draw picks true extents given the mapped ones, shares from the true extents with each
     person's own noise, and refits residuals on the mapped extents, as for the data."""
-    lam, m, sd = model["lam"], model["mean"], model["sd"]
     out = []
     for _ in range(sims):
-        true = {c: m + lam * (x - m) + rng.gauss(0, sd) for c, x in model["x"].items()}
+        true = draw_true(model, rng)
         vals = {}
         for s in people:
             cs, x, b, noise = fits[s]
@@ -266,6 +272,9 @@ def analyse(table, people, taus, seed=11, sims=1000, shuffles=1000):
         res["reliability"] = model["lam"]
         out["mapping_null"][f"{t:.3f}"] = res
     out["break_even_tau"] = break_even(out["mapping_null"])
+    # the null runs about 7% at a nominal 5% in a data-like regime (test_filmmap), so the
+    # stricter margin is reported too
+    out["break_even_tau_01"] = break_even(out["mapping_null"], alpha=0.01)
     return out
 
 

@@ -40,8 +40,11 @@ true extents with that person's disattenuated slope and own noise, and refits re
 the mapped extents, as for the data. Only mapping error links people under this null. Tau is
 estimated from the two mappers' disagreement, SD(log A − log B) / √2, and the null is then
 repeated at larger tau to find where it would explain the observed agreement. On invented
-studies (`test_filmmap.py`) the null holds false positives at or below 10% where the
-within-person shuffle null exceeds 40%, and it still detects a real shared residual.
+studies (`test_filmmap.py`) the within-person shuffle null gives over 40% false positives under
+shared mapping error; this null does not, and it still detects a real shared residual. In a
+regime like the data (35 episodes, one mapper, reliability about 0.7) its size is about 7% at a
+nominal 5% and 3% at a nominal 1%, measured over 200 invented studies, so it is mildly liberal.
+The margins below are therefore given at both levels, and the 1% one is the one to quote.
 
 ## Results
 
@@ -57,48 +60,63 @@ by 0.56. Per-person slopes are steeper on blind extents (0.36–0.86, against 0.
 
 **Residual consistency on blind extents:**
 
-| Extent | Consistency | Shuffle null | Drop one episode | Slopes | Fails at tau |
+| Extent | Consistency | Shuffle null | Drop one episode | Slopes | Fails at tau (0.01 / 0.05) |
 |---|---|---|---|---|---|
-| AB | 0.37 | 0.00 | 0.28–0.40 | 0.36–0.86 | 0.40 |
-| A | 0.34 | 0.00 | 0.28–0.37 | 0.39–0.88 | 0.40 |
-| B | 0.39 | 0.00 | 0.30–0.41 | 0.33–0.83 | 0.45 |
-| Scene | 0.44 | 0.00 | 0.38–0.46 | 0.19–0.54 | not reached |
+| AB | 0.37 | 0.00 | 0.28–0.40 | 0.36–0.86 | 0.40 / 0.45 |
+| A | 0.34 | 0.00 | 0.28–0.37 | 0.39–0.88 | 0.35 / 0.40 |
+| B | 0.39 | 0.00 | 0.30–0.41 | 0.33–0.83 | 0.45 / 0.45 |
+| Scene | 0.44 | 0.00 | 0.38–0.46 | 0.19–0.54 | not reached / not reached |
 
 *Drop one episode* is the range of the statistic with each episode left out in turn (removing
 E3 lowers it most in every variant). *Slopes* are the per-person log–log slopes of word share
 on extent. *Fails at tau* is the smallest tau tried at which the mapping-error null's p exceeds
-0.05 (tried: the estimate, then 0.20 to 0.50 in steps of 0.05). The shuffle null's p is 0.001
-in every row.
+0.01, then 0.05 (tried: the estimate, then 0.20 to 0.50 in steps of 0.05). The shuffle null's
+p is 0.001 in every row. Fitting a quadratic or cubic in log extent instead of a line leaves
+the statistic about where it is (AB 0.37 and 0.38, Scene 0.43 and 0.40; checked by the
+reviewer), so a shared curved length effect does not explain it.
 
 **Mapping-error null, mean (p), by tau:**
 
 | Extent | tau 0.10 | tau 0.30 | tau 0.35 | tau 0.40 | tau 0.45 | tau 0.50 |
 |---|---|---|---|---|---|---|
-| AB | 0.01 (0.001) | 0.11 (0.001) | 0.17 (0.008) | 0.24 (0.076) | 0.33 (0.319) | 0.44 (0.784) |
-| A | 0.01 (0.001) | 0.13 (0.005) | 0.19 (0.041) | 0.27 (0.202) | 0.36 (0.589) | 0.49 (0.943) |
-| B | 0.00 (0.001) | 0.09 (0.001) | 0.14 (0.002) | 0.19 (0.012) | 0.28 (0.109) | 0.36 (0.419) |
-| Scene | 0.00 (0.001) | 0.03 (0.001) | 0.04 (0.001) | 0.06 (0.001) | 0.08 (0.001) | 0.11 (0.001) |
+| AB | 0.01 (0.001) | 0.11 (0.001) | 0.16 (0.006) | 0.22 (0.050) | 0.31 (0.250) | 0.41 (0.710) |
+| A | 0.01 (0.001) | 0.12 (0.004) | 0.18 (0.028) | 0.25 (0.143) | 0.34 (0.513) | 0.46 (0.907) |
+| B | 0.00 (0.001) | 0.09 (0.001) | 0.13 (0.002) | 0.18 (0.008) | 0.26 (0.077) | 0.34 (0.307) |
+| Scene | 0.00 (0.001) | 0.03 (0.001) | 0.04 (0.001) | 0.05 (0.001) | 0.08 (0.001) | 0.10 (0.001) |
 
 ## Verdict
 
-**Supported, with stated limits.** On recall-blind extents, the six tuning participants agree on
-which episodes they tell at more or less length than film length predicts: residual
-consistency 0.37 (0.28–0.40 dropping any one episode), against a null of 0.01 at the mappers'
-estimated error. Shared mapping error would explain it only if the mapped log extent were off
-by an SD of about 0.4 (an episode's length wrong by a factor of about 1.5), four times the two
-mappers' disagreement. The coarser scene definition gives 0.44, and the null does not reach it
-at any tau tried.
+**Supported on these extents, with a modest margin.** On recall-blind extents, the six tuning
+participants agree on which episodes they tell at more or less length than film length
+predicts: residual consistency 0.37 (0.28–0.40 dropping any one episode), against a null of
+0.01 at the mappers' estimated error. A shared error in the mapped log extents would explain it
+once its SD reaches about 0.40 (0.35–0.45 across the single-mapper and combined extents), that
+is, an episode's length wrong by a factor of about 1.5.
+
+That margin should be judged against how much reasonable extent definitions differ, not
+against the two mappers' disagreement, which only measures two runs of one model. The
+recall-derived extents of PR 44 and the scene-snapped one differ from AB by a log-diff SD of
+0.50–0.56. Split evenly between two definitions, that is about 0.35–0.40 each, right at the
+margin. So the result holds for the fine film mapping used here, and a shared error of
+definition as large as those between definitions would roughly explain it. The scene-snapped
+variant (0.44, never reached by the null) is not independent protection, because it is built
+from the same mapper ranges.
 
 Limits:
 
 - **Shared misreadings.** Both mappers are the same model reading the same annotation, so
-  errors they share are invisible to the tau estimate. The break-even tau of 0.40 is the margin
-  that protects against them. It is smaller than the 0.56 by which the scene definition
-  differs from AB, but that difference is a change of definition, and the effect holds under
-  both definitions.
-- **Recall-defined episodes.** The P1 episodes were written from all 17 recalls, so "film
-  length" is the length of what the codebook names. A recall-free segmentation of the film
-  would be a stronger test.
+  errors they share are invisible to the tau estimate.
+- **Blindness rests on instruction.** The mappers saw an input holding only the 35 episode
+  lines (and 7 act lines) and the film annotation, but they ran with file access beside the
+  recall data, and no transcripts or tool logs were kept. Mapper A's file was written 25
+  seconds after mapper B's; the two differ on 16 of 35 lines. Running mappers in a directory
+  holding only the input, with their tool logs hashed into the receipt, would close this.
+- **Prior knowledge.** The model may know "A Study in Pink" and its memorable moments; the
+  prompt only asks it to ignore them.
+- **Recall-defined episodes.** The P1 episodes and their cue words were written from all 17
+  recalls, the checking and reserved participants included (no number here is computed on
+  them). "Film length" is the length of what the codebook names. A recall-free segmentation of
+  the film would be a stronger test.
 - **LLM labels.** Every utterance's episode code comes from an LLM coder; no human coded these
   recalls against the scaffold.
 - **Scope.** Six people, one scaffold (P2's episodes were not mapped), one film. The episodes

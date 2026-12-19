@@ -30,7 +30,7 @@ def tables(receipt):
     taus = sorted(rc["AB"]["mapping_null"], key=float)
     shown = taus[:1] + [t for t in taus if float(t) >= 0.3]
     one = [
-        "| Extent | Consistency | Shuffle null | Drop one episode | Slopes | Fails at tau |",
+        "| Extent | Consistency | Shuffle null | Drop one episode | Slopes | Fails at tau (0.01 / 0.05) |",
         "|---|---|---|---|---|---|",
     ]
     two = [
@@ -40,11 +40,14 @@ def tables(receipt):
     for k, name in VARIANTS.items():
         r = rc[k]
         sl = list(r["slopes"].values())
-        be = r["break_even_tau"]
+        be = " / ".join(
+            f"{v:.2f}" if v is not None else "not reached"
+            for v in (r["break_even_tau_01"], r["break_even_tau"])
+        )
         one.append(
             f"| {name} | {r['observed']:.2f} | {f2(r['shuffle']['null_mean'])} "
             f"| {r['drop_one']['min']:.2f}–{r['drop_one']['max']:.2f} "
-            f"| {min(sl):.2f}–{max(sl):.2f} | {f'{be:.2f}' if be is not None else 'not reached'} |"
+            f"| {min(sl):.2f}–{max(sl):.2f} | {be} |"
         )
         two.append(
             f"| {name} | "

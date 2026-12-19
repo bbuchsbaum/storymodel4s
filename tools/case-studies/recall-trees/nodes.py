@@ -187,7 +187,9 @@ def node_table(runs_of, leaves, episodes, people, extent_of=span_extent, fixed_e
             ranges = [ab for rs in mine for ab in rs]
             w = sum(words[s][i] for a, b in ranges for i in range(a, b + 1))
             if fixed_extent is not None:
-                ext = fixed_extent.get(c)
+                if c not in fixed_extent:
+                    raise KeyError(f"fixed_extent has no entry for {c}")
+                ext = fixed_extent[c]
             else:
                 ext = extent_of([x for x in spans_of[c] if x[0] != s])
             share = w / episode_words if episode_words else None
