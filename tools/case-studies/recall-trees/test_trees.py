@@ -175,6 +175,25 @@ class Agreement(unittest.TestCase):
         self.assertAlmostEqual(r["level_rho"], 1.0)
         self.assertLess(r["level_null"], r["level_rho"])
 
+    def test_level_null_is_scored_with_the_level_metric(self):
+        t1 = t.labels_to_tree([(1, 3, "A1"), (4, 6, "A2"), (7, 30, "B1")])
+        t2 = t.labels_to_tree([(1, 10, "A1"), (11, 12, "A2"), (13, 30, "B1")])
+        n, pairs = 30, t.all_pairs(30)
+
+        def null(metric):
+            d1, f, rng, vals = t.pair_dists(t1, n, pairs, "level"), t.tree_metric(t2, n, metric), random.Random(1), []
+            for _ in range(5):
+                k = rng.randrange(1, n)
+
+                def sg(i, k=k):
+                    return (i - 1 + k) % n + 1
+
+                vals.append(t.spearman(d1, [f(sg(i), sg(j)) for i, j in pairs]))
+            return sum(vals) / len(vals)
+
+        self.assertNotAlmostEqual(null("level"), null("size"), places=3)
+        self.assertAlmostEqual(compare.agree(t1, t2, n, shifts=5)["level_null"], null("level"))
+
     def test_boundary_null_uses_the_break_rule(self):
         t1 = t.labels_to_tree([(1, 3, "A1"), (4, 6, "A2"), (7, 30, "B1")])
         t2 = t.labels_to_tree([(1, 10, "A1"), (11, 12, "A2"), (13, 30, "B1")])

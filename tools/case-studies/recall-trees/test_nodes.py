@@ -47,14 +47,33 @@ class Helpers(unittest.TestCase):
         ]
         self.assertEqual(nd.codebook_codes(lines), ["A", "A1", "A2", "B", "B1"])
 
-    def test_merged_joins_only_adjacent_same_code(self):
-        runs = [(1, 2, "A1"), (3, 4, "A1"), (5, 5, "B1"), (6, 6, "A1")]
-        self.assertEqual(nd.merged(runs), [(1, 4, "A1"), (5, 5, "B1"), (6, 6, "A1")])
+    def test_merged_joins_across_asides_but_not_other_codes(self):
+        runs = [(1, 2, "A1"), (3, 3, "X"), (4, 4, "A1"), (5, 5, "A"), (6, 6, "A1")]
+        self.assertEqual(
+            nd.merged(runs), [("A1", [(1, 2), (4, 4)]), ("A", [(5, 5)]), ("A1", [(6, 6)])]
+        )
+
+    def test_quantile_trims_symmetrically(self):
+        v = list(range(11))  # 0..10
+        self.assertEqual((nd.quantile(v, 0.1), nd.quantile(v, 0.9)), (1, 9))
 
     def test_extent_needs_enough_utterances_and_people(self):
-        self.assertIsNone(nd.extent([("a", 0, 9), ("b", 0, 9)]))  # 2 utterances
-        self.assertIsNone(nd.extent([("a", 0, 9)] * 3))  # 1 person
-        self.assertEqual(nd.extent([("a", 0, 9), ("b", 10, 19), ("b", 20, 29)]), 30)
+        self.assertIsNone(nd.span_extent([("a", 0, 9), ("b", 0, 9)]))  # 2 utterances
+        self.assertIsNone(nd.span_extent([("a", 0, 9)] * 3))  # 1 person
+        spans = [("a", 1, 10), ("b", 11, 20), ("b", 21, 30)]
+        self.assertAlmostEqual(nd.span_extent(spans), 30 / nd.FILM_SEGMENTS)
+
+    def test_scene_extent_uses_scene_durations_not_spread(self):
+        # Segments 1-10 are scene 1 (100 s), 11-20 scene 2 (50 s), 21-30 scene 3 (850 s).
+        scene_of = {g: 1 if g <= 10 else 2 if g <= 20 else 3 for g in range(1, 31)}
+        f = nd.scene_extent_fn(scene_of, {1: 100.0, 2: 50.0, 3: 850.0}, 1000.0)
+        # Narrow and wide spans inside scene 1 give the same extent: the scene's length.
+        self.assertAlmostEqual(f([("a", 2, 3), ("b", 4, 4), ("b", 5, 5)]), 0.1)
+        self.assertAlmostEqual(f([("a", 1, 10), ("b", 1, 10), ("b", 1, 10)]), 0.1)
+        # A scene with under 20% of the midpoints is left out (1 of 6 in scene 3).
+        spans = [("a", 5, 5)] * 3 + [("b", 15, 15)] * 2 + [("b", 25, 25)]
+        self.assertAlmostEqual(f(spans), 0.15)
+        self.assertIsNone(f([("a", 5, 5)] * 3))  # one person: too thin
 
     def test_kendall_tau(self):
         self.assertEqual(nd.kendall_tau([1, 2, 3], [5, 6, 7]), 1.0)
@@ -66,7 +85,7 @@ class Helpers(unittest.TestCase):
 class Table(unittest.TestCase):
     def setUp(self):
         nd.MIN_UTTS, nd.MIN_PEOPLE = 1, 1  # tiny fixture: one span is enough
-        self.t = nd.node_table(RUNS, LEAVES, EPISODES, ["p", "q", "r"])
+        self.t = nd.node_table(RUNS, LEAVES, EPISODES, ["p", "q", "r"], nd.span_extent)
 
     def tearDown(self):
         nd.MIN_UTTS, nd.MIN_PEOPLE = 3, 2
@@ -82,14 +101,25 @@ class Table(unittest.TestCase):
 
     def test_extent_is_leave_one_out(self):
         # A2 spans come from p and q only; for p the extent uses q's span alone, and for r both
-        self.assertEqual(self.t["p"]["A2"]["extent"], 200)
-        self.assertEqual(self.t["r"]["A2"]["extent"], 200)
+        self.assertAlmostEqual(self.t["p"]["A2"]["extent"], 0.2)
+        self.assertAlmostEqual(self.t["r"]["A2"]["extent"], 0.2)
         # r's A1 utterances never set r's own extent: others say 0-99
-        self.assertEqual(self.t["r"]["A1"]["extent"], 100)
+        self.assertAlmostEqual(self.t["r"]["A1"]["extent"], 0.1)
+
+    def test_share_denominator_is_episode_words_only(self):
+        runs = {"p": [(1, 1, "A1"), (2, 2, "A"), (3, 3, "B1"), (4, 4, "X")]}
+        t = nd.node_table(runs, {"p": LEAVES["p"]}, EPISODES, ["p"], nd.span_extent)
+        self.assertAlmostEqual(t["p"]["A1"]["share"], 10 / 15)  # bare act A and X excluded
+
+    def test_an_aside_is_not_a_revisit(self):
+        runs = {"p": [(1, 1, "A1"), (2, 2, "X"), (3, 3, "A1"), (4, 4, "B1")]}
+        t = nd.node_table(runs, {"p": LEAVES["p"]}, EPISODES, ["p"], nd.span_extent)
+        self.assertEqual(t["p"]["A1"]["runs"], 1)
+        self.assertEqual(t["p"]["A1"]["utterances"], 2)  # the aside is not A1 speech
 
     def test_ratio(self):
         p = self.t["p"]["A1"]
-        self.assertAlmostEqual(p["ratio"], math.log(0.5 / (100 / nd.FILM_SEGMENTS)))
+        self.assertAlmostEqual(p["ratio"], math.log(0.5 / 0.1))
         self.assertIsNone(self.t["r"]["A2"]["ratio"])
 
     def test_order(self):

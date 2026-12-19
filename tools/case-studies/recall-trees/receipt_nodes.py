@@ -23,6 +23,7 @@ FILES = [
     "p2/p2_output.txt",
     "results-20261219.json",
     "nodes-20261219.json",
+    "../Sherlock_Segments_1000_NN_2017.tsv",
 ]
 
 

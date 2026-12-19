@@ -55,31 +55,79 @@ def codebook_codes(lines):
     return out
 
 
-def merged(runs):
-    """Runs with adjacent runs of one code joined."""
+def merged(runs, skip=("X",)):
+    """Runs of one code joined when adjacent or separated only by `skip` (non-story) runs.
+
+    Joined runs keep their own utterance ranges, so an aside is never counted as episode
+    speech; only the run count (and so revisits) sees through it.
+    """
     out = []
     for a, b, c in runs:
-        if out and out[-1][2] == c and out[-1][1] == a - 1:
-            out[-1] = (out[-1][0], b, c)
+        if c in skip:
+            continue
+        if out and out[-1][0] == c:
+            out[-1][1].append((a, b))
         else:
-            out.append((a, b, c))
+            out.append((c, [(a, b)]))
     return out
 
 
 def quantile(v, q):
+    """Nearest-rank quantile with symmetric trimming: index round(q * (n - 1))."""
     v = sorted(v)
-    return v[min(len(v) - 1, int(q * len(v)))]
+    return v[round(q * (len(v) - 1))]
 
 
-def extent(spans):
-    """Film extent from (participant, start, end) spans, or None when too thin."""
-    if len(spans) < MIN_UTTS or len({p for p, _, _ in spans}) < MIN_PEOPLE:
+def thin(spans):
+    return len(spans) < MIN_UTTS or len({p for p, _, _ in spans}) < MIN_PEOPLE
+
+
+def span_extent(spans):
+    """Recalled film extent, as a fraction of the film: the 10th percentile of the spans' starts
+    to the 90th of their ends. It widens with how much of the film recall covered, so a shared
+    misestimate moves every person's residual the same way. None when too thin."""
+    if thin(spans):
         return None
-    lo, hi = (
-        quantile([a for _, a, _ in spans], 0.1),
-        quantile([b for _, _, b in spans], 0.9),
-    )
-    return max(hi - lo + 1, 1)
+    lo = quantile([a for _, a, _ in spans], 0.1)
+    hi = quantile([b for _, _, b in spans], 0.9)
+    return max(hi - lo + 1, 1) / FILM_SEGMENTS
+
+
+def load_scenes(path):
+    """(scene of each segment, seconds of each scene, film seconds) from the Musz & Chen
+    segment table, whose "Scene Segments" column names a scene at its first segment."""
+    import csv
+
+    with open(path, newline="") as f:
+        rows = list(csv.reader(f, delimiter="\t"))
+    head = [h.strip() for h in rows[0]]
+    col, t0, t1 = head.index("Scene Segments"), head.index("Start Time (s)"), head.index("End Time (s)")
+    scene_of, seconds, k = {}, {}, 0
+    for r in rows[1:]:
+        if r[col].strip():
+            k += 1
+        seg = int(r[0])
+        scene_of[seg] = k
+        seconds[k] = seconds.get(k, 0) + float(r[t1]) - float(r[t0])
+    return scene_of, seconds, sum(seconds.values())
+
+
+def scene_extent_fn(scene_of, seconds, film_seconds, min_share=0.2):
+    """Film extent from the film's own scene durations: the scenes holding at least `min_share`
+    of the spans' midpoints, as a fraction of the film. Recall picks the scenes; their length
+    comes from the film, not from how widely recall spread."""
+
+    def f(spans):
+        if thin(spans):
+            return None
+        counts = {}
+        for _, a, b in spans:
+            k = scene_of[round((a + b) / 2)]
+            counts[k] = counts.get(k, 0) + 1
+        keep = [k for k, n in counts.items() if n >= min_share * len(spans)]
+        return sum(seconds[k] for k in keep) / film_seconds
+
+    return f
 
 
 def kendall_tau(x, y):
@@ -94,8 +142,9 @@ def kendall_tau(x, y):
     return conc / (n * (n - 1) / 2)
 
 
-def node_table(runs_of, leaves, episodes, people):
-    """{person: {episode: row}} for the given people."""
+def node_table(runs_of, leaves, episodes, people, extent_of=span_extent):
+    """{person: {episode: row}} for the given people. extent_of maps the other participants'
+    (participant, start, end) spans for an episode to a fraction of the film, or None."""
     words = {s: {u["i"]: len(u["text"].split()) for u in leaves[s]} for s in people}
     span = {
         s: {
@@ -115,25 +164,27 @@ def node_table(runs_of, leaves, episodes, people):
     table = {}
     for s in people:
         runs = merged(runs_of[s])
-        story_words = sum(
-            words[s][i] for a, b, c in runs if c != "X" for i in range(a, b + 1)
+        ep_set = set(episodes)
+        episode_words = sum(  # the denominator: words coded to any episode (no bare-act summaries)
+            words[s][i] for c, rs in runs if c in ep_set for a, b in rs for i in range(a, b + 1)
         )
         rows = {}
         for c in episodes:
-            mine = [(a, b) for a, b, cc in runs if cc == c]
-            w = sum(words[s][i] for a, b in mine for i in range(a, b + 1))
-            ext = extent([x for x in spans_of[c] if x[0] != s])
-            share = w / story_words if story_words else None
-            ratio = math.log(share / (ext / FILM_SEGMENTS)) if share and ext else None
+            mine = [rs for cc, rs in runs if cc == c]
+            ranges = [ab for rs in mine for ab in rs]
+            w = sum(words[s][i] for a, b in ranges for i in range(a, b + 1))
+            ext = extent_of([x for x in spans_of[c] if x[0] != s])
+            share = w / episode_words if episode_words else None
+            ratio = math.log(share / ext) if share and ext else None
             rows[c] = {
                 "recalled": bool(mine),
-                "utterances": sum(b - a + 1 for a, b in mine),
+                "utterances": sum(b - a + 1 for a, b in ranges),
                 "words": w,
                 "share": share,
                 "extent": ext,
                 "ratio": ratio,
                 "runs": len(mine),
-                "first": mine[0][0] if mine else None,
+                "first": ranges[0][0] if ranges else None,
             }
         table[s] = rows
     return table
@@ -276,33 +327,44 @@ def scaffold(name):
     return codes, parse_labels("p2/p2_output.txt", "# LABELS")
 
 
+EXTENTS = ("scene", "span")
+
+
 def main():
     out_name = sys.argv[1] if len(sys.argv) > 1 else "nodes.json"
     enter_work_dir()
     leaves = load_leaves()
-    out = {"people": TUNE, "scaffolds": {}, "rows": {}}
+    scene_of, seconds, film = load_scenes("../Sherlock_Segments_1000_NN_2017.tsv")
+    extent_fns = {"scene": scene_extent_fn(scene_of, seconds, film), "span": span_extent}
+    out = {"people": TUNE, "scenes": len(seconds), "film_seconds": film, "scaffolds": {}, "rows": {}}
     for name in ("P1", "P2"):
         codes, runs_of = scaffold(name)
         episodes = [c for c in codes if len(c) > 1]
-        table = node_table(runs_of, leaves, episodes, TUNE)
-        summ = summarize(name, table, episodes, TUNE)
-        out["scaffolds"][name] = summ
-        out["rows"][name] = table
-        print(
-            f"\n== {name}: {len(episodes)} episodes, {summ['episodes_with_extent']} with a film extent =="
-        )
-        for s, r in summ["per_person"].items():
-            print(
-                f"  {s}: recalled {r['episodes_recalled']}/{len(episodes)}, order tau {r['order_tau']:.2f}, revisits {r['revisits']}, extent slope {r['extent_slope']:.2f}"
-            )
-        print(f"  recall vs extent: rho {summ['recall_vs_extent_rho']:.2f}")
-        for key in ("recall_consistency", "share_consistency", "residual_consistency"):
-            c = summ[key]
-            print(
-                f"  {key}: observed {c['observed']:.3f}  null {c['null_mean']:.3f}  p {c['p']:.3f}"
-            )
+        for mode in EXTENTS:
+            key = f"{name}/{mode}"
+            table = node_table(runs_of, leaves, episodes, TUNE, extent_fns[mode])
+            summ = summarize(key, table, episodes, TUNE)
+            out["scaffolds"][key] = summ
+            out["rows"][key] = table
+            report(key, summ, episodes)
     with open(out_name, "w") as f:
         json.dump(out, f, indent=1)
+
+
+def report(name, summ, episodes):
+    print(
+        f"\n== {name}: {len(episodes)} episodes, {summ['episodes_with_extent']} with a film extent =="
+    )
+    for s, r in summ["per_person"].items():
+        print(
+            f"  {s}: recalled {r['episodes_recalled']}/{len(episodes)}, order tau {r['order_tau']:.2f}, revisits {r['revisits']}, extent slope {r['extent_slope']:.2f}"
+        )
+    print(f"  recall vs extent: rho {summ['recall_vs_extent_rho']:.2f}")
+    for key in ("recall_consistency", "share_consistency", "residual_consistency"):
+        c = summ[key]
+        print(
+            f"  {key}: observed {c['observed']:.3f}  null {c['null_mean']:.3f}  p {c['p']:.3f}"
+        )
 
 
 if __name__ == "__main__":
