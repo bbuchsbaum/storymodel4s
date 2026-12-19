@@ -153,9 +153,11 @@ def kendall_tau(x, y):
     return conc / (n * (n - 1) / 2)
 
 
-def node_table(runs_of, leaves, episodes, people, extent_of=span_extent):
+def node_table(runs_of, leaves, episodes, people, extent_of=span_extent, fixed_extent=None):
     """{person: {episode: row}} for the given people. extent_of maps the other participants'
-    (participant, start, end) spans for an episode to a fraction of the film, or None."""
+    (participant, start, end) spans for an episode to a fraction of the film, or None.
+    fixed_extent, when given, is {episode: fraction or None} set without recall and used
+    instead, the same for every person."""
     words = {s: {u["i"]: len(u["text"].split()) for u in leaves[s]} for s in people}
     span = {
         s: {
@@ -184,7 +186,10 @@ def node_table(runs_of, leaves, episodes, people, extent_of=span_extent):
             mine = [rs for cc, rs in runs if cc == c]
             ranges = [ab for rs in mine for ab in rs]
             w = sum(words[s][i] for a, b in ranges for i in range(a, b + 1))
-            ext = extent_of([x for x in spans_of[c] if x[0] != s])
+            if fixed_extent is not None:
+                ext = fixed_extent.get(c)
+            else:
+                ext = extent_of([x for x in spans_of[c] if x[0] != s])
             share = w / episode_words if episode_words else None
             ratio = math.log(share / ext) if share and ext else None
             rows[c] = {
@@ -208,18 +213,24 @@ def order_tau(rows, episodes):
     )
 
 
+def mean_pairwise(vals, people):
+    """Mean over pairs of people of the Spearman of their {episode: value} maps, over the
+    episodes both have (pairs sharing fewer than 4 are skipped); NaN when no pair qualifies."""
+    rs = []
+    for a, b in combinations(people, 2):
+        common = sorted(set(vals[a]) & set(vals[b]))
+        if len(common) >= 4:
+            r = spearman([vals[a][c] for c in common], [vals[b][c] for c in common])
+            if r == r:
+                rs.append(r)
+    return statistics.mean(rs) if rs else float("nan")
+
+
 def pairwise_consistency(table, key, people, rng, shuffles=1000):
     """Mean pairwise Spearman of `key` over shared recalled episodes, and its shuffle null."""
 
     def stat(vals):
-        rs = []
-        for a, b in combinations(people, 2):
-            common = sorted(set(vals[a]) & set(vals[b]))
-            if len(common) >= 4:
-                r = spearman([vals[a][c] for c in common], [vals[b][c] for c in common])
-                if r == r:
-                    rs.append(r)
-        return statistics.mean(rs) if rs else float("nan")
+        return mean_pairwise(vals, people)
 
     vals = {
         s: {

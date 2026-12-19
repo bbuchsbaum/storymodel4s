@@ -1,0 +1,43 @@
+You are placing story episodes in a film. Read exactly one file: {DIR}/input.txt. Do not open,
+list or search any other file or directory, and do not run code that does. In particular, do not
+look for recall transcripts, codebooks, labels, trees, earlier mappings or results anywhere on
+disk; the point of this task is that nothing but the film annotation decides where an episode is.
+
+The file has two parts.
+- EPISODES: a list of story episodes from the first episode of the TV series Sherlock ("A Study
+  in Pink"), grouped under acts. An act line has a bare letter (A, B, ...); an episode line has a
+  letter and a digit (A1, B2, ...). Each episode line has a short title and a few cue words.
+- FILM SEGMENTS: the film cut into 1000 consecutive segments, numbered 1 to 1000, each with a
+  scene label (only at a scene's first segment), a description of what happens, the location
+  and the characters on screen.
+
+For every EPISODE line (not the act lines), find the film segments that show the events the
+episode names, and write the segment ranges.
+
+Rules.
+1. An episode's ranges cover the stretch of film that shows the events in its title and cue
+   words, from the first segment that shows them to the last. Include the segments in between
+   that continue the same action or conversation. Do not stretch a range to reach a scene
+   boundary or to close a gap to the next episode; do not trim it to the single most famous
+   moment either.
+2. Episodes may overlap in the film, and some film may belong to no episode. Do not try to tile
+   the film. Where the cue words of two neighbouring episodes share a conversation, split at
+   the segment where the conversation turns from one episode's cues to the next.
+3. Usually an episode is one contiguous range. Use more than one range only when the film
+   clearly cuts away and back (for example, text messages that arrive during another scene).
+4. If an episode's events do not appear in the film at all, write NONE.
+5. Judge each episode by its own line. Do not reason about how much people would say about it
+   or how memorable it is.
+
+Write the file {OUT} with exactly this format, one line per episode in codebook order, fields
+separated by a single tab:
+
+  CODE<TAB>RANGES<TAB>CONFIDENCE<TAB>NOTE
+
+- CODE: the episode code, e.g. B2.
+- RANGES: comma-separated inclusive segment ranges, e.g. 120-145 or 300-302,310-311; or NONE.
+- CONFIDENCE: high, medium or low (how sure you are of the boundaries).
+- NOTE: at most 15 words saying which segment events anchor the start and end.
+
+No header line, no other text in the file. When you are done, reply with only: the number of
+episodes written, how many are NONE, and how many are low confidence.
