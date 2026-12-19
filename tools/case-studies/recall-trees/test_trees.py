@@ -105,13 +105,41 @@ class LabelsToTree(unittest.TestCase):
 class Distances(unittest.TestCase):
     def test_distance_is_size_of_smallest_common_node(self):
         top = t.labels_to_tree(RUNS)
-        anc = t.lca_size_matrix(top, 6)
-        self.assertEqual(t.dist(anc, 1, 2, 6), 2)  # A1
-        self.assertEqual(t.dist(anc, 2, 3, 6), 3)  # A
-        self.assertEqual(t.dist(anc, 3, 4, 6), 6)  # root
-        self.assertEqual(t.dist(anc, 4, 6, 6), 3)  # B
+        d = t.tree_metric(top, 6, "size")
+        self.assertEqual(d(1, 2), 2)  # A1
+        self.assertEqual(d(2, 3), 3)  # A
+        self.assertEqual(d(3, 4), 6)  # root
+        self.assertEqual(d(4, 6), 3)  # B
         # inside a leaf group no node separates neighbours: strength 1, below every real break
         self.assertEqual(t.boundary_profile(top, 6), [1, 3, 6, 1, 1])
+
+    def test_level_metric_ranks_by_depth_not_size(self):
+        # A1 1-3 | A2 4-6 | B1 7-30. Depths: A, B at 1; A1, A2 at 2 (deepest 2). B is one leaf group.
+        top = t.labels_to_tree([(1, 3, "A1"), (4, 6, "A2"), (7, 30, "B1")])
+        size, level = t.tree_metric(top, 30, "size"), t.tree_metric(top, 30, "level")
+        self.assertEqual(size(7, 30), 24)  # same episode, yet "farther" than ...
+        self.assertEqual(size(1, 4), 6)  # ... two episodes of act A under size
+        self.assertEqual(level(7, 30), 1)  # same leaf group: closest
+        self.assertEqual(level(1, 2), 1)
+        self.assertEqual(level(1, 4), 2 + 2 - 1)  # common node A at depth 1
+        self.assertEqual(level(1, 30), 2 + 2 - 0)  # root
+        self.assertLess(level(7, 30), level(1, 4))
+        self.assertLess(level(1, 4), level(1, 30))
+
+    def test_level_metric_is_an_ultrametric(self):
+        top = t.random_tree(60, rng=random.Random(11))
+        d = t.tree_metric(top, 60, "level")
+        rng = random.Random(2)
+        for _ in range(2000):
+            i, j, k = rng.sample(range(1, 61), 3)
+            self.assertLessEqual(d(i, k), max(d(i, j), d(j, k)))
+            self.assertEqual(d(i, j), d(j, i))
+
+    def test_flat_tree_and_unknown_metric(self):
+        self.assertEqual(t.tree_metric([], 5, "level")(1, 5), 1)
+        self.assertEqual(t.tree_metric([], 5, "size")(1, 5), 5)
+        with self.assertRaises(ValueError):
+            t.tree_metric([], 5, "height")
 
     def test_a_large_flat_group_does_not_outrank_real_breaks(self):
         # A1 1-3 | A2 4-6 | B1 7-30: the real breaks are after 3 (inside A) and 6 (top level)
@@ -144,6 +172,45 @@ class Agreement(unittest.TestCase):
         self.assertAlmostEqual(r["boundary_rho"], 1.0)
         self.assertAlmostEqual(r["pairdist_rho"], 1.0)
         self.assertLess(r["boundary_null"], 0.5)
+        self.assertAlmostEqual(r["level_rho"], 1.0)
+        self.assertLess(r["level_null"], r["level_rho"])
+
+    def test_level_null_is_scored_with_the_level_metric(self):
+        t1 = t.labels_to_tree([(1, 3, "A1"), (4, 6, "A2"), (7, 30, "B1")])
+        t2 = t.labels_to_tree([(1, 10, "A1"), (11, 12, "A2"), (13, 30, "B1")])
+        n, pairs = 30, t.all_pairs(30)
+
+        def null(metric):
+            d1, f, rng, vals = t.pair_dists(t1, n, pairs, "level"), t.tree_metric(t2, n, metric), random.Random(1), []
+            for _ in range(5):
+                k = rng.randrange(1, n)
+
+                def sg(i, k=k):
+                    return (i - 1 + k) % n + 1
+
+                vals.append(t.spearman(d1, [f(sg(i), sg(j)) for i, j in pairs]))
+            return sum(vals) / len(vals)
+
+        self.assertNotAlmostEqual(null("level"), null("size"), places=3)
+        self.assertAlmostEqual(compare.agree(t1, t2, n, shifts=5)["level_null"], null("level"))
+
+    def test_boundary_null_uses_the_break_rule(self):
+        t1 = t.labels_to_tree([(1, 3, "A1"), (4, 6, "A2"), (7, 30, "B1")])
+        t2 = t.labels_to_tree([(1, 10, "A1"), (11, 12, "A2"), (13, 30, "B1")])
+        n, b1 = 30, t.boundary_profile(t1, 30)
+
+        def null(metric):
+            f, rng, vals = t.tree_metric(t2, n, metric), random.Random(1), []
+            for _ in range(5):
+                k = rng.randrange(1, n)
+                def sg(i, k=k):
+                    return (i - 1 + k) % n + 1
+
+                vals.append(t.spearman(b1, [f(sg(i), sg(i + 1)) for i in range(1, n)]))
+            return sum(vals) / len(vals)
+
+        self.assertNotAlmostEqual(null("break"), null("size"), places=3)  # the fixture discriminates
+        self.assertAlmostEqual(compare.agree(t1, t2, n, shifts=5)["boundary_null"], null("break"))
 
     def test_shape_depth_counts_grouped_levels_only(self):
         self.assertEqual(
