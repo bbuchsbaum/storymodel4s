@@ -70,6 +70,7 @@ def main():
         "validity_level": {
             k: v for k, v in res["validity_level"].items() if k.split("/")[1] in TUNE
         },
+        "film": {"scenes": nodes["scenes"], "film_seconds": nodes["film_seconds"]},
         "nodes": nodes["scaffolds"],
         "node_residuals": {
             name: {c: [rows[s][c]["resid"] for s in TUNE] for c in rows[TUNE[0]]}

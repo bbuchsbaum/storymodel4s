@@ -73,9 +73,16 @@ def merged(runs, skip=("X",)):
 
 
 def quantile(v, q):
-    """Nearest-rank quantile with symmetric trimming: index round(q * (n - 1))."""
+    """Nearest-rank quantile trimmed the same number of values from each end.
+
+    The lower tail index is floor(q * (n - 1) + 0.5); an upper quantile mirrors the matching
+    lower one, so q and 1 - q always drop equal counts (round() would round halves to even).
+    """
     v = sorted(v)
-    return v[round(q * (len(v) - 1))]
+    n = len(v)
+    tail = round(min(q, 1 - q), 9)  # 1 - 0.9 is not exactly 0.1 in floating point
+    k = math.floor(tail * (n - 1) + 0.5)
+    return v[k] if q <= 0.5 else v[n - 1 - k]
 
 
 def thin(spans):
@@ -102,17 +109,21 @@ def load_scenes(path):
         rows = list(csv.reader(f, delimiter="\t"))
     head = [h.strip() for h in rows[0]]
     col, t0, t1 = head.index("Scene Segments"), head.index("Start Time (s)"), head.index("End Time (s)")
+    seg_col = head.index("Segment Number")
+    if not rows[1][col].strip():
+        raise ValueError("the first segment does not start a scene")
     scene_of, seconds, k = {}, {}, 0
     for r in rows[1:]:
         if r[col].strip():
             k += 1
-        seg = int(r[0])
+        seg = int(r[seg_col])
         scene_of[seg] = k
         seconds[k] = seconds.get(k, 0) + float(r[t1]) - float(r[t0])
     return scene_of, seconds, sum(seconds.values())
 
 
 def scene_extent_fn(scene_of, seconds, film_seconds, min_share=0.2):
+    # The share counts utterances, so one verbose person can carry a scene past the threshold.
     """Film extent from the film's own scene durations: the scenes holding at least `min_share`
     of the spans' midpoints, as a fraction of the film. Recall picks the scenes; their length
     comes from the film, not from how widely recall spread."""
@@ -336,11 +347,13 @@ def main():
     leaves = load_leaves()
     scene_of, seconds, film = load_scenes("../Sherlock_Segments_1000_NN_2017.tsv")
     extent_fns = {"scene": scene_extent_fn(scene_of, seconds, film), "span": span_extent}
+    for share in (0.1, 0.3):
+        extent_fns[f"scene{share}"] = scene_extent_fn(scene_of, seconds, film, share)
     out = {"people": TUNE, "scenes": len(seconds), "film_seconds": film, "scaffolds": {}, "rows": {}}
     for name in ("P1", "P2"):
         codes, runs_of = scaffold(name)
         episodes = [c for c in codes if len(c) > 1]
-        for mode in EXTENTS:
+        for mode in extent_fns:
             key = f"{name}/{mode}"
             table = node_table(runs_of, leaves, episodes, TUNE, extent_fns[mode])
             summ = summarize(key, table, episodes, TUNE)

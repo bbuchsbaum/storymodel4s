@@ -56,12 +56,35 @@ class Helpers(unittest.TestCase):
     def test_quantile_trims_symmetrically(self):
         v = list(range(11))  # 0..10
         self.assertEqual((nd.quantile(v, 0.1), nd.quantile(v, 0.9)), (1, 9))
+        for n in (6, 16, 26, 7):  # q*(n-1) ending in .5 is where round() goes lopsided
+            v = list(range(n))
+            lo, hi = nd.quantile(v, 0.1), nd.quantile(v, 0.9)
+            self.assertEqual(lo, n - 1 - hi, n)
 
     def test_extent_needs_enough_utterances_and_people(self):
         self.assertIsNone(nd.span_extent([("a", 0, 9), ("b", 0, 9)]))  # 2 utterances
         self.assertIsNone(nd.span_extent([("a", 0, 9)] * 3))  # 1 person
         spans = [("a", 1, 10), ("b", 11, 20), ("b", 21, 30)]
         self.assertAlmostEqual(nd.span_extent(spans), 30 / nd.FILM_SEGMENTS)
+
+    def test_load_scenes(self):
+        import os
+        import tempfile
+
+        head = "Segment Number\tStart Time (s) \tEnd Time (s) \tScene Segments\n"
+        body = "1\t0\t10\t1. A\n2\t10\t15\t\n3\t15\t40\t2. B\n"
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "seg.tsv")
+            with open(p, "w") as f:
+                f.write(head + body)
+            scene_of, seconds, film = nd.load_scenes(p)
+            self.assertEqual(scene_of, {1: 1, 2: 1, 3: 2})
+            self.assertEqual(seconds, {1: 15.0, 2: 25.0})
+            self.assertEqual(film, 40.0)
+            with open(p, "w") as f:
+                f.write(head + "1\t0\t10\t\n2\t10\t15\t1. A\n")
+            with self.assertRaises(ValueError):
+                nd.load_scenes(p)
 
     def test_scene_extent_uses_scene_durations_not_spread(self):
         # Segments 1-10 are scene 1 (100 s), 11-20 scene 2 (50 s), 21-30 scene 3 (850 s).
