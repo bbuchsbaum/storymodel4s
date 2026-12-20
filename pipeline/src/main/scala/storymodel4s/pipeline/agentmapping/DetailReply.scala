@@ -858,9 +858,9 @@ object DetailReply:
       index <- StudyExport.parseIndex(doc).left.map(unreadable)
       _ <- bound(index, doc.hcursor.get[String]("promptRecipe").toOption)
       store <- Recordings.open(recordings).left.map(e => unreadable(e.message))
-      readings <- index.sessions.traverse { entry =>
-        StudyExport
-          .session(exportDir, entry)
+      readings <- index.sessions.zipWithIndex.traverse { (entry, position) =>
+        DetailStudy
+          .readSession(exportDir, doc, entry, position)
           .left
           .map(ExportRefusal.SessionUnreadable(entry.name, _))
           .flatMap { s =>

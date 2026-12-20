@@ -8,6 +8,9 @@ recall of them, and the mapping between the two.
 
 To run the mapping preview from install to a verified table, offline on a committed synthetic
 study, follow the [preview quickstart](docs/guide/preview-quickstart.md).
+The [detail walkthrough](docs/guide/detail-views.md) shows how to rebuild recall,
+correspondence and source tables offline. It includes a public example and instructions
+for the private Sherlock, FilmFestival and Friends development runs.
 For the demonstrated file-to-result workflow, start with the
 [mapping command guide](docs/guide/mapping-facade.md), then the
 [imaging readback](docs/guide/imaging.md). The [roadmap](docs/ROADMAP.md) is the current plan;

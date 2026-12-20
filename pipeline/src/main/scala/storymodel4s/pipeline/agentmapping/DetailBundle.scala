@@ -419,20 +419,28 @@ object DetailBundle:
         .map(Unbound.Export(_))
       keys = index.sessions.map(e => (e.participant, e.session))
       _ <- Either.cond(keys == scene.map(_.key), (), Unbound.SessionsDiffer(scene.map(_.key), keys))
-      _ <- index.sessions.zip(scene).traverse_ { (entry, s) =>
-        StudyExport
-          .session(exportDir, entry)
+      _ <- index.sessions.zip(scene).zipWithIndex.traverse_ { case ((entry, s), position) =>
+        DetailStudy
+          .readSession(exportDir, doc, entry, position)
           .left
           .map(unreadable)
           .flatMap { detail =>
             val differing = s.units.zip(detail.units).collect {
               case (a, b) if a != b => a.u
             }
-            Either.cond(
-              detail.units.size == s.units.size && differing.isEmpty,
-              (),
-              Unbound.UnitsDiffer(label(s.key), s.units.size, detail.units.size, differing)
-            )
+            Either
+              .cond(
+                detail.units.size == s.units.size && differing.isEmpty,
+                (),
+                Unbound.UnitsDiffer(label(s.key), s.units.size, detail.units.size, differing)
+              )
+              .flatMap { _ =>
+                Either.cond(
+                  detail.transcript.forall(_.inventory.digest == s.recall.digest),
+                  (),
+                  Unbound.RecallDiffers(label(s.key))
+                )
+              }
           }
       }
       readings <- DetailReply.read(exportDir, recordings, provider).left.map(Unbound.Export(_))
@@ -440,8 +448,7 @@ object DetailBundle:
       _ <- Either.cond(read == scene.map(_.key), (), Unbound.SessionsDiffer(scene.map(_.key), read))
       _ <- readings.zip(scene).traverse_ { (r, s) =>
         Either.cond(
-          r.recall.segmentation == s.recall.segmentation &&
-            r.recall.units.map(_.id) == s.recall.units.map(_.id),
+          r.recall.digest == s.recall.digest,
           (),
           Unbound.RecallDiffers(label(s.key))
         )

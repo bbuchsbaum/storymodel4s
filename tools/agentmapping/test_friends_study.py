@@ -150,6 +150,47 @@ class Access(unittest.TestCase):
                     f.prepare(root, out)
             adapt.assert_not_called()
 
+    def test_reader_opens_only_the_two_storyboards_and_the_authorized_sheet(self):
+        fine, coarse = axes()
+        columns = ["Episode", "EventModelNum", "Time", "TimeOrig", "SceneNum",
+                   "Explanation", "Place", *(f"Character{i}" for i in range(1, 8))]
+        seen = []
+
+        def worksheet(book, name, *, indexed):
+            seen.append((book.getvalue(), name, indexed))
+            if book.getvalue() == b"recall":
+                return [(1, ["SecondsOfRecall", "Transcript"]), (2, [1, "test"])]
+            rows = [(1, columns)]
+            events = fine if name == f.FINE else coarse
+            for event in events:
+                i = event["event"]
+                n = i - sum(k <= i for k in (19, 37, 39, 48)) if name == f.FINE else i
+                clock = 1 + event["onset"] / 86400
+                people = [f"slot-{i}-{j}" for j in range(1, 8)]
+                rows.append((i + 1, [1, i, clock, clock, min(n, 30), "row", "here", *people]))
+            rows.append((len(events) + 2,
+                         [2, None, 1 + events[-1]["end"] / 86400, *([None] * 11)]))
+            return rows
+
+        books = {f.BOARD: b"story", f.friends_guard.WORKBOOK: b"recall"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "friends").mkdir()
+            for name, raw in books.items():
+                (root / "friends" / name).write_bytes(raw)
+            manifest = root / "inventory.json"
+            manifest.write_bytes(f.document(dict(artifacts=[
+                dict(path=name, sha256=f.sha(raw)) for name, raw in books.items()])))
+            with patch.object(f.friends_guard, "load_split", return_value=self.split), \
+                    patch.object(f.friends_guard.ss, "load_split", return_value=self.split), \
+                    patch.object(f.friends_guard.ss, "_committed", return_value=manifest), \
+                    patch.object(f, "sheet_rows", side_effect=worksheet):
+                files = f.adapt(root, "z")
+        self.assertEqual(seen, [(b"story", "FriendsNarrComb", True),
+                                (b"story", "FriendsMoreEMs", True), (b"recall", "z", True)])
+        self.assertEqual(json.loads(files["manifest.json"])["sessions"][0]["participant"], "z")
+        self.assertEqual(files["recall.txt"], b"test")
+
     def test_modified_bytes_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)

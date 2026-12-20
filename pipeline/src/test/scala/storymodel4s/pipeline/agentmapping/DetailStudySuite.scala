@@ -369,47 +369,212 @@ class DetailStudySuite extends FunSuite:
       nothingWritten(dir, again)
     }
 
-  test("a transcript export is refused as a source, by name"):
+  private val transcriptRaw =
+    "The square moved 😀.\r\n\r\nThe circle rested. The circle rested.\r\n"
+
+  private def transcriptExport(dir: Path, raw: String = transcriptRaw): Path =
+    Files.writeString(dir.resolve("recall.txt"), raw): Unit
+    val src = sceneExport(dir)
+    val manifest = Json.obj(
+      "schema" -> str(TranscriptStudy.Schema),
+      "model" -> str("scene-model"),
+      "condition" -> str("transcript-test"),
+      "chunkSize" -> Json.fromInt(50),
+      "sessions" -> Json.arr(
+        Json.obj(
+          "participant" -> str("ada"),
+          "session" -> str("trial"),
+          "transcript" -> str("recall.txt")
+        )
+      )
+    )
+    Files.writeString(dir.resolve("manifest.json"), manifest.noSpaces): Unit
+    val out = dir.resolve("transcript-export")
+    right(
+      TranscriptStudy.prepare(
+        src.resolve("source.csv"),
+        src.resolve("parts.json"),
+        dir.resolve("manifest.json"),
+        out
+      )
+    )
+    out
+
+  test("transcript detail replay keeps original offsets for repeated text and a blank line"):
     withDir { dir =>
-      Files.writeString(
-        dir.resolve("recall.txt"),
-        "The square moved.\n\nThe circle rested.\n"
-      ): Unit
-      Files.writeString(
-        dir.resolve("source.csv"),
-        "ordinal,text,part,onset,end,group,group_label,locations,characters\n" +
-          "11,square moves,part,0,10,10,first,,\n22,circle rests,part,10,20,30,second,,\n"
-      ): Unit
-      Files.writeString(
-        dir.resolve("parts.json"),
-        """[{"part":"part","start":"0","end":"20","numerator":"1","denominator":"1"}]"""
-      ): Unit
-      val manifest = Json.obj(
-        "schema" -> str(TranscriptStudy.Schema),
-        "model" -> str("scene-model"),
-        "condition" -> str("transcript-test"),
-        "chunkSize" -> Json.fromInt(50),
-        "sessions" -> Json.arr(
-          Json.obj(
-            "participant" -> str("ada"),
-            "session" -> str("trial"),
-            "transcript" -> str("recall.txt")
+      val scene = transcriptExport(dir)
+      val detail = dir.resolve("detail")
+      right(writeDetail(scene, detail, 3))
+      val sceneIndex = right(StudyExport.index(scene))
+      val base = right(StudyExport.session(scene, sceneIndex.sessions.head, transcript = true))
+      val index = right(StudyExport.index(detail))
+      val saved = read(detail.resolve("index.json"))
+      val inventory = right(DetailStudy.readSession(detail, saved, index.sessions.head, 0))
+      assertEquals(inventory.units, base.units)
+      assertEquals(inventory.units.size, 3)
+      assertEquals(inventory.transcript, base.transcript)
+      assert(!inventory.chunks.head.prompt.contains("Source dictionary"))
+      assert(!inventory.chunks.head.prompt.contains("square moves"))
+      assertEquals(inventory.chunks.head.prompt, DetailStudy.prompt(base.units, 1, 3))
+
+      val store = Files.createDirectory(dir.resolve("recordings"))
+      val recordings = right(Recordings.open(store))
+      def put(i: StudyExport.Index, s: StudyExport.Session, items: Vector[String]): Unit =
+        right(
+          recordings.write(
+            TextExchange.key("provider", i.model, i.system, s.chunks.head.prompt),
+            ModelReply(
+              i.model,
+              items.mkString("""{"units":[""", ",", "]}"),
+              ModelStopReason.EndTurn,
+              ReplyEvidence.Authored
+            )
           )
         )
-      )
-      Files.writeString(dir.resolve("manifest.json"), manifest.noSpaces): Unit
-      val transcript = dir.resolve("transcript-export")
-      right(
-        TranscriptStudy.prepare(
-          dir.resolve("source.csv"),
-          dir.resolve("parts.json"),
-          dir.resolve("manifest.json"),
-          transcript
+      put(
+        sceneIndex,
+        base,
+        Vector(1, 2, 3).map(n =>
+          s"""{"u":$n,"narrative":10,"narrative_film":null,"referent":10,"referent_film":null}"""
         )
       )
+      put(
+        index,
+        inventory,
+        Vector("""{"u":1,"atoms":[]}""") ++ Vector(2, 3).map(n =>
+          s"""{"u":$n,"atoms":[{"q":"rested","kind":"event","address":"target","discourse":"content"}]}"""
+        )
+      )
+      val out = dir.resolve("bundles")
+      val count = StudyExecution.legacy(
+        scene.resolve("source.csv"),
+        scene.resolve("parts.json"),
+        scene,
+        store,
+        "provider",
+        out,
+        Some(detail)
+      )
+      assertEquals(count, Right(1))
+      val bundle = read(out.resolve("ada_trial.bundle.json")).hcursor
+      val recall = bundle.downField("recall")
+      val canonical = transcriptRaw.replace("\r\n", "\n").stripSuffix("\n")
+      assertEquals(recall.get[String]("rawSha256"), Right(Checksum.ofText(transcriptRaw).hex))
+      assertEquals(recall.get[String]("canonicalText"), Right(canonical))
+      val rows = right(bundle.downField("detail").get[Vector[Json]]("units"))
+      val starts =
+        rows.tail.map(u => right(u.hcursor.downField("atoms").downN(0).get[Int]("start")))
+      assertEquals(starts, Vector(canonical.indexOf("rested"), canonical.lastIndexOf("rested")))
+      assertEquals(
+        rows.map(_.hcursor.get[String]("unit")),
+        right(recall.get[Vector[Json]]("units")).map(_.hcursor.get[String]("unit"))
+      )
+    }
+
+  test("a transcript unit containing a line break cannot use the one-line detail recipe"):
+    withDir { dir =>
+      val scene = transcriptExport(dir, "The square\nmoved. The circle rested.")
       val out = dir.resolve("detail")
-      assertEquals(writeDetail(transcript, out), Left(Refusal.TranscriptExport))
+      assertEquals(writeDetail(scene, out), Left(Refusal.UnitSpansLines("ada_trial", 1)))
       nothingWritten(dir, out)
+    }
+
+  test("a changed source or parts file cannot feed a transcript inventory"):
+    Vector("source.csv", "parts.json").foreach { name =>
+      withDir { dir =>
+        val scene = transcriptExport(dir)
+        val file = scene.resolve(name)
+        Files.writeString(file, Files.readString(file) + "\n"): Unit
+        val out = dir.resolve("detail")
+        assertEquals(
+          writeDetail(scene, out),
+          Left(
+            Refusal.SceneExportInvalid(
+              "the transcript export was prepared for another source or parts file"
+            )
+          )
+        )
+        nothingWritten(dir, out)
+      }
+    }
+
+  test("even a rehashed added instruction must match the regenerated transcript prompt"):
+    withDir { dir =>
+      val scene = transcriptExport(dir)
+      val file = scene.resolve("session-0.json")
+      val index = scene.resolve("index.json")
+      val input = read(file)
+      val chunk = input.hcursor.downField("chunks").downN(0)
+      val edited = "extra\n" + right(chunk.get[String]("prompt"))
+      Files.writeString(file, chunk.downField("prompt").set(str(edited)).top.get.noSpaces): Unit
+      val hashes = read(index).hcursor.downField("sessions").downN(0).downField("promptSha256")
+      Files.writeString(
+        index,
+        hashes.set(Json.arr(str(Checksum.ofText(edited).hex))).top.get.noSpaces
+      ): Unit
+      val out = dir.resolve("detail")
+      assertEquals(
+        writeDetail(scene, out),
+        Left(
+          Refusal.SceneExportInvalid("transcript prompt differs from the checked source and recall")
+        )
+      )
+      nothingWritten(dir, out)
+    }
+
+  test("an altered descriptor fails before a detail prompt is exported"):
+    withDir { dir =>
+      val scene = transcriptExport(dir)
+      val file = scene.resolve("session-0.json")
+      val descriptor = read(file).hcursor.downField("transcript")
+      val changed = descriptor.downField("rawText").set(str(transcriptRaw.trim))
+      Files.writeString(file, changed.top.get.noSpaces): Unit
+      val out = dir.resolve("detail")
+      assertEquals(
+        writeDetail(scene, out),
+        Left(Refusal.SceneExportInvalid("transcript descriptor differs"))
+      )
+      nothingWritten(dir, out)
+    }
+
+  test("a stale detail transcript pin is rejected even when raw variants have the same units"):
+    withDir { dir =>
+      val scene = transcriptExport(dir)
+      val detail = dir.resolve("detail")
+      right(writeDetail(scene, detail))
+      val index = read(detail.resolve("index.json"))
+      val entry = right(StudyExport.parseIndex(index)).sessions.head
+      val path = detail.resolve(entry.file)
+      assert(DetailStudy.readSession(detail, index, entry, 0).isRight)
+      val changed = right(PreparedRecall.segmented(transcriptRaw.trim.getBytes("UTF-8")))
+      val different = TranscriptStudy.exportDescriptor(changed)
+      val file = read(path).mapObject(_.add("transcript", different))
+      Files.writeString(path, file.noSpaces): Unit
+      assertEquals(
+        DetailStudy.readSession(detail, index, entry, 0),
+        Left("detail transcript checksum differs")
+      )
+      val deleted =
+        index.hcursor.downField("sessions").downN(0).downField("rawSha256").delete.top.get
+      assert(DetailStudy.readSession(detail, deleted, entry, 0).isLeft)
+    }
+
+  test("a different transcript with identical canonical units cannot borrow a scene inventory"):
+    withDir { dir =>
+      val scene = transcriptExport(dir)
+      val index = right(StudyExport.index(scene))
+      val session = right(StudyExport.session(scene, index.sessions.head, transcript = true))
+      val recall = right(session.preparedRecall("ada_trial"))
+      val other = right(PreparedRecall.segmented(transcriptRaw.trim.getBytes("UTF-8")))
+      assertEquals(recall.texts, other.texts)
+      assertEquals(recall.inventory.segmentation, other.inventory.segmentation)
+      assertNotEquals(recall.inventory.digest, other.inventory.digest)
+      val detail = dir.resolve("detail")
+      right(writeDetail(scene, detail))
+      val swapped = DetailBundle.SceneSession("ada", "trial", session.units, other.inventory)
+      val result =
+        DetailBundle.bind(detail, dir.resolve("no-recordings"), "provider", Vector(swapped))
+      assertEquals(result.left.toOption, Some(DetailBundle.Unbound.RecallDiffers("ada/trial")))
     }
 
   test("units whose numbers do not rise as they are told are refused, whatever the chunk size"):
