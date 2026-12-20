@@ -259,9 +259,9 @@ object SourceCastCli:
   private def seconds(raw: String): Option[BigDecimal] =
     if raw.trim.matches("\\d+(\\.\\d+)?") then Some(BigDecimal(raw.trim)) else None
 
-  /** Require a one-to-one match between declared boundaries and observed clock falls. Refusing
-    * just the first row after a missed boundary would put later rows on the wrong part's clock.
-    * Compare consecutive parseable starts so an invalid intervening row cannot hide a fall.
+  /** Require a one-to-one match between declared boundaries and observed clock falls. Refusing just
+    * the first row after a missed boundary would put later rows on the wrong part's clock. Compare
+    * consecutive parseable starts so an invalid intervening row cannot hide a fall.
     */
   private def clock(rows: Vector[Cells], starts: Vector[Int]): Result[Unit] =
     val timed = rows.flatMap(r => seconds(r(StartColumn)).map(r.row -> _))
