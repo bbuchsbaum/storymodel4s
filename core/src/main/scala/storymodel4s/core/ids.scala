@@ -87,6 +87,30 @@ type DetailId = DetailId.T
 object EpisodeId extends OpaqueId("EpisodeId")
 type EpisodeId = EpisodeId.T
 
+/** Identifier of one source-local cast member: a named character or a consistent designation.
+  *
+  * Why: it lives in `core` (ADR 0030) because a detail binding in `align` names a cast member and
+  * `align` does not depend on `document`. It is derived from the film and the member's folded
+  * label, never chosen by a caller, so two runs over the same labels name the same member.
+  */
+object CastId extends OpaqueId("CastId"):
+  /** The content address of a cast member: film key plus folded label. */
+  def derive(film: StoryId, foldedLabel: String): CastId =
+    unsafe(ContentAddress.of("cast", film.value, foldedLabel))
+type CastId = CastId.T
+
+/** Identifier of one row of a source annotation table.
+  *
+  * Why: it lives in `core` (ADR 0030) so that `features` and `align` can key a source row without
+  * depending on `document`. It is derived from the annotation's byte hash and the 1-based row
+  * number, so a row of a different annotation version can never share it.
+  */
+object SourceRowId extends OpaqueId("SourceRowId"):
+  /** The content address of a row: annotation hash plus row number. */
+  def derive(annotation: Checksum, row: Int): SourceRowId =
+    unsafe(ContentAddress.of("source-row", annotation.hex, row.toString))
+type SourceRowId = SourceRowId.T
+
 /** Phantom markers distinguishing the kinds of narrative objects a mention or canonical identifier
   * may denote.
   *
