@@ -91,12 +91,15 @@ object SourceCastCli:
         "parts must be numbered 1, 2, ... in order"
       )
       starts = declared.map(_._2)
-      _ <- Either.cond(
-        starts.head == 1 && starts.zip(starts.drop(1)).forall((a, b) => a < b),
-        (),
-        "part 1 must start at row 1 and each later part at a higher row"
-      )
+      _ <- validateStarts(starts)
     yield starts
+
+  private def validateStarts(starts: Vector[Int]): Result[Unit] =
+    Either.cond(
+      starts.headOption.contains(1) && starts.zip(starts.drop(1)).forall((a, b) => a < b),
+      (),
+      "part 1 must start at row 1 and each later part at a higher row"
+    )
 
   /** Reads the manifest's inputs relative to `base`, checks each byte hash and the declared parts.
     */
@@ -256,23 +259,28 @@ object SourceCastCli:
   private def seconds(raw: String): Option[BigDecimal] =
     if raw.trim.matches("\\d+(\\.\\d+)?") then Some(BigDecimal(raw.trim)) else None
 
-  /** The clock check against the declared parts. A declared part must start where the start time
-    * falls below the previous row's; otherwise the run is refused. A fall inside a part refuses
-    * that row. Rows whose start does not parse are skipped by the check and refused elsewhere.
+  /** Require a one-to-one match between declared boundaries and observed clock falls. Refusing
+    * just the first row after a missed boundary would put later rows on the wrong part's clock.
+    * Compare consecutive parseable starts so an invalid intervening row cannot hide a fall.
     */
-  private def clock(rows: Vector[Cells], starts: Vector[Int]): Result[Set[Int]] =
+  private def clock(rows: Vector[Cells], starts: Vector[Int]): Result[Unit] =
     val timed = rows.flatMap(r => seconds(r(StartColumn)).map(r.row -> _))
-    val resets = timed.zip(timed.drop(1)).collect { case ((_, a), (row, b)) if b < a => row }.toSet
-    starts.drop(1).find(s => !resets(s)) match
+    val resets = timed.zip(timed.drop(1)).collect { case ((_, a), (row, b)) if b < a => row }
+    val declared = starts.drop(1)
+    val observed = resets.toSet
+    val expected = declared.toSet
+    declared.find(s => !observed(s)) match
       case Some(s) =>
         Left(
           s"a part is declared to start at row $s, but the annotation clock does not reset there"
         )
-      case None => Right(resets -- starts)
+      case None =>
+        resets.find(r => !expected(r)).map(r => s"undeclared clock reset at row $r").toLeft(())
 
   /** Builds the record document from the pinned inputs; pure, so the courts run without I/O. */
   def record(annotation: Input, labelsInput: Input, partStarts: Vector[Int]): Result[Json] =
     for
+      _ <- validateStarts(partStarts)
       labels <- labels(new String(labelsInput.bytes, UTF_8))
       columns <- CastColumns
         .of(ParticipantColumn, SpeakingColumn, ActionColumn)
@@ -285,14 +293,12 @@ object SourceCastCli:
         (),
         s"a declared part starts after the last row (${rows.size})"
       )
-      strayResets <- clock(rows, partStarts)
+      _ <- clock(rows, partStarts)
       sum = annotation.sha256
       outcomes = rows.map { r =>
         val part = partStarts.count(_ <= r.row)
         if r.fields != width then
           Left(Vector(Refusal(r.row, "field-count-mismatch", "", s"${r.fields} of $width fields")))
-        else if strayResets(r.row) then
-          Left(Vector(Refusal(r.row, "clock-reset-inside-part", StartColumn, "")))
         else
           (seconds(r(StartColumn)), seconds(r(EndColumn))) match
             case (Some(s), Some(e)) if s <= e =>
