@@ -6,8 +6,8 @@ import java.nio.file.{Files, Path}
 import munit.FunSuite
 import storymodel4s.core.{CastId, Checksum, StoryId}
 
-/** Courts for the DL2 `sourceCast build` command on a synthetic table with invented names. No
-  * story text enters these fixtures (rule 14d); the action cells are placeholders.
+/** Courts for the DL2 `sourceCast build` command on a synthetic table with invented names. No story
+  * text enters these fixtures (rule 14d); the action cells are placeholders.
   */
 class SourceCastCliSuite extends FunSuite:
   private val header = Vector(
@@ -168,7 +168,8 @@ class SourceCastCliSuite extends FunSuite:
   }
 
   test("the labels refuse an entry in two classes, a folding collision and a dangling alias") {
-    val twice = labelsText.replace("\"roleLabels\": [\"Night Porter\"]", "\"roleLabels\": [\"Orrin Vale\"]")
+    val twice =
+      labelsText.replace("\"roleLabels\": [\"Night Porter\"]", "\"roleLabels\": [\"Orrin Vale\"]")
     assert(build(synthetic, twice).left.exists(_.contains("two classes")))
     val folded = labelsText.replace("\"Unseen Person\"", "\"orrin  vale\"")
     assert(build(synthetic, folded).isLeft)

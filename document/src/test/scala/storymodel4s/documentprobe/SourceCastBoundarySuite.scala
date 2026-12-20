@@ -4,8 +4,8 @@ import scala.compiletime.testing.typeCheckErrors
 
 import munit.FunSuite
 
-/** External-package proof that the DL2 source cast types (ADR 0030) have no construction bypass:
-  * no `new`, `apply`, `copy`, `fromProduct` or `Mirror.ProductOf`. The public `RowTag.Member` enum
+/** External-package proof that the DL2 source cast types (ADR 0030) have no construction bypass: no
+  * `new`, `apply`, `copy`, `fromProduct` or `Mirror.ProductOf`. The public `RowTag.Member` enum
   * case is the positive control: it opens every door, and its validity is checked by the record.
   */
 class SourceCastBoundarySuite extends FunSuite:
@@ -115,7 +115,10 @@ class SourceCastBoundarySuite extends FunSuite:
              Vector.empty[storymodel4s.document.RowRecord])"""
       )
     )
-    assertEquals(doors.collect { case (n, errs) if !inaccessible(errs) => n -> errs.map(_.message) }, Nil)
+    assertEquals(
+      doors.collect { case (n, errs) if !inaccessible(errs) => n -> errs.map(_.message) },
+      Nil
+    )
   }
 
   test("no copy on a checked record or cast") {

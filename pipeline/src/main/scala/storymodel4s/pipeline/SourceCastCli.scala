@@ -76,19 +76,27 @@ object SourceCastCli:
       aliasKeys <- keys(c, "aliases")
       aliases <- traverse(aliasKeys)(k => str(c.downField("aliases").downField(k), "target"))
       all = characters ++ designations ++ roles ++ empty ++ aliasKeys
-      _ <- all.find(e => e.trim.isEmpty || e != e.trim).map(e => s"label '$e' is blank or padded")
+      _ <- all
+        .find(e => e.trim.isEmpty || e != e.trim)
+        .map(e => s"label '$e' is blank or padded")
         .toLeft(())
-      _ <- all.groupBy(identity).collectFirst { case (e, es) if es.size > 1 => e }
+      _ <- all
+        .groupBy(identity)
+        .collectFirst { case (e, es) if es.size > 1 => e }
         .map(e => s"label '$e' appears more than once or in two classes")
         .toLeft(())
       names <- traverse(characters)(n => ProperName.of(n).left.map(_.toString).map(n -> _))
       designated <- traverse(designations)(d => CastLabel.of(d).left.map(_.message).map(d -> _))
       roleLabels <- traverse(roles)(r => CastLabel.of(r).left.map(_.message).map(r -> _))
       folds = names.map(_._2.folded) ++ designated.map(_._2.folded)
-      _ <- folds.groupBy(identity).collectFirst { case (f, fs) if fs.size > 1 => f }
+      _ <- folds
+        .groupBy(identity)
+        .collectFirst { case (f, fs) if fs.size > 1 => f }
         .map(f => s"two cast labels fold to '$f'")
         .toLeft(())
-      _ <- aliasKeys.zip(aliases).find((_, t) => !characters.contains(t) && !designations.contains(t))
+      _ <- aliasKeys
+        .zip(aliases)
+        .find((_, t) => !characters.contains(t) && !designations.contains(t))
         .map((k, t) => s"alias '$k' targets '$t', which is not a character or designation")
         .toLeft(())
     yield Labels(
@@ -108,7 +116,10 @@ object SourceCastCli:
     for
       doc <- io.circe.parser.parse(text).left.map(_.message)
       c = doc.hcursor
-      _ <- str(c, "schemaVersion").filterOrElse(_ == InputSchema, s"schemaVersion must be $InputSchema")
+      _ <- str(c, "schemaVersion").filterOrElse(
+        _ == InputSchema,
+        s"schemaVersion must be $InputSchema"
+      )
       entries <- c.downField("inputs").as[Vector[Json]].left.map(_ => "missing or invalid inputs")
       read <- traverse(entries) { j =>
         val e = j.hcursor
@@ -130,7 +141,8 @@ object SourceCastCli:
           )
         yield Input(role, declared, bytes)
       }
-      _ <- InputRoles.find(r => read.count(_.role == r) != 1)
+      _ <- InputRoles
+        .find(r => read.count(_.role == r) != 1)
         .map(r => s"input role $r must appear exactly once")
         .toLeft(())
     yield read
@@ -146,7 +158,8 @@ object SourceCastCli:
     val required =
       Vector(RowColumn, StartColumn, EndColumn, ActionColumn, ParticipantColumn, SpeakingColumn)
     for
-      _ <- required.find(col => header.count(_ == col) != 1)
+      _ <- required
+        .find(col => header.count(_ == col) != 1)
         .map(col => s"the annotation needs exactly one column '$col'")
         .toLeft(())
       rows <- traverse(lines.drop(1).filter(_.trim.nonEmpty).zipWithIndex) { (line, i) =>
@@ -210,11 +223,14 @@ object SourceCastCli:
     val spoken = speakerEntries.map(tag(SpeakingColumn, _))
     val refusals = (tagged ++ spoken).collect { case Left(r) => r } ++
       Option
-        .when(row(ActionColumn).trim.isEmpty)(Refusal(row.row, "blank-action-cell", ActionColumn, ""))
+        .when(row(ActionColumn).trim.isEmpty)(
+          Refusal(row.row, "blank-action-cell", ActionColumn, "")
+        )
         .toVector
     if refusals.nonEmpty then Left(refusals)
     else
-      val marker = Option.when(participantEntries.exists(labels.emptyMarkers))(cite(ParticipantColumn))
+      val marker =
+        Option.when(participantEntries.exists(labels.emptyMarkers))(cite(ParticipantColumn))
       RowRecord
         .of(
           sum,
@@ -229,7 +245,7 @@ object SourceCastCli:
           val reason = e match
             case SourceCastError.EmptyRowWithParticipants(_) => "empty-marker-with-participants"
             case SourceCastError.DuplicateTag(_, _)          => "duplicate-entry"
-            case other                                        => s"record-refused-${other.ordinal}"
+            case other                                       => s"record-refused-${other.ordinal}"
           Vector(Refusal(row.row, reason, "", e.message))
         }
 
@@ -245,13 +261,12 @@ object SourceCastCli:
       // A part is a maximal run of rows whose start times do not decrease; the clock resets at
       // the first row of the next part. A row whose times do not parse keeps the current part.
       parts = rows
-        .foldLeft((Vector.empty[Int], 1, Option.empty[BigDecimal])) {
-          case ((acc, part, prev), r) =>
-            val start = seconds(r(StartColumn))
-            val next = (start, prev) match
-              case (Some(s), Some(p)) if s < p => part + 1
-              case _                           => part
-            (acc :+ next, next, start.orElse(prev))
+        .foldLeft((Vector.empty[Int], 1, Option.empty[BigDecimal])) { case ((acc, part, prev), r) =>
+          val start = seconds(r(StartColumn))
+          val next = (start, prev) match
+            case (Some(s), Some(p)) if s < p => part + 1
+            case _                           => part
+          (acc :+ next, next, start.orElse(prev))
         }
         ._1
       outcomes = rows.zip(parts).map { (r, part) =>
@@ -270,7 +285,11 @@ object SourceCastCli:
         .groupMap(_._1)(_._2)
       kinds = (labels.characters.keys ++ labels.designations.keys).toVector.flatMap(labels.kindOf)
       members <- traverse(kinds.filter(k => cited.contains(CastId.derive(labels.film, k.folded)))) {
-        k => CastMember.of(labels.film, k, cited(CastId.derive(labels.film, k.folded))).left.map(_.message)
+        k =>
+          CastMember
+            .of(labels.film, k, cited(CastId.derive(labels.film, k.folded)))
+            .left
+            .map(_.message)
       }
       cast <- SourceCast.of(labels.film, sum, members, timed.map(_.record)).left.map(_.message)
     yield document(labels, annotation, labelsInput, cast, timed, refusals, rows.size, kinds)
@@ -284,9 +303,12 @@ object SourceCastCli:
     case RowTag.Unnamed(role, _) => Json.obj("role" -> Json.fromString(role.value))
 
   private def counts(tokens: Vector[String]): Json =
-    Json.obj(SortedMap.from(tokens.groupMapReduce(identity)(_ => 1)(_ + _)).toVector.map((k, n) =>
-      k -> Json.fromInt(n)
-    )*)
+    Json.obj(
+      SortedMap
+        .from(tokens.groupMapReduce(identity)(_ => 1)(_ + _))
+        .toVector
+        .map((k, n) => k -> Json.fromInt(n))*
+    )
 
   private def document(
       labels: Labels,
@@ -361,9 +383,13 @@ object SourceCastCli:
             .map(k => Json.fromString(k.written))
         ),
         "roleLabelsUsed" -> Json.fromInt(
-          recs.flatMap(r => r.participants ++ r.speakers).collect {
-            case RowTag.Unnamed(role, _) => role.value
-          }.distinct.size
+          recs
+            .flatMap(r => r.participants ++ r.speakers)
+            .collect { case RowTag.Unnamed(role, _) =>
+              role.value
+            }
+            .distinct
+            .size
         ),
         "emptyRows" -> Json.fromInt(recs.count(_.isEmpty)),
         "rowsWithCastParticipant" -> Json.fromInt(

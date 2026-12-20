@@ -4,8 +4,8 @@ import storymodel4s.core.*
 
 /** Typed refusals of the source cast and row record (ADR 0030, "References and cast").
   *
-  * Why typed: a refused row or member is a result that the pipeline writes down (rule 12), and
-  * each refusal names the relation that failed, so a reader can tell a bad label from a bad cite.
+  * Why typed: a refused row or member is a result that the pipeline writes down (rule 12), and each
+  * refusal names the relation that failed, so a reader can tell a bad label from a bad cite.
   */
 enum SourceCastError:
   case BlankLabel
@@ -23,10 +23,10 @@ enum SourceCastError:
   case MemberCitationsMismatch(id: CastId)
 
   def message: String = this match
-    case BlankLabel                  => "a cast or role label must not be blank"
-    case InvalidCitation(r)          => s"invalid row-cell citation: $r"
-    case UncitedMember(id)           => s"cast member ${id.value} has no citation"
-    case ForeignAnnotation(e, f)     =>
+    case BlankLabel              => "a cast or role label must not be blank"
+    case InvalidCitation(r)      => s"invalid row-cell citation: $r"
+    case UncitedMember(id)       => s"cast member ${id.value} has no citation"
+    case ForeignAnnotation(e, f) =>
       s"a citation names annotation ${f.short()}, not ${e.short()}"
     case ForeignFilm(id)             => s"cast member ${id.value} belongs to another film"
     case ForeignRow(row, cited)      => s"a tag on row $row cites row $cited"
@@ -71,8 +71,8 @@ object RowCellCitation:
 
 /** A non-blank descriptive label: a designation, a role label or the written form of an alias.
   *
-  * Why a type: a blank label would join every unlabelled entry, and a role label is kept apart
-  * from a [[ProperName]] so that it can never be compared as a name (ADR 0027 §2).
+  * Why a type: a blank label would join every unlabelled entry, and a role label is kept apart from
+  * a [[ProperName]] so that it can never be compared as a name (ADR 0027 §2).
   */
 final class CastLabel private (val value: String):
   /** The comparison form: case-folded, whitespace-collapsed, as for [[ProperName]]. */
@@ -173,8 +173,8 @@ enum RowTag:
 /** The tags of one annotation row: participants, speakers, the action cell and an empty marker.
   *
   * Why validated: every tag must cite this row of this annotation, and the identifier is derived
-  * from the annotation hash and row number. An empty marker ("nobody") is an explicit flag, never
-  * a participant, so a row with no one on screen is not mistaken for an untagged row.
+  * from the annotation hash and row number. An empty marker ("nobody") is an explicit flag, never a
+  * participant, so a row with no one on screen is not mistaken for an untagged row.
   */
 final class RowRecord private (
     val id: SourceRowId,
@@ -205,8 +205,8 @@ final class RowRecord private (
     s"RowRecord($row, ${participants.size} participants, ${speakers.size} speakers)"
 
 object RowRecord:
-  /** Refuses: a citation to another annotation or another row, the same referent twice in one
-    * list, and an empty marker beside participants.
+  /** Refuses: a citation to another annotation or another row, the same referent twice in one list,
+    * and an empty marker beside participants.
     */
   def of(
       annotation: Checksum,
@@ -247,9 +247,9 @@ object RowRecord:
 
 /** The recall-blind cast and row record of one film's annotation (ADR 0030, DL2).
   *
-  * Why validated as a whole: a member is only meaningful against the rows that cite it. The
-  * factory proves that every tag names a member of this cast, that every member's citations are
-  * exactly the cells that tag it, and that everything cites this one annotation.
+  * Why validated as a whole: a member is only meaningful against the rows that cite it. The factory
+  * proves that every tag names a member of this cast, that every member's citations are exactly the
+  * cells that tag it, and that everything cites this one annotation.
   */
 final class SourceCast private (
     val film: StoryId,

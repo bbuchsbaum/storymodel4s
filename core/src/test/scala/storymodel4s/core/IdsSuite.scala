@@ -91,4 +91,7 @@ class IdsSuite extends ScalaCheckSuite:
     assertNotEquals(SourceRowId.derive(sum, 7), SourceRowId.derive(sum, 8))
     assertNotEquals(SourceRowId.derive(sum, 7), SourceRowId.derive(Checksum.ofText("b"), 7))
     // The separator keeps (12, 3) and (1, 23)-shaped part boundaries apart.
-    assertNotEquals(CastId.derive(StoryId.unsafe("a"), "bc"), CastId.derive(StoryId.unsafe("ab"), "c"))
+    assertNotEquals(
+      CastId.derive(StoryId.unsafe("a"), "bc"),
+      CastId.derive(StoryId.unsafe("ab"), "c")
+    )

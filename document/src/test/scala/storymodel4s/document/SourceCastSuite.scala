@@ -21,7 +21,9 @@ class SourceCastSuite extends FunSuite:
   private def character(s: String): CastKind = CastKind.Character(name(s))
   private def idOf(s: String): CastId = CastId.derive(film, name(s).folded)
   private def member(s: String, rows: Int*): CastMember =
-    CastMember.of(film, character(s), rows.toVector.map(cite(_, All))).fold(e => fail(e.message), identity)
+    CastMember
+      .of(film, character(s), rows.toVector.map(cite(_, All)))
+      .fold(e => fail(e.message), identity)
   private def tag(s: String, row: Int): RowTag = RowTag.Member(idOf(s), cite(row, All), None)
   private def record(row: Int, participants: RowTag*): RowRecord =
     RowRecord
@@ -39,7 +41,8 @@ class SourceCastSuite extends FunSuite:
     val b = CastMember.of(film, character("zelda  QUILL"), Vector(cite(2, All)))
     assertEquals(b.map(_.id), Right(a.id))
     assertEquals(a.id, CastId.derive(film, "zelda quill"))
-    val elsewhere = CastMember.of(StoryId.unsafe("film-other"), character("Zelda Quill"), Vector(cite(1, All)))
+    val elsewhere =
+      CastMember.of(StoryId.unsafe("film-other"), character("Zelda Quill"), Vector(cite(1, All)))
     assertNotEquals(elsewhere.map(_.id), Right(a.id))
   }
 
@@ -69,18 +72,28 @@ class SourceCastSuite extends FunSuite:
   }
 
   test("the same referent twice in one list is refused; once as participant and speaker is fine") {
-    val twice = Vector(tag("Zelda Quill", 3), RowTag.Member(idOf("Zelda Quill"), cite(3, "Other"), None))
+    val twice =
+      Vector(tag("Zelda Quill", 3), RowTag.Member(idOf("Zelda Quill"), cite(3, "Other"), None))
     assert(RowRecord.of(sum, 3, twice, Vector.empty, cite(3, Action), None).isLeft)
     val speaker = RowTag.Member(idOf("Zelda Quill"), cite(3, Speaking), None)
-    val ok = RowRecord.of(sum, 3, Vector(tag("Zelda Quill", 3)), Vector(speaker), cite(3, Action), None)
+    val ok =
+      RowRecord.of(sum, 3, Vector(tag("Zelda Quill", 3)), Vector(speaker), cite(3, Action), None)
     assertEquals(ok.map(_.speakersNotParticipating), Right(Vector.empty))
   }
 
   test("an empty row is flagged, and an empty marker beside participants is refused") {
-    val empty = RowRecord.of(sum, 5, Vector.empty, Vector.empty, cite(5, Action), Some(cite(5, All)))
+    val empty =
+      RowRecord.of(sum, 5, Vector.empty, Vector.empty, cite(5, Action), Some(cite(5, All)))
     assertEquals(empty.map(_.isEmpty), Right(true))
     assertEquals(
-      RowRecord.of(sum, 5, Vector(tag("Zelda Quill", 5)), Vector.empty, cite(5, Action), Some(cite(5, All))),
+      RowRecord.of(
+        sum,
+        5,
+        Vector(tag("Zelda Quill", 5)),
+        Vector.empty,
+        cite(5, Action),
+        Some(cite(5, All))
+      ),
       Left(SourceCastError.EmptyRowWithParticipants(5))
     )
     // Control: no participants and no marker is an untagged row, not an empty one.
@@ -90,12 +103,17 @@ class SourceCastSuite extends FunSuite:
     )
   }
 
-  test("an alias use is recorded on the tag, and a speaker outside the row's participants is counted") {
+  test(
+    "an alias use is recorded on the tag, and a speaker outside the row's participants is counted"
+  ) {
     val alias = RowTag.Member(idOf("Zelda Quill"), cite(2, Speaking), Some(label("Zelda Quil")))
     val r = RowRecord
       .of(sum, 2, Vector(tag("Orrin Vale", 2)), Vector(alias), cite(2, Action), None)
       .fold(e => fail(e.message), identity)
-    assertEquals(r.speakers.collect { case RowTag.Member(_, _, a) => a }, Vector(Some(label("Zelda Quil"))))
+    assertEquals(
+      r.speakers.collect { case RowTag.Member(_, _, a) => a },
+      Vector(Some(label("Zelda Quil")))
+    )
     assertEquals(r.speakersNotParticipating, Vector(alias))
   }
 
@@ -104,16 +122,30 @@ class SourceCastSuite extends FunSuite:
       film,
       sum,
       Vector(member("Orrin Vale", 2), member("Zelda Quill", 1, 2)),
-      Vector(record(2, tag("Zelda Quill", 2), tag("Orrin Vale", 2)), record(1, tag("Zelda Quill", 1)))
+      Vector(
+        record(2, tag("Zelda Quill", 2), tag("Orrin Vale", 2)),
+        record(1, tag("Zelda Quill", 1))
+      )
     )
     assertEquals(cast.map(_.rows.map(_.row)), Right(Vector(1, 2)))
-    assertEquals(cast.map(_.members.map(_.id)), Right(Vector(idOf("Orrin Vale"), idOf("Zelda Quill")).sortBy(_.value)))
-    assertEquals(cast.map(_.member(idOf("Zelda Quill")).map(m => (m.firstRow, m.lastRow))), Right(Some((1, 2))))
+    assertEquals(
+      cast.map(_.members.map(_.id)),
+      Right(Vector(idOf("Orrin Vale"), idOf("Zelda Quill")).sortBy(_.value))
+    )
+    assertEquals(
+      cast.map(_.member(idOf("Zelda Quill")).map(m => (m.firstRow, m.lastRow))),
+      Right(Some((1, 2)))
+    )
   }
 
   test("a tag naming a member not in the cast is refused") {
     assertEquals(
-      SourceCast.of(film, sum, Vector(member("Zelda Quill", 1)), Vector(record(1, tag("Zelda Quill", 1), tag("Orrin Vale", 1)))),
+      SourceCast.of(
+        film,
+        sum,
+        Vector(member("Zelda Quill", 1)),
+        Vector(record(1, tag("Zelda Quill", 1), tag("Orrin Vale", 1)))
+      ),
       Left(SourceCastError.UnknownCastMember(1, idOf("Orrin Vale")))
     )
   }
@@ -127,7 +159,10 @@ class SourceCastSuite extends FunSuite:
   }
 
   test("a member of another film is refused") {
-    val m = CastMember.of(StoryId.unsafe("film-other"), character("Zelda Quill"), Vector(cite(1, All))).toOption.get
+    val m = CastMember
+      .of(StoryId.unsafe("film-other"), character("Zelda Quill"), Vector(cite(1, All)))
+      .toOption
+      .get
     assertEquals(
       SourceCast.of(film, sum, Vector(m), Vector(record(1, tag("Zelda Quill", 1)))),
       Left(SourceCastError.ForeignFilm(m.id))
@@ -141,20 +176,33 @@ class SourceCastSuite extends FunSuite:
       Left(SourceCastError.DuplicateMember(z.id))
     )
     // A designation folding to a character's label is the same member, not a second one.
-    val d = CastMember.of(film, CastKind.Designation(label("ZELDA QUILL")), Vector(cite(1, All))).toOption.get
+    val d = CastMember
+      .of(film, CastKind.Designation(label("ZELDA QUILL")), Vector(cite(1, All)))
+      .toOption
+      .get
     assertEquals(
       SourceCast.of(film, sum, Vector(z, d), Vector(record(1, tag("Zelda Quill", 1)))),
       Left(SourceCastError.DuplicateMember(z.id))
     )
     assertEquals(
-      SourceCast.of(film, sum, Vector(z), Vector(record(1, tag("Zelda Quill", 1)), record(1, tag("Zelda Quill", 1)))),
+      SourceCast.of(
+        film,
+        sum,
+        Vector(z),
+        Vector(record(1, tag("Zelda Quill", 1)), record(1, tag("Zelda Quill", 1)))
+      ),
       Left(SourceCastError.DuplicateRow(1))
     )
   }
 
   test("a member citation to a row with no record is refused") {
     assertEquals(
-      SourceCast.of(film, sum, Vector(member("Zelda Quill", 1, 9)), Vector(record(1, tag("Zelda Quill", 1)))),
+      SourceCast.of(
+        film,
+        sum,
+        Vector(member("Zelda Quill", 1, 9)),
+        Vector(record(1, tag("Zelda Quill", 1)))
+      ),
       Left(SourceCastError.CitationOutsideRows(idOf("Zelda Quill"), 9))
     )
   }
