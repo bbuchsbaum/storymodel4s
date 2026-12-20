@@ -147,6 +147,8 @@ object DetailBindingStudy:
     )
     val provenance = Json.obj(
       "protocol" -> str(Protocol),
+      "interpretation" -> str("referent"),
+      "grain" -> str("annotation-row"),
       "search" -> str(Search),
       "model" -> str(model),
       "provider" -> str(provider),
