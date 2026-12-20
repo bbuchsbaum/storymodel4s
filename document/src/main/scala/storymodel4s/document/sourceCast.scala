@@ -21,6 +21,14 @@ enum SourceCastError:
   case UnknownCastMember(row: Int, id: CastId)
   case CitationOutsideRows(id: CastId, row: Int)
   case MemberCitationsMismatch(id: CastId)
+  case InvalidColumns(reason: String)
+  case WrongColumn(row: Int, role: String, column: String)
+  case ForeignColumns(row: Int)
+  case LabelsInvalid(reason: String)
+  case UnlabelledMember(id: CastId)
+  case UnlabelledRole(row: Int, role: String)
+  case UnlicensedAlias(row: Int, written: String)
+  case AliasTargetMismatch(row: Int, id: CastId)
 
   def message: String = this match
     case BlankLabel              => "a cast or role label must not be blank"
@@ -39,6 +47,15 @@ enum SourceCastError:
       s"cast member ${id.value} cites row $r, which has no record"
     case MemberCitationsMismatch(id) =>
       s"cast member ${id.value}'s citations differ from the row tags that name it"
+    case InvalidColumns(reason)       => s"invalid cast columns: $reason"
+    case WrongColumn(row, role, col)  => s"a $role tag on row $row cites column '$col'"
+    case ForeignColumns(row)          => s"row $row was recorded against other columns"
+    case LabelsInvalid(reason)        => s"invalid cast labels: $reason"
+    case UnlabelledMember(id)         => s"cast member ${id.value} is not in the labels"
+    case UnlabelledRole(row, role)    => s"row $row uses role label '$role', not in the labels"
+    case UnlicensedAlias(row, w)      => s"row $row uses alias '$w', not licensed by the labels"
+    case AliasTargetMismatch(row, id) =>
+      s"an alias on row $row targets another member than ${id.value}"
 
 /** One cell of one annotation row: the annotation's byte hash, the 1-based row and the column.
   *
@@ -148,15 +165,138 @@ object CastMember:
     if citations.isEmpty then Left(SourceCastError.UncitedMember(id))
     else Right(new CastMember(film, id, kind, citations.distinct.sorted))
 
+/** The annotation columns that carry participants, speakers and the action (ADR 0030, DL2).
+  *
+  * Why a type: a tag's meaning depends on which column its cell is in. A participant tag that cites
+  * the action cell, or an empty marker that cites a time cell, points at the wrong evidence, so the
+  * factories check every citation's column against its declared role.
+  */
+final class CastColumns private (
+    val participants: String,
+    val speaking: String,
+    val action: String
+):
+  override def equals(other: Any): Boolean = other match
+    case that: CastColumns =>
+      participants == that.participants && speaking == that.speaking && action == that.action
+    case _ => false
+  override def hashCode(): Int = (participants, speaking, action).##
+  override def toString: String = s"CastColumns($participants, $speaking, $action)"
+
+object CastColumns:
+  /** Refuses a blank column name and two roles sharing one column; names are kept trimmed. */
+  def of(participants: String, speaking: String, action: String): Either[SourceCastError, CastColumns] =
+    val names = Vector(participants, speaking, action).map(_.trim)
+    if names.exists(_.isEmpty) then Left(SourceCastError.InvalidColumns("a column name is blank"))
+    else if names.distinct.size != 3 then
+      Left(SourceCastError.InvalidColumns("two roles share one column"))
+    else Right(new CastColumns(names(0), names(1), names(2)))
+
+/** A reviewed alias: a written form and the cast label it stands for.
+  *
+  * Why a type: an alias repairs a spelling, so it must carry what licenses the repair. Only
+  * [[CastLabels]] makes one, from its reviewed alias entries, and [[SourceCast]] admits an alias
+  * only if it belongs to the cast's own labels and names the tagged member.
+  */
+final class AliasLicense private[document] (val written: CastLabel, val target: CastKind):
+  override def equals(other: Any): Boolean = other match
+    case that: AliasLicense => written == that.written && target == that.target
+    case _                  => false
+  override def hashCode(): Int = (written, target).##
+  override def toString: String = s"AliasLicense(${written.value} -> ${target.written})"
+
+/** The reviewed labels of one film: every entry the annotation may use, each in exactly one class.
+  *
+  * Why validated: the labels decide what is cast, what is a role label and what repairs a
+  * spelling. A label in two classes, two cast labels folding together, or an alias with no cast
+  * target would let one entry mean two things.
+  */
+final class CastLabels private (
+    val film: StoryId,
+    val characters: Vector[ProperName],
+    val designations: Vector[CastLabel],
+    val roles: Vector[CastLabel],
+    val emptyMarkers: Vector[CastLabel],
+    val aliases: Vector[AliasLicense]
+):
+  /** Every cast label, characters first, each in its kind. */
+  def castKinds: Vector[CastKind] =
+    characters.map(CastKind.Character(_)) ++ designations.map(CastKind.Designation(_))
+
+  /** The cast kind an entry names exactly, if any. */
+  def kindOf(entry: String): Option[CastKind] = castKinds.find(_.written == entry)
+  def role(entry: String): Option[CastLabel] = roles.find(_.value == entry)
+  def isEmptyMarker(entry: String): Boolean = emptyMarkers.exists(_.value == entry)
+  def alias(entry: String): Option[AliasLicense] = aliases.find(_.written.value == entry)
+
+  override def equals(other: Any): Boolean = other match
+    case that: CastLabels =>
+      film == that.film && characters.map(_.value) == that.characters.map(_.value) &&
+      designations == that.designations && roles == that.roles &&
+      emptyMarkers == that.emptyMarkers && aliases == that.aliases
+    case _ => false
+  override def hashCode(): Int =
+    (film.value, characters.map(_.value), designations, roles, emptyMarkers, aliases).##
+  override def toString: String =
+    s"CastLabels(${film.value}, ${characters.size + designations.size} cast labels)"
+
+object CastLabels:
+  /** Refuses: a blank or padded entry, an entry repeated or in two classes, two cast labels folding
+    * to one form, and an alias whose target is not a character or designation. Each list is kept
+    * sorted, so the same entries in another order give equal labels.
+    */
+  def of(
+      film: StoryId,
+      characters: Vector[String],
+      designations: Vector[String],
+      roles: Vector[String],
+      emptyMarkers: Vector[String],
+      aliases: Vector[(String, String)]
+  ): Either[SourceCastError, CastLabels] =
+    def invalid(reason: String) = Left(SourceCastError.LabelsInvalid(reason))
+    val all = characters ++ designations ++ roles ++ emptyMarkers ++ aliases.map(_._1)
+    def labels(xs: Vector[String]) = xs.sorted.flatMap(CastLabel.of(_).toOption)
+    all.find(e => e.trim.isEmpty || e != e.trim) match
+      case Some(e) => invalid(s"label '$e' is blank or padded")
+      case None    =>
+        all.groupBy(identity).collectFirst { case (e, es) if es.size > 1 => e } match
+          case Some(e) => invalid(s"label '$e' appears more than once or in two classes")
+          case None    =>
+            val names = characters.sorted.flatMap(ProperName.of(_).toOption)
+            val kinds =
+              names.map(CastKind.Character(_)) ++ labels(designations).map(CastKind.Designation(_))
+            kinds.groupBy(_.folded).collectFirst { case (f, ks) if ks.size > 1 => f } match
+              case Some(f) => invalid(s"two cast labels fold to '$f'")
+              case None    =>
+                val licensed = aliases.sortBy(_._1).map { (written, target) =>
+                  kinds
+                    .find(_.written == target)
+                    .toRight(s"alias '$written' targets '$target', which is not cast")
+                    .map(k => new AliasLicense(CastLabel.of(written).toOption.get, k))
+                }
+                licensed.collectFirst { case Left(reason) => reason } match
+                  case Some(reason) => invalid(reason)
+                  case None         =>
+                    Right(
+                      new CastLabels(
+                        film,
+                        names,
+                        labels(designations),
+                        labels(roles),
+                        labels(emptyMarkers),
+                        licensed.collect { case Right(a) => a }
+                      )
+                    )
+
 /** One participant or speaker tag on one row, with the cell that supports it.
   *
   * Why two cases: a role label ("policeman") never joins by name (ADR 0027 §2), so it stays an
-  * unnamed tag and is never turned into a cast member. An alias records the written form it
-  * resolved from, so no spelling repair is silent.
+  * unnamed tag and is never turned into a cast member. An alias carries its reviewed license, so
+  * no spelling repair is silent and none is invented.
   */
 enum RowTag:
-  /** A cast member; `aliasUsed` is the written form when an alias resolved it. */
-  case Member(id: CastId, citation: RowCellCitation, aliasUsed: Option[CastLabel])
+  /** A cast member; `alias` is the license used when the cell spelled the label differently. */
+  case Member(id: CastId, citation: RowCellCitation, alias: Option[AliasLicense])
 
   /** An unnamed participant known only by its role label. */
   case Unnamed(role: CastLabel, citation: RowCellCitation)
@@ -172,13 +312,15 @@ enum RowTag:
 
 /** The tags of one annotation row: participants, speakers, the action cell and an empty marker.
   *
-  * Why validated: every tag must cite this row of this annotation, and the identifier is derived
-  * from the annotation hash and row number. An empty marker ("nobody") is an explicit flag, never a
-  * participant, so a row with no one on screen is not mistaken for an untagged row.
+  * Why validated: every tag must cite this row of this annotation, in the column of its role, and
+  * the identifier is derived from the annotation hash and row number. An empty marker ("nobody") is
+  * an explicit flag, never a participant, so a row with no one on screen is not mistaken for an
+  * untagged row.
   */
 final class RowRecord private (
     val id: SourceRowId,
     val annotation: Checksum,
+    val columns: CastColumns,
     val row: Int,
     val participants: Vector[RowTag],
     val speakers: Vector[RowTag],
@@ -195,28 +337,36 @@ final class RowRecord private (
 
   override def equals(other: Any): Boolean = other match
     case that: RowRecord =>
-      id == that.id && annotation == that.annotation && row == that.row &&
-      participants == that.participants && speakers == that.speakers &&
+      id == that.id && annotation == that.annotation && columns == that.columns &&
+      row == that.row && participants == that.participants && speakers == that.speakers &&
       action == that.action && emptyMarker == that.emptyMarker
     case _ => false
   override def hashCode(): Int =
-    (id.value, row, participants, speakers, action, emptyMarker).##
+    (id.value, columns, row, participants, speakers, action, emptyMarker).##
   override def toString: String =
     s"RowRecord($row, ${participants.size} participants, ${speakers.size} speakers)"
 
 object RowRecord:
-  /** Refuses: a citation to another annotation or another row, the same referent twice in one list,
-    * and an empty marker beside participants.
+  /** Refuses: a citation to another annotation or another row, a citation outside its role's
+    * column (participants and the empty marker in the participant column, speakers in the
+    * speaking column, the action in the action column), the same referent twice in one list, and
+    * an empty marker beside participants.
     */
   def of(
       annotation: Checksum,
+      columns: CastColumns,
       row: Int,
       participants: Vector[RowTag],
       speakers: Vector[RowTag],
       action: RowCellCitation,
       emptyMarker: Option[RowCellCitation]
   ): Either[SourceCastError, RowRecord] =
-    val cites = (participants ++ speakers).map(_.cites) ++ (action +: emptyMarker.toVector)
+    val roles: Vector[(String, String, RowCellCitation)] =
+      participants.map(t => ("participant", columns.participants, t.cites)) ++
+        speakers.map(t => ("speaker", columns.speaking, t.cites)) ++
+        emptyMarker.toVector.map(c => ("empty marker", columns.participants, c)) :+
+        ("action", columns.action, action)
+    val cites = roles.map(_._3)
     def duplicate(tags: Vector[RowTag]): Option[String] =
       tags.groupBy(_.referent).collectFirst { case (r, ts) if ts.size > 1 => r }
     if row < 1 then Left(SourceCastError.InvalidCitation(s"row $row is below 1"))
@@ -227,45 +377,53 @@ object RowRecord:
           cites.find(_.row != row) match
             case Some(c) => Left(SourceCastError.ForeignRow(row, c.row))
             case None    =>
-              duplicate(participants).orElse(duplicate(speakers)) match
-                case Some(r) => Left(SourceCastError.DuplicateTag(row, r))
-                case None    =>
-                  if emptyMarker.isDefined && participants.nonEmpty then
-                    Left(SourceCastError.EmptyRowWithParticipants(row))
-                  else
-                    Right(
-                      new RowRecord(
-                        SourceRowId.derive(annotation, row),
-                        annotation,
-                        row,
-                        participants,
-                        speakers,
-                        action,
-                        emptyMarker
-                      )
-                    )
+              roles.find((_, column, c) => c.column != column) match
+                case Some((role, _, c)) => Left(SourceCastError.WrongColumn(row, role, c.column))
+                case None               =>
+                  duplicate(participants).orElse(duplicate(speakers)) match
+                    case Some(r) => Left(SourceCastError.DuplicateTag(row, r))
+                    case None    =>
+                      if emptyMarker.isDefined && participants.nonEmpty then
+                        Left(SourceCastError.EmptyRowWithParticipants(row))
+                      else
+                        Right(
+                          new RowRecord(
+                            SourceRowId.derive(annotation, row),
+                            annotation,
+                            columns,
+                            row,
+                            participants,
+                            speakers,
+                            action,
+                            emptyMarker
+                          )
+                        )
 
 /** The recall-blind cast and row record of one film's annotation (ADR 0030, DL2).
   *
-  * Why validated as a whole: a member is only meaningful against the rows that cite it. The factory
-  * proves that every tag names a member of this cast, that every member's citations are exactly the
-  * cells that tag it, and that everything cites this one annotation.
+  * Why validated as a whole: a member is only meaningful against the labels that license it and
+  * the rows that cite it. The factory proves that every member and role label is in the reviewed
+  * labels, that every alias is one of their licenses and names its tagged member, that every tag
+  * names a member of this cast, that every member's citations are exactly the cells that tag it,
+  * and that everything cites this one annotation in these columns.
   */
 final class SourceCast private (
-    val film: StoryId,
+    val labels: CastLabels,
     val annotation: Checksum,
+    val columns: CastColumns,
     val members: Vector[CastMember],
     val rows: Vector[RowRecord]
 ):
+  def film: StoryId = labels.film
   def member(id: CastId): Option[CastMember] = members.find(_.id == id)
   def row(n: Int): Option[RowRecord] = rows.find(_.row == n)
 
   override def equals(other: Any): Boolean = other match
     case that: SourceCast =>
-      film == that.film && annotation == that.annotation && members == that.members &&
-      rows == that.rows
+      labels == that.labels && annotation == that.annotation && columns == that.columns &&
+      members == that.members && rows == that.rows
     case _ => false
-  override def hashCode(): Int = (film.value, annotation.hex, members, rows).##
+  override def hashCode(): Int = (labels, annotation.hex, columns, members, rows).##
   override def toString: String =
     s"SourceCast(${film.value}, ${members.size} members, ${rows.size} rows)"
 
@@ -273,23 +431,27 @@ object SourceCast:
   private def firstLeft(checks: Iterator[Option[SourceCastError]]): Option[SourceCastError] =
     checks.collectFirst { case Some(e) => e }
 
-  /** Members are kept sorted by identifier and rows by number. Refuses: a member of another film,
-    * any citation to another annotation, a duplicate member or row, a tag naming a member not in
-    * the cast, a member citation to a row with no record, and a member whose citations are not
-    * exactly the cells of the tags that name it.
+  /** Members are kept sorted by identifier and rows by number. Refuses: a member of another film or
+    * not in the labels, a row in other columns, any citation to another annotation, a duplicate
+    * member or row, a role label not in the labels, an alias that is not one of the labels'
+    * licenses or that names another member, a tag naming a member not in the cast, a member
+    * citation to a row with no record, and a member whose citations are not exactly the cells of
+    * the tags that name it.
     */
   def of(
-      film: StoryId,
+      labels: CastLabels,
       annotation: Checksum,
+      columns: CastColumns,
       members: Vector[CastMember],
       rows: Vector[RowRecord]
   ): Either[SourceCastError, SourceCast] =
+    val film = labels.film
     val ids = members.map(_.id).toSet
     val rowNumbers = rows.map(_.row).toSet
+    val tags = rows.flatMap(r => (r.participants ++ r.speakers).map(r.row -> _))
     val taggedCells: Map[CastId, Set[RowCellCitation]] =
-      rows
-        .flatMap(r => r.participants ++ r.speakers)
-        .collect { case RowTag.Member(id, c, _) => id -> c }
+      tags
+        .collect { case (_, RowTag.Member(id, c, _)) => id -> c }
         .groupMap(_._1)(_._2)
         .view
         .mapValues(_.toSet)
@@ -297,6 +459,10 @@ object SourceCast:
     val refusal = firstLeft(
       Iterator(
         members.find(_.film != film).map(m => SourceCastError.ForeignFilm(m.id)),
+        members
+          .find(m => !labels.castKinds.contains(m.kind))
+          .map(m => SourceCastError.UnlabelledMember(m.id)),
+        rows.find(_.columns != columns).map(r => SourceCastError.ForeignColumns(r.row)),
         members
           .flatMap(_.citations)
           .find(_.annotation != annotation)
@@ -310,14 +476,22 @@ object SourceCast:
         rows
           .groupBy(_.row)
           .collectFirst { case (n, rs) if rs.size > 1 => SourceCastError.DuplicateRow(n) },
-        rows.iterator
-          .flatMap(r =>
-            (r.participants ++ r.speakers).collect {
-              case RowTag.Member(id, _, _) if !ids(id) =>
-                SourceCastError.UnknownCastMember(r.row, id)
-            }
-          )
-          .nextOption(),
+        tags.collectFirst {
+          case (row, RowTag.Unnamed(role, _)) if !labels.roles.contains(role) =>
+            SourceCastError.UnlabelledRole(row, role.value)
+        },
+        tags.collectFirst {
+          case (row, RowTag.Member(_, _, Some(a))) if !labels.aliases.contains(a) =>
+            SourceCastError.UnlicensedAlias(row, a.written.value)
+        },
+        tags.collectFirst {
+          case (row, RowTag.Member(id, _, Some(a))) if CastId.derive(film, a.target.folded) != id =>
+            SourceCastError.AliasTargetMismatch(row, id)
+        },
+        tags.collectFirst {
+          case (row, RowTag.Member(id, _, _)) if !ids(id) =>
+            SourceCastError.UnknownCastMember(row, id)
+        },
         members.iterator
           .flatMap(m =>
             m.citations
@@ -331,5 +505,5 @@ object SourceCast:
       )
     )
     refusal.toLeft(
-      new SourceCast(film, annotation, members.sortBy(_.id.value), rows.sortBy(_.row))
+      new SourceCast(labels, annotation, columns, members.sortBy(_.id.value), rows.sortBy(_.row))
     )

@@ -17,7 +17,10 @@ class SourceCastBoundarySuite extends FunSuite:
     classOf[storymodel4s.document.CastMember],
     classOf[storymodel4s.document.RowRecord],
     classOf[storymodel4s.document.SourceCast],
-    classOf[storymodel4s.document.RowTag]
+    classOf[storymodel4s.document.RowTag],
+    classOf[storymodel4s.document.CastColumns],
+    classOf[storymodel4s.document.CastLabels],
+    classOf[storymodel4s.document.AliasLicense]
   )
 
   test("control: the public row-tag case exposes every door the guarded types must close") {
@@ -42,7 +45,7 @@ class SourceCastBoundarySuite extends FunSuite:
         """storymodel4s.document.RowTag.Member(
              storymodel4s.core.CastId.unsafe("cast:x"),
              null: storymodel4s.document.RowCellCitation,
-             None).copy(aliasUsed = None)"""
+             None).copy(alias = None)"""
       ),
       Nil
     )
@@ -64,6 +67,15 @@ class SourceCastBoundarySuite extends FunSuite:
       ),
       "SourceCast" -> typeCheckErrors(
         "summon[scala.deriving.Mirror.ProductOf[storymodel4s.document.SourceCast]]"
+      ),
+      "CastColumns" -> typeCheckErrors(
+        "summon[scala.deriving.Mirror.ProductOf[storymodel4s.document.CastColumns]]"
+      ),
+      "CastLabels" -> typeCheckErrors(
+        "summon[scala.deriving.Mirror.ProductOf[storymodel4s.document.CastLabels]]"
+      ),
+      "AliasLicense" -> typeCheckErrors(
+        "summon[scala.deriving.Mirror.ProductOf[storymodel4s.document.AliasLicense]]"
       )
     ).collect { case (n, errs) if errs.isEmpty => n }
     assertEquals(open, Nil)
@@ -101,6 +113,7 @@ class SourceCastBoundarySuite extends FunSuite:
         """new storymodel4s.document.RowRecord(
              storymodel4s.core.SourceRowId.unsafe("source-row:x"),
              storymodel4s.core.Checksum.ofText("a"),
+             null: storymodel4s.document.CastColumns,
              1,
              Vector.empty[storymodel4s.document.RowTag],
              Vector.empty[storymodel4s.document.RowTag],
@@ -109,10 +122,29 @@ class SourceCastBoundarySuite extends FunSuite:
       ),
       "SourceCast" -> typeCheckErrors(
         """new storymodel4s.document.SourceCast(
-             storymodel4s.core.StoryId.unsafe("f"),
+             null: storymodel4s.document.CastLabels,
              storymodel4s.core.Checksum.ofText("a"),
+             null: storymodel4s.document.CastColumns,
              Vector.empty[storymodel4s.document.CastMember],
              Vector.empty[storymodel4s.document.RowRecord])"""
+      ),
+      "CastColumns" -> typeCheckErrors(
+        """new storymodel4s.document.CastColumns("a", "a", "")"""
+      ),
+      "CastLabels" -> typeCheckErrors(
+        """new storymodel4s.document.CastLabels(
+             storymodel4s.core.StoryId.unsafe("f"),
+             Vector.empty[storymodel4s.document.ProperName],
+             Vector.empty[storymodel4s.document.CastLabel],
+             Vector.empty[storymodel4s.document.CastLabel],
+             Vector.empty[storymodel4s.document.CastLabel],
+             Vector.empty[storymodel4s.document.AliasLicense])"""
+      ),
+      // The alias license is the reviewer's forge: an alias label chosen by the caller.
+      "AliasLicense" -> typeCheckErrors(
+        """new storymodel4s.document.AliasLicense(
+             null: storymodel4s.document.CastLabel,
+             null: storymodel4s.document.CastKind)"""
       )
     )
     assertEquals(
@@ -125,4 +157,6 @@ class SourceCastBoundarySuite extends FunSuite:
     assert(typeCheckErrors("(null: storymodel4s.document.SourceCast).copy()").nonEmpty)
     assert(typeCheckErrors("(null: storymodel4s.document.RowRecord).copy()").nonEmpty)
     assert(typeCheckErrors("(null: storymodel4s.document.CastMember).copy()").nonEmpty)
+    assert(typeCheckErrors("(null: storymodel4s.document.CastLabels).copy()").nonEmpty)
+    assert(typeCheckErrors("(null: storymodel4s.document.AliasLicense).copy()").nonEmpty)
   }

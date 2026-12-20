@@ -44,11 +44,18 @@ class SourceCastCliSuite extends FunSuite:
     val bytes = text.getBytes(UTF_8)
     SourceCastCli.Input(role, Checksum.ofBytes(bytes), bytes)
 
-  private def build(annotation: String, labels: String = labelsText): Either[String, Json] =
-    SourceCastCli.record(input("annotation", annotation), input("labels", labels))
+  // The synthetic table declares part 2 at row 4, where its clock resets.
+  private val Parts = Vector(1, 4)
 
-  private def ok(annotation: String, labels: String = labelsText): Json =
-    build(annotation, labels).fold(e => fail(e), identity)
+  private def build(
+      annotation: String,
+      labels: String = labelsText,
+      starts: Vector[Int] = Vector(1)
+  ): Either[String, Json] =
+    SourceCastCli.record(input("annotation", annotation), input("labels", labels), starts)
+
+  private def ok(annotation: String, labels: String = labelsText, starts: Vector[Int] = Vector(1)) =
+    build(annotation, labels, starts).fold(e => fail(e), identity)
 
   private def summary(j: Json, field: String): Json =
     j.hcursor.downField("summary").downField(field).focus.getOrElse(Json.Null)
@@ -57,7 +64,7 @@ class SourceCastCliSuite extends FunSuite:
     CastId.derive(StoryId.unsafe("film-test"), name.toLowerCase).value
 
   test("the synthetic table records every row with derived ids, parts and an empty flag") {
-    val j = ok(synthetic)
+    val j = ok(synthetic, starts = Parts)
     assertEquals(summary(j, "recordedRows"), Json.fromInt(4))
     assertEquals(summary(j, "refusedRows"), Json.fromInt(0))
     assertEquals(summary(j, "emptyRows"), Json.fromInt(1))
@@ -86,7 +93,7 @@ class SourceCastCliSuite extends FunSuite:
   }
 
   test("an alias in the speaking column resolves and records the written form") {
-    val j = ok(synthetic)
+    val j = ok(synthetic, starts = Parts)
     val row3 = j.hcursor.downField("rows").downN(2)
     assertEquals(
       row3.get[Vector[Json]]("speakers"),
@@ -170,16 +177,16 @@ class SourceCastCliSuite extends FunSuite:
   test("the labels refuse an entry in two classes, a folding collision and a dangling alias") {
     val twice =
       labelsText.replace("\"roleLabels\": [\"Night Porter\"]", "\"roleLabels\": [\"Orrin Vale\"]")
-    assert(build(synthetic, twice).left.exists(_.contains("two classes")))
+    assert(build(synthetic, twice, Parts).left.exists(_.contains("two classes")))
     val folded = labelsText.replace("\"Unseen Person\"", "\"orrin  vale\"")
-    assert(build(synthetic, folded).isLeft)
+    assert(build(synthetic, folded, Parts).isLeft)
     val dangling = labelsText.replace("\"target\": \"Zelda Quill\"", "\"target\": \"Night Porter\"")
-    assert(build(synthetic, dangling).left.exists(_.contains("not a character")))
-    assert(build(synthetic, labelsText.replace("labels/v1", "labels/v0")).isLeft)
+    assert(build(synthetic, dangling, Parts).left.exists(_.contains("not cast")))
+    assert(build(synthetic, labelsText.replace("labels/v1", "labels/v0"), Parts).isLeft)
   }
 
   test("the record is byte-identical across builds") {
-    assertEquals(ok(synthetic).spaces2, ok(synthetic).spaces2)
+    assertEquals(ok(synthetic, starts = Parts).spaces2, ok(synthetic, starts = Parts).spaces2)
   }
 
   private def withDir[A](f: Path => A): A =
@@ -192,10 +199,19 @@ class SourceCastCliSuite extends FunSuite:
         paths.iterator().asScala.toVector.reverse.foreach(p => { val _ = Files.deleteIfExists(p) })
       finally paths.close()
 
+  private def partsJson(starts: Int*): Json =
+    Json.fromValues(starts.zipWithIndex.map { (first, i) =>
+      Json.obj("part" -> Json.fromInt(i + 1), "firstRow" -> Json.fromInt(first))
+    })
+
   private def manifest(entries: (String, String, String)*): String =
+    manifestWith(partsJson(1, 4), entries*)
+
+  private def manifestWith(parts: Json, entries: (String, String, String)*): String =
     Json
       .obj(
         "schemaVersion" -> Json.fromString("source-cast-inputs/v1"),
+        "parts" -> parts,
         "inputs" -> Json.fromValues(entries.map { (role, path, sha) =>
           Json.obj(
             "role" -> Json.fromString(role),
@@ -233,7 +249,12 @@ class SourceCastCliSuite extends FunSuite:
           "twice"
         ).left.exists(_.contains("exactly once"))
       )
-      val good = manifest(("annotation", "a.tsv", a), ("labels", "l.json", l))
+      val both = Vector(("annotation", "a.tsv", a), ("labels", "l.json", l))
+      assert(run(manifestWith(Json.arr(), both*), "noparts").left.exists(_.contains("numbered")))
+      assert(run(manifestWith(partsJson(2, 4), both*), "late").left.exists(_.contains("row 1")))
+      assert(run(manifestWith(partsJson(1, 4, 3), both*), "down").left.exists(_.contains("higher")))
+      assert(run(manifestWith(partsJson(1, 9), both*), "after").left.exists(_.contains("last row")))
+      val good = manifest(both*)
       val first = run(good, "good")
       assert(first.isRight, first)
       assert(Files.isRegularFile(dir.resolve("good.json")))
@@ -248,4 +269,46 @@ class SourceCastCliSuite extends FunSuite:
         second.map(_.hcursor.get[String]("recordSha256"))
       )
     }
+  }
+
+  test("parts are declared: a reset at an undeclared row refuses that row") {
+    // Declared as one part, the reset at row 4 is a clock fall inside the part.
+    val j = ok(synthetic)
+    assertEquals(
+      summary(j, "refusalsByReason"),
+      Json.obj("clock-reset-inside-part" -> Json.fromInt(1))
+    )
+    assertEquals(j.hcursor.downField("refusals").downN(0).get[Int]("row"), Right(4))
+  }
+
+  test("parts are declared: a declared boundary without a clock reset refuses the run") {
+    assert(build(synthetic, starts = Vector(1, 3)).left.exists(_.contains("does not reset")))
+    // Control: the boundary where the clock does reset is admitted.
+    assert(build(synthetic, starts = Parts).isRight)
+  }
+
+  test("a row with more or fewer fields than the header is refused, not padded or cut") {
+    val j = ok(
+      table(
+        Vector("1", "0", "4", "act-1", "Orrin Vale"),
+        Vector("2", "4", "9", "act-2", "Orrin Vale", "", "extra"),
+        Vector("3", "9", "12", "act-3", "Orrin Vale", "")
+      )
+    )
+    assertEquals(summary(j, "refusalsByReason"), Json.obj("field-count-mismatch" -> Json.fromInt(2)))
+    assertEquals(summary(j, "recordedRows"), Json.fromInt(1))
+  }
+
+  test("the summary counts citations, unnamed participants and unnamed-only speakers") {
+    val j = ok(
+      table(
+        Vector("1", "0", "4", "act-1", "Orrin Vale, Night Porter", "Night Porter"),
+        Vector("2", "4", "9", "act-2", "Night Porter", "Orrin Vale, Night Porter"),
+        Vector("3", "9", "12", "act-3", "Orrin Vale", "")
+      )
+    )
+    // Orrin Vale: row 1 participant, row 2 speaker, row 3 participant.
+    assertEquals(summary(j, "castCitations"), Json.fromInt(3))
+    assertEquals(summary(j, "rowsWithUnnamedParticipant"), Json.fromInt(2))
+    assertEquals(summary(j, "rowsWithOnlyUnnamedSpeakers"), Json.fromInt(1))
   }

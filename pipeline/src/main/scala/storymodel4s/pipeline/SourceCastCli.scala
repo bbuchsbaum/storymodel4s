@@ -45,25 +45,8 @@ object SourceCastCli:
       acc.flatMap(bs => f(a).map(bs :+ _))
     )
 
-  /** The reviewed labels: every entry string the annotation may use, each in one class. */
-  final case class Labels(
-      film: StoryId,
-      characters: SortedMap[String, ProperName],
-      designations: SortedMap[String, CastLabel],
-      roles: SortedMap[String, CastLabel],
-      emptyMarkers: Set[String],
-      aliases: SortedMap[String, String]
-  ):
-    def kindOf(entry: String): Option[CastKind] =
-      characters
-        .get(entry)
-        .map(CastKind.Character(_))
-        .orElse(designations.get(entry).map(CastKind.Designation(_)))
-
-  /** Refuses: another schema, a blank or repeated entry, an entry in two classes, a cast label
-    * folding onto another, and an alias whose target is not a character or designation.
-    */
-  def labels(text: String): Result[Labels] =
+  /** Reads a labels v1 file into checked [[CastLabels]]; their factory owns every label rule. */
+  def labels(text: String): Result[CastLabels] =
     for
       doc <- io.circe.parser.parse(text).left.map(_.message)
       c = doc.hcursor
@@ -74,45 +57,49 @@ object SourceCastCli:
       roles <- strings(c, "roleLabels")
       empty <- strings(c, "emptyMarkers")
       aliasKeys <- keys(c, "aliases")
-      aliases <- traverse(aliasKeys)(k => str(c.downField("aliases").downField(k), "target"))
-      all = characters ++ designations ++ roles ++ empty ++ aliasKeys
-      _ <- all
-        .find(e => e.trim.isEmpty || e != e.trim)
-        .map(e => s"label '$e' is blank or padded")
-        .toLeft(())
-      _ <- all
-        .groupBy(identity)
-        .collectFirst { case (e, es) if es.size > 1 => e }
-        .map(e => s"label '$e' appears more than once or in two classes")
-        .toLeft(())
-      names <- traverse(characters)(n => ProperName.of(n).left.map(_.toString).map(n -> _))
-      designated <- traverse(designations)(d => CastLabel.of(d).left.map(_.message).map(d -> _))
-      roleLabels <- traverse(roles)(r => CastLabel.of(r).left.map(_.message).map(r -> _))
-      folds = names.map(_._2.folded) ++ designated.map(_._2.folded)
-      _ <- folds
-        .groupBy(identity)
-        .collectFirst { case (f, fs) if fs.size > 1 => f }
-        .map(f => s"two cast labels fold to '$f'")
-        .toLeft(())
-      _ <- aliasKeys
-        .zip(aliases)
-        .find((_, t) => !characters.contains(t) && !designations.contains(t))
-        .map((k, t) => s"alias '$k' targets '$t', which is not a character or designation")
-        .toLeft(())
-    yield Labels(
-      film,
-      SortedMap.from(names),
-      SortedMap.from(designated),
-      SortedMap.from(roleLabels),
-      empty.toSet,
-      SortedMap.from(aliasKeys.zip(aliases))
-    )
+      targets <- traverse(aliasKeys)(k => str(c.downField("aliases").downField(k), "target"))
+      checked <- CastLabels
+        .of(film, characters, designations, roles, empty, aliasKeys.zip(targets))
+        .left
+        .map(_.message)
+    yield checked
 
   /** One input of the manifest after its bytes matched the declared hash. */
   final case class Input(role: String, sha256: Checksum, bytes: Array[Byte])
 
-  /** Reads the manifest's inputs relative to `base` and checks each byte hash. */
-  def inputs(text: String, base: Path): Result[Vector[Input]] =
+  /** The checked manifest: the inputs and the first row of each declared annotation part. */
+  final case class Manifest(inputs: Vector[Input], partStarts: Vector[Int]):
+    def input(role: String): Result[Input] =
+      inputs.find(_.role == role).toRight(s"input role $role is missing")
+
+  /** Parts are declared as `[{"part": 1, "firstRow": 1}, ...]`: numbered from 1 in order, the
+    * first starting at row 1 and each later one at a higher row.
+    */
+  private def parts(c: ACursor): Result[Vector[Int]] =
+    for
+      entries <- c.downField("parts").as[Vector[Json]].left.map(_ => "missing or invalid parts")
+      declared <- traverse(entries) { j =>
+        val p = j.hcursor
+        for
+          n <- p.get[Int]("part").left.map(_ => "a part needs an integer part")
+          first <- p.get[Int]("firstRow").left.map(_ => "a part needs an integer firstRow")
+        yield n -> first
+      }
+      _ <- Either.cond(
+        declared.nonEmpty && declared.map(_._1) == (1 to declared.size).toVector,
+        (),
+        "parts must be numbered 1, 2, ... in order"
+      )
+      starts = declared.map(_._2)
+      _ <- Either.cond(
+        starts.head == 1 && starts.zip(starts.drop(1)).forall((a, b) => a < b),
+        (),
+        "part 1 must start at row 1 and each later part at a higher row"
+      )
+    yield starts
+
+  /** Reads the manifest's inputs relative to `base`, checks each byte hash and the declared parts. */
+  def inputs(text: String, base: Path): Result[Manifest] =
     for
       doc <- io.circe.parser.parse(text).left.map(_.message)
       c = doc.hcursor
@@ -145,16 +132,19 @@ object SourceCastCli:
         .find(r => read.count(_.role == r) != 1)
         .map(r => s"input role $r must appear exactly once")
         .toLeft(())
-    yield read
+      starts <- parts(c)
+    yield Manifest(read, starts)
 
-  /** One data row of the annotation, cells by column name. */
-  final case class Cells(row: Int, values: Map[String, String]):
+  /** One data row of the annotation: cells by column name and the row's own field count. */
+  final case class Cells(row: Int, values: Map[String, String], fields: Int):
     def apply(column: String): String = values.getOrElse(column, "")
 
-  /** Splits the table by trimmed header name; refuses a missing column or broken row numbering. */
-  def table(bytes: Array[Byte]): Result[Vector[Cells]] =
+  /** Splits the table by trimmed header name. Refuses a missing column or broken row numbering;
+    * returns the header's field count so that a row of another width can be refused.
+    */
+  def table(bytes: Array[Byte]): Result[(Int, Vector[Cells])] =
     val lines = new String(bytes, UTF_8).split('\n').toVector.map(_.stripSuffix("\r"))
-    val header = lines.headOption.toVector.flatMap(_.split('\t').toVector.map(_.trim))
+    val header = lines.headOption.toVector.flatMap(_.split("\t", -1).toVector.map(_.trim))
     val required =
       Vector(RowColumn, StartColumn, EndColumn, ActionColumn, ParticipantColumn, SpeakingColumn)
     for
@@ -164,15 +154,15 @@ object SourceCastCli:
         .toLeft(())
       rows <- traverse(lines.drop(1).filter(_.trim.nonEmpty).zipWithIndex) { (line, i) =>
         val cells = line.split("\t", -1).toVector
-        val values = header.zipWithIndex.map((h, k) => h -> cells.lift(k).getOrElse("")).toMap
+        val values = header.zip(cells).toMap
         Either.cond(
-          values(RowColumn).trim == (i + 1).toString,
-          Cells(i + 1, values),
+          values.get(RowColumn).map(_.trim).contains((i + 1).toString),
+          Cells(i + 1, values, cells.size),
           s"row numbering breaks at data line ${i + 1}"
         )
       }
       _ <- Either.cond(rows.nonEmpty, (), "the annotation has no data rows")
-    yield rows
+    yield (header.size, rows)
 
   /** A refused row entry: the row, a reason token, the column and the entry as written. */
   final case class Refusal(row: Int, reason: String, column: String, entry: String):
@@ -186,96 +176,127 @@ object SourceCastCli:
   private def entries(cell: String): Vector[String] =
     cell.split(",").toVector.map(_.trim).filter(_.nonEmpty)
 
+  /** A stable reason token from an error's case name: `WrongColumn` becomes `wrong-column`. */
+  private def token(e: SourceCastError): String =
+    e.productPrefix.flatMap(ch => if ch.isUpper then s"-${ch.toLower}" else ch.toString).drop(1)
+
   /** A row admitted with its timing; the times are the annotation's own, on its part's clock. */
   final case class Timed(record: RowRecord, part: Int, start: BigDecimal, end: BigDecimal)
 
   private def classify(
-      labels: Labels,
+      labels: CastLabels,
+      columns: CastColumns,
       sum: Checksum,
       row: Cells
   ): Either[Vector[Refusal], RowRecord] =
-    def cite(column: String): RowCellCitation =
-      RowCellCitation.of(sum, row.row, column).fold(e => sys.error(e.message), identity)
-    def member(kind: CastKind, column: String, alias: Option[CastLabel]): RowTag =
-      RowTag.Member(CastId.derive(labels.film, kind.folded), cite(column), alias)
+    def fromCast(e: SourceCastError, column: String, entry: String): Refusal =
+      Refusal(row.row, token(e), column, entry)
+    def cite(column: String, entry: String): Either[Refusal, RowCellCitation] =
+      RowCellCitation.of(sum, row.row, column).left.map(fromCast(_, column, entry))
+    def member(kind: CastKind, column: String, entry: String, alias: Option[AliasLicense]) =
+      cite(column, entry).map(c =>
+        Some(RowTag.Member(CastId.derive(labels.film, kind.folded), c, alias))
+      )
     def refuse(column: String, entry: String, reason: String) =
       Left(Refusal(row.row, reason, column, entry))
     def tag(column: String, entry: String): Either[Refusal, Option[RowTag]] =
       labels.kindOf(entry) match
-        case Some(kind) => Right(Some(member(kind, column, None)))
+        case Some(kind) => member(kind, column, entry, None)
         case None       =>
-          labels.roles.get(entry) match
-            case Some(role) => Right(Some(RowTag.Unnamed(role, cite(column))))
+          labels.role(entry) match
+            case Some(role) => cite(column, entry).map(c => Some(RowTag.Unnamed(role, c)))
             case None       =>
-              if labels.emptyMarkers(entry) then
+              if labels.isEmptyMarker(entry) then
                 if column == ParticipantColumn then Right(None)
                 else refuse(column, entry, "empty-marker-outside-participants")
               else
-                labels.aliases.get(entry) match
-                  case Some(target) if column == SpeakingColumn =>
-                    val written = CastLabel.of(entry).toOption
-                    Right(labels.kindOf(target).map(member(_, column, written)))
+                labels.alias(entry) match
+                  case Some(license) if column == SpeakingColumn =>
+                    member(license.target, column, entry, Some(license))
                   case Some(_) => refuse(column, entry, "alias-outside-speaking-column")
                   case None    => refuse(column, entry, "unclassified-entry")
     val participantEntries = entries(row(ParticipantColumn))
-    val speakerEntries = entries(row(SpeakingColumn))
     val tagged = participantEntries.map(tag(ParticipantColumn, _))
-    val spoken = speakerEntries.map(tag(SpeakingColumn, _))
+    val spoken = entries(row(SpeakingColumn)).map(tag(SpeakingColumn, _))
+    val action = cite(ActionColumn, "")
+    val marker =
+      if participantEntries.exists(labels.isEmptyMarker) then
+        cite(ParticipantColumn, "").map(Some(_))
+      else Right(None)
     val refusals = (tagged ++ spoken).collect { case Left(r) => r } ++
+      Vector(action, marker).collect { case Left(r) => r } ++
       Option
         .when(row(ActionColumn).trim.isEmpty)(
           Refusal(row.row, "blank-action-cell", ActionColumn, "")
         )
         .toVector
-    if refusals.nonEmpty then Left(refusals)
-    else
-      val marker =
-        Option.when(participantEntries.exists(labels.emptyMarkers))(cite(ParticipantColumn))
-      RowRecord
-        .of(
-          sum,
-          row.row,
-          tagged.collect { case Right(Some(t)) => t },
-          spoken.collect { case Right(Some(t)) => t },
-          cite(ActionColumn),
-          marker
-        )
-        .left
-        .map { e =>
-          val reason = e match
-            case SourceCastError.EmptyRowWithParticipants(_) => "empty-marker-with-participants"
-            case SourceCastError.DuplicateTag(_, _)          => "duplicate-entry"
-            case other                                       => s"record-refused-${other.ordinal}"
-          Vector(Refusal(row.row, reason, "", e.message))
-        }
+    (action, marker) match
+      case (Right(a), Right(m)) if refusals.isEmpty =>
+        RowRecord
+          .of(
+            sum,
+            columns,
+            row.row,
+            tagged.collect { case Right(Some(t)) => t },
+            spoken.collect { case Right(Some(t)) => t },
+            a,
+            m
+          )
+          .left
+          .map { e =>
+            val reason = e match
+              case SourceCastError.EmptyRowWithParticipants(_) => "empty-marker-with-participants"
+              case SourceCastError.DuplicateTag(_, _)          => "duplicate-entry"
+              case other                                       => s"record-refused-${token(other)}"
+            Vector(Refusal(row.row, reason, "", e.message))
+          }
+      case _ => Left(refusals)
 
   private def seconds(raw: String): Option[BigDecimal] =
     if raw.trim.matches("\\d+(\\.\\d+)?") then Some(BigDecimal(raw.trim)) else None
 
+  /** The clock check against the declared parts. A declared part must start where the start time
+    * falls below the previous row's; otherwise the run is refused. A fall inside a part refuses
+    * that row. Rows whose start does not parse are skipped by the check and refused elsewhere.
+    */
+  private def clock(rows: Vector[Cells], starts: Vector[Int]): Result[Set[Int]] =
+    val timed = rows.flatMap(r => seconds(r(StartColumn)).map(r.row -> _))
+    val resets = timed.zip(timed.drop(1)).collect { case ((_, a), (row, b)) if b < a => row }.toSet
+    starts.drop(1).find(s => !resets(s)) match
+      case Some(s) =>
+        Left(s"a part is declared to start at row $s, but the annotation clock does not reset there")
+      case None => Right(resets -- starts)
+
   /** Builds the record document from the pinned inputs; pure, so the courts run without I/O. */
-  def record(annotation: Input, labelsInput: Input): Result[Json] =
+  def record(annotation: Input, labelsInput: Input, partStarts: Vector[Int]): Result[Json] =
     for
       labels <- labels(new String(labelsInput.bytes, UTF_8))
-      rows <- table(annotation.bytes)
+      columns <- CastColumns
+        .of(ParticipantColumn, SpeakingColumn, ActionColumn)
+        .left
+        .map(_.message)
+      parsed <- table(annotation.bytes)
+      (width, rows) = parsed
+      _ <- Either.cond(
+        partStarts.forall(_ <= rows.size),
+        (),
+        s"a declared part starts after the last row (${rows.size})"
+      )
+      strayResets <- clock(rows, partStarts)
       sum = annotation.sha256
-      // A part is a maximal run of rows whose start times do not decrease; the clock resets at
-      // the first row of the next part. A row whose times do not parse keeps the current part.
-      parts = rows
-        .foldLeft((Vector.empty[Int], 1, Option.empty[BigDecimal])) { case ((acc, part, prev), r) =>
-          val start = seconds(r(StartColumn))
-          val next = (start, prev) match
-            case (Some(s), Some(p)) if s < p => part + 1
-            case _                           => part
-          (acc :+ next, next, start.orElse(prev))
-        }
-        ._1
-      outcomes = rows.zip(parts).map { (r, part) =>
-        (seconds(r(StartColumn)), seconds(r(EndColumn))) match
-          case (Some(s), Some(e)) if s <= e =>
-            classify(labels, sum, r).map(Timed(_, part, s, e))
-          case (Some(_), Some(_)) =>
-            Left(Vector(Refusal(r.row, "reversed-time", StartColumn, "")))
-          case _ => Left(Vector(Refusal(r.row, "invalid-time", StartColumn, "")))
+      outcomes = rows.map { r =>
+        val part = partStarts.count(_ <= r.row)
+        if r.fields != width then
+          Left(Vector(Refusal(r.row, "field-count-mismatch", "", s"${r.fields} of $width fields")))
+        else if strayResets(r.row) then
+          Left(Vector(Refusal(r.row, "clock-reset-inside-part", StartColumn, "")))
+        else
+          (seconds(r(StartColumn)), seconds(r(EndColumn))) match
+            case (Some(s), Some(e)) if s <= e =>
+              classify(labels, columns, sum, r).map(Timed(_, part, s, e))
+            case (Some(_), Some(_)) =>
+              Left(Vector(Refusal(r.row, "reversed-time", StartColumn, "")))
+            case _ => Left(Vector(Refusal(r.row, "invalid-time", StartColumn, "")))
       }
       timed = outcomes.collect { case Right(t) => t }
       refusals = outcomes.collect { case Left(rs) => rs }.flatten
@@ -283,7 +304,7 @@ object SourceCastCli:
         .flatMap(t => t.record.participants ++ t.record.speakers)
         .collect { case RowTag.Member(id, c, _) => id -> c }
         .groupMap(_._1)(_._2)
-      kinds = (labels.characters.keys ++ labels.designations.keys).toVector.flatMap(labels.kindOf)
+      kinds = labels.castKinds
       members <- traverse(kinds.filter(k => cited.contains(CastId.derive(labels.film, k.folded)))) {
         k =>
           CastMember
@@ -291,14 +312,14 @@ object SourceCastCli:
             .left
             .map(_.message)
       }
-      cast <- SourceCast.of(labels.film, sum, members, timed.map(_.record)).left.map(_.message)
-    yield document(labels, annotation, labelsInput, cast, timed, refusals, rows.size, kinds)
+      cast <- SourceCast.of(labels, sum, columns, members, timed.map(_.record)).left.map(_.message)
+    yield document(annotation, labelsInput, cast, timed, refusals, rows.size, partStarts)
 
   private def tagJson(t: RowTag): Json = t match
     case RowTag.Member(id, _, alias) =>
       Json.obj(
         Vector("cast" -> Json.fromString(id.value)) ++
-          alias.map(a => "alias" -> Json.fromString(a.value))*
+          alias.map(a => "alias" -> Json.fromString(a.written.value))*
       )
     case RowTag.Unnamed(role, _) => Json.obj("role" -> Json.fromString(role.value))
 
@@ -311,35 +332,37 @@ object SourceCastCli:
     )
 
   private def document(
-      labels: Labels,
       annotation: Input,
       labelsInput: Input,
       cast: SourceCast,
       timed: Vector[Timed],
       refusals: Vector[Refusal],
       totalRows: Int,
-      kinds: Vector[CastKind]
+      partStarts: Vector[Int]
   ): Json =
+    val labels = cast.labels
     val byRow = timed.map(t => t.record.row -> t).toMap
     val recs = cast.rows
     val aliasUses = recs.flatMap(_.speakers).collect { case RowTag.Member(_, _, Some(a)) => a }
     val present = cast.members.map(_.id).toSet
-    val partSpans = timed.groupBy(_.part).toVector.sortBy(_._1).map { (p, ts) =>
+    val partSpans = partStarts.zipWithIndex.map { (first, i) =>
       Json.obj(
-        "part" -> Json.fromInt(p),
-        "firstRow" -> Json.fromInt(ts.map(_.record.row).min),
-        "lastRow" -> Json.fromInt(ts.map(_.record.row).max)
+        "part" -> Json.fromInt(i + 1),
+        "firstRow" -> Json.fromInt(first),
+        "lastRow" -> Json.fromInt(partStarts.lift(i + 1).map(_ - 1).getOrElse(totalRows))
       )
     }
+    def unnamedOnly(tags: Vector[RowTag]): Boolean =
+      tags.nonEmpty && tags.forall(_.isInstanceOf[RowTag.Unnamed])
     Json.obj(
       "schemaVersion" -> Json.fromString(RecordSchema),
       "film" -> Json.fromString(labels.film.value),
       "annotationSha256" -> Json.fromString(annotation.sha256.hex),
       "labelsSha256" -> Json.fromString(labelsInput.sha256.hex),
       "columns" -> Json.obj(
-        "participants" -> Json.fromString(ParticipantColumn),
-        "speaking" -> Json.fromString(SpeakingColumn),
-        "action" -> Json.fromString(ActionColumn)
+        "participants" -> Json.fromString(cast.columns.participants),
+        "speaking" -> Json.fromString(cast.columns.speaking),
+        "action" -> Json.fromString(cast.columns.action)
       ),
       "parts" -> Json.fromValues(partSpans),
       "cast" -> Json.fromValues(cast.members.map { m =>
@@ -377,17 +400,16 @@ object SourceCastCli:
         "refusedRows" -> Json.fromInt(refusals.map(_.row).distinct.size),
         "refusalsByReason" -> counts(refusals.map(_.reason)),
         "castByKind" -> counts(cast.members.map(_.kind.token)),
+        "castCitations" -> Json.fromInt(cast.members.map(_.citations.size).sum),
         "labelsWithoutRows" -> Json.fromValues(
-          kinds
+          labels.castKinds
             .filterNot(k => present(CastId.derive(labels.film, k.folded)))
             .map(k => Json.fromString(k.written))
         ),
         "roleLabelsUsed" -> Json.fromInt(
           recs
             .flatMap(r => r.participants ++ r.speakers)
-            .collect { case RowTag.Unnamed(role, _) =>
-              role.value
-            }
+            .collect { case RowTag.Unnamed(role, _) => role.value }
             .distinct
             .size
         ),
@@ -395,12 +417,16 @@ object SourceCastCli:
         "rowsWithCastParticipant" -> Json.fromInt(
           recs.count(_.participants.exists(_.isInstanceOf[RowTag.Member]))
         ),
+        "rowsWithUnnamedParticipant" -> Json.fromInt(
+          recs.count(_.participants.exists(_.isInstanceOf[RowTag.Unnamed]))
+        ),
         "rowsWithAnyParticipant" -> Json.fromInt(recs.count(_.participants.nonEmpty)),
         "rowsWithSpeaker" -> Json.fromInt(recs.count(_.speakers.nonEmpty)),
+        "rowsWithOnlyUnnamedSpeakers" -> Json.fromInt(recs.count(r => unnamedOnly(r.speakers))),
         "rowsWithSpeakerOutsideParticipants" -> Json.fromInt(
           recs.count(_.speakersNotParticipating.nonEmpty)
         ),
-        "aliasUses" -> counts(aliasUses.map(_.value))
+        "aliasUses" -> counts(aliasUses.map(_.written.value))
       )
     )
 
@@ -426,9 +452,9 @@ object SourceCastCli:
           val text = new String(Files.readAllBytes(path), UTF_8)
           for
             read <- inputs(text, path.getParent)
-            annotation = read.find(_.role == "annotation").get
-            labelsInput = read.find(_.role == "labels").get
-            doc <- record(annotation, labelsInput)
+            annotation <- read.input("annotation")
+            labelsInput <- read.input("labels")
+            doc <- record(annotation, labelsInput, read.partStarts)
             body = doc.spaces2 + "\n"
             _ <- publish(Path.of(destination), body)
           yield Json.obj(
