@@ -1,0 +1,1 @@
+{"actor":"codex-dl4-20261220","entity":"bd-01M7JCDMCX9H2BK6X17PRN3GHQ","kind":"reserve_open","mode":"exclusive","op":"20261220T174435.403961Z-p83892-c0000-r95a0-h70581e","paths":["tools/agentmapping/replay_detail_views.py","tools/agentmapping/test_replay_detail_views.py"],"reservation_id":"rv-01MAA8WBAB2RS0BV5GMPS3XV00","ts":"2026-12-20T17:44:35.403961Z","ttl_s":57600,"v":2}

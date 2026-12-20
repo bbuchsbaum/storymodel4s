@@ -4,6 +4,7 @@ import cats.data.NonEmptyVector
 import io.circe.{Decoder, DecodingFailure, Encoder, Json}
 import io.circe.syntax.*
 import storymodel4s.core.*
+import storymodel4s.core.detail.RecallUnitId
 import storymodel4s.features.*
 import CanonicalPrimitives.{*, given}
 import CoreCodecs.given
@@ -81,6 +82,12 @@ object FeatureCodecs:
     case FeatureTarget.Window(r)   => Json.obj("type" -> "Window".asJson, "range" -> r.asJson)
     case FeatureTarget.SurfaceUnit(u) =>
       Json.obj("type" -> "SurfaceUnit".asJson, "unit" -> u.asJson)
+    case FeatureTarget.RecallUnit(i) =>
+      Json.obj("type" -> "RecallUnit".asJson, "id" -> i.value.asJson)
+    case FeatureTarget.DetailAtom(i) =>
+      Json.obj("type" -> "DetailAtom".asJson, "id" -> i.value.asJson)
+    case FeatureTarget.SourceRow(i) =>
+      Json.obj("type" -> "SourceRow".asJson, "id" -> i.value.asJson)
   }
   given Decoder[FeatureTarget] = Decoder.instance { c =>
     field[String](c, "type").flatMap {
@@ -93,6 +100,14 @@ object FeatureCodecs:
       case "Window"      => field[TokenRange](c, "range").map(FeatureTarget.Window.apply)
       case "SurfaceUnit" =>
         field[SurfaceUnitId](c, "unit").map(FeatureTarget.SurfaceUnit.apply)
+      case "RecallUnit" =>
+        field[RecallUnitId](c, "id")(using opaqueDecoder(RecallUnitId))
+          .map(FeatureTarget.RecallUnit.apply)
+      case "DetailAtom" =>
+        field[DetailId](c, "id")(using opaqueDecoder(DetailId)).map(FeatureTarget.DetailAtom.apply)
+      case "SourceRow" =>
+        field[SourceRowId](c, "id")(using opaqueDecoder(SourceRowId))
+          .map(FeatureTarget.SourceRow.apply)
       case other => Left(DecodingFailure(s"unknown FeatureTarget $other", c.history))
     }
   }

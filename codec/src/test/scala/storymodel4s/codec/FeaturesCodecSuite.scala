@@ -5,6 +5,7 @@ import munit.ScalaCheckSuite
 import org.scalacheck.Gen
 import org.scalacheck.Prop.forAll
 import storymodel4s.core.*
+import storymodel4s.core.detail.RecallUnitId
 import storymodel4s.features.*
 import FeatureCodecs.given
 import CanonicalPrimitives.given
@@ -49,7 +50,10 @@ class FeaturesCodecSuite extends ScalaCheckSuite:
       a <- Gen.chooseNum(0, 5000)
       n <- Gen.chooseNum(0, 100)
     yield FeatureTarget.Window(TokenRange.unsafe(a, a + n)),
-    validId.map(s => FeatureTarget.SurfaceUnit(SurfaceUnitId.unsafe(s)))
+    validId.map(s => FeatureTarget.SurfaceUnit(SurfaceUnitId.unsafe(s))),
+    validId.map(s => FeatureTarget.RecallUnit(RecallUnitId.unsafe(s))),
+    validId.map(s => FeatureTarget.DetailAtom(DetailId.unsafe(s))),
+    validId.map(s => FeatureTarget.SourceRow(SourceRowId.unsafe(s)))
   )
 
   private val narrativePlan: Gen[NarrativeWindowPlan] =
@@ -98,6 +102,20 @@ class FeaturesCodecSuite extends ScalaCheckSuite:
   property("FeatureTarget: decode(encode(t)) == t for every case") {
     forAll(featureTarget) { t =>
       assertEquals(Canonical.decode[FeatureTarget](Canonical.encode(t)), Right(t))
+    }
+  }
+
+  test("detail targets have distinct tags, with checked identifiers") {
+    val targets = Vector[FeatureTarget](
+      FeatureTarget.RecallUnit(RecallUnitId.unsafe("x")),
+      FeatureTarget.DetailAtom(DetailId.unsafe("x")),
+      FeatureTarget.SourceRow(SourceRowId.unsafe("x"))
+    )
+    assertEquals(targets.map(Canonical.encode(_)).distinct.size, 3)
+    targets.foreach { t =>
+      val wire = Canonical.encode(t)
+      assertEquals(Canonical.decode[FeatureTarget](wire), Right(t))
+      assert(Canonical.decode[FeatureTarget](wire.replace("\"x\"", "\" \"")).isLeft)
     }
   }
 

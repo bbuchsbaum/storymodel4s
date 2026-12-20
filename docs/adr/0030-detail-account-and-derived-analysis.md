@@ -195,6 +195,19 @@ is decided with the event-graph milestone and is not needed for DL1-DL4.
 
 Rejected: waiting for the NMP profile before any detail output, and a third token set.
 
+The DL4 implementation uses `DetailCoverage` in `align` and appends recall-unit, detail-atom
+and source-row targets in `features`. The recall import remains an alias of the identifier in
+`core`. Reusing a surface-unit identifier was rejected because equal text spans can name
+different claims and a film row can lack a transcript span. A standalone story therefore
+cannot validate those account targets.
+
+The [readout](../guide/detail-views.md) keeps the complete checked account and its derived
+views in separate fields of a delivery envelope. It retains per-grade citations separately
+from supported-only presence. Storing coverage on a film row was rejected because coverage
+depends on the session, its assessments and the policy. With no attempted binding the
+session provides no assessable row outcomes. A failed search without a citation stays in
+the processing totals. It cannot identify which particular row should be unavailable.
+
 ### Still open
 
 Gist-detail coverage credit keeps the initial policy, reported separately with no default

@@ -5,6 +5,7 @@ import munit.ScalaCheckSuite
 import org.scalacheck.Prop.*
 import org.scalacheck.Gen
 import storymodel4s.core.*
+import storymodel4s.core.detail.RecallUnitId
 
 class StructureSuite extends ScalaCheckSuite:
   import Fixtures.*
@@ -393,7 +394,7 @@ class StructureSuite extends ScalaCheckSuite:
     assert(Ordering[FeatureTarget].lt(w9, w10))
   }
 
-  test("surface-unit targets rank after every existing case and order by id") {
+  test("surface-unit targets retain rank seven and order by id") {
     val ts: Vector[FeatureTarget] = Vector(
       FeatureTarget.SurfaceUnit(SurfaceUnitId.unsafe("p2")),
       FeatureTarget.Segment(SegmentId.unsafe("g")),
@@ -404,7 +405,35 @@ class StructureSuite extends ScalaCheckSuite:
     assertEquals(ts.sorted.last, FeatureTarget.SurfaceUnit(SurfaceUnitId.unsafe("p2")))
     assertEquals(FeatureTarget.rankOf(ts.head), 7)
     assertEquals(TargetFamily.of(ts.head), TargetFamily.SurfaceUnit)
-    assertEquals(TargetFamily.values.last, TargetFamily.SurfaceUnit)
+    assertEquals(TargetFamily.values.take(8).last, TargetFamily.SurfaceUnit)
+  }
+
+  test("recall units, detail atoms and source rows have independent addresses and resolutions") {
+    val u = RecallUnitId.unsafe("same")
+    val a = DetailId.unsafe("same")
+    val r = SourceRowId.unsafe("same")
+    val ordered = Vector[FeatureTarget](
+      FeatureTarget.RecallUnit(u),
+      FeatureTarget.DetailAtom(a),
+      FeatureTarget.SourceRow(r)
+    )
+    assertEquals(ordered.reverse.sorted.map(FeatureTarget.rankOf), Vector(8, 9, 10))
+    assertEquals(
+      ordered.map(TargetFamily.of),
+      Vector(TargetFamily.RecallUnit, TargetFamily.DetailAtom, TargetFamily.SourceRow)
+    )
+    assertEquals(
+      ordered.map(FeatureTargetKey.parts(_).head),
+      Vector("recall-unit", "detail-atom", "source-row")
+    )
+    assertEquals(ordered.flatMap(resolver.support), Vector.empty)
+    val supplied = resolver.copy(
+      recallUnit = id => Option.when(id == u)(SpanSet.one(TextSpan.unsafe(0, 6))),
+      detailAtom = id => Option.when(id == a)(SpanSet.one(TextSpan.unsafe(1, 3))),
+      sourceRow = id => Option.when(id == r)(SpanSet.one(TextSpan.unsafe(7, 9)))
+    )
+    assertEquals(ordered.flatMap(supplied.position), Vector(0, 1, 7))
+    assertEquals(supplied.position(FeatureTarget.RecallUnit(RecallUnitId.unsafe("other"))), None)
   }
 
   property("feature target keys round-trip for every case: parse(parts(t)) == Some(t)") {
