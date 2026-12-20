@@ -132,8 +132,18 @@ There is no new module. Each type goes to the lowest module that already owns it
   row, keyed by those `core` identifiers.
 
 Derived analyses stay functions over the account and are never stored fields, as decided on
-2026-11-16. How the internal/external projection relates to the existing `interview` scoring
-API is recorded in this ADR before the slice that implements it lands.
+2026-11-16. The DL1 implementation
+in `recall` derives `DetailCounts` from an admitted inventory, the session target and a
+`DetailCountingPolicy`. It reports one `DetailBucket` per atom. Both policies exclude
+repetitions and talk about the telling. An episode claim with an additional discourse function
+keeps its stated address. The event-only example also excludes every non-event kind.
+The bundle keeps its complete-unit inventory and exposes the admitted atoms of partial units
+alongside it for both scoring and binding. Unit states and refusal reasons stay separate.
+
+Rejected for DL1 was using `interview.scoring.AiScoringPolicy.Standard` unchanged. That policy
+works on assessed interview facets and address distributions. It assigns extended and repeated
+episodes to external classes. The film policies share its address vocabulary but leave target
+membership unresolved in both cases. They use no facet or probability inferred from a film tag.
 
 Wire tokens for a reply protocol stay in `pipeline`, where the existing reply protocols keep
 theirs, and convert to these types on admission.

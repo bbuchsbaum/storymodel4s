@@ -131,18 +131,22 @@ object DetailBundle:
   /** A detail block read back and checked. Built only by `decode`.
     *
     * Why: a loaded block is one whose every atom was admitted again; `inventory` files the answered
-    * units, as `DetailReply` does.
+    * units, as `DetailReply` does. `admitted` also includes accepted atoms from partial units. Use
+    * `units` for completeness and refusal counts. The target is derived from the session.
     */
   final class Block private[DetailBundle] (
       val provenance: Provenance,
       val units: Vector[UnitEntry],
-      val inventory: DetailInventory
+      val inventory: DetailInventory,
+      val admitted: DetailInventory,
+      val target: EpisodeId
   ):
     override def equals(other: Any): Boolean = other match
       case that: Block =>
-        provenance == that.provenance && units == that.units && inventory == that.inventory
+        provenance == that.provenance && units == that.units && inventory == that.inventory &&
+        admitted == that.admitted && target == that.target
       case _ => false
-    override def hashCode: Int = (provenance, units, inventory).##
+    override def hashCode: Int = (provenance, units, inventory, admitted, target).##
     override def toString: String = s"DetailBundle.Block(units=${units.size})"
 
   // Tokens.
@@ -960,6 +964,12 @@ object DetailBundle:
         .toEither
         .left
         .map(Invalid.InventoryRefused(_))
+      measured = read.filter(_.covered.isDefined)
+      admitted <- DetailInventory
+        .of(recall, measured.map(_.unit).toSet, measured.flatMap(_.atoms))
+        .toEither
+        .left
+        .map(Invalid.InventoryRefused(_))
       again <- encode(provenance, read).left.map(_ => Invalid.NotCanonical)
       _ <- Either.cond(again.noSpaces == block.noSpaces, (), Invalid.NotCanonical)
-    yield Block(provenance, read, inventory)
+    yield Block(provenance, read, inventory, admitted, target)
