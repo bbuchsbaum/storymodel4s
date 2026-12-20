@@ -1,0 +1,1 @@
+{"actor":"codex-dl4-20261220","entity":"bd-01MAA5FE3SRVTFVARDGGB40SQ9","kind":"reserve_open","mode":"exclusive","op":"20261220T171023.127601Z-p47875-c0000-r241f-h6c1637","paths":["pipeline/src/test/scala/storymodel4s/pipeline/agentmapping/DetailBundleSuite.scala"],"reservation_id":"rv-01MAA6XQ4QJS24A9KVDS3S002R","ts":"2026-12-20T17:10:23.127601Z","ttl_s":28800,"v":2}

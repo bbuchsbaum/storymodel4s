@@ -514,6 +514,29 @@ class DetailBundleSuite extends FunSuite:
     }
     assertEquals(results, Vector(Vector(6, 2, 0, 2), Vector(2, 1, 0, 7)))
 
+  test("zero admitted claims in a partial unit is measured without becoming a complete answer"):
+    import storymodel4s.recall.UnitDetails
+    val revised = edited(_.downN(1)) { u =>
+      u.mapObject(
+        _.add("atoms", Json.arr())
+          .add(
+            "refused",
+            Json.arr(
+              Json.obj("index" -> Json.fromInt(0), "reasons" -> Json.arr(str("quote-not-found")))
+            )
+          )
+          .add("coveredCodeUnits", Json.fromInt(0))
+      )
+    }
+    val block = right(reader.decode(revised)).detail.getOrElse(fail("no detail block"))
+    val partial = block.units(1)
+    assertEquals(partial.covered, Some(0))
+    assert(partial.state.isInstanceOf[DetailBundle.State.Partial])
+    assertEquals(block.admitted.details(partial.unit), UnitDetails.Inventoried(Vector.empty))
+    assertEquals(block.inventory.details(partial.unit), UnitDetails.NotInventoried)
+    assertEquals(block.admitted.details(block.units(3).unit), UnitDetails.NotInventoried)
+    assertEquals(block.admitted.size, 7)
+
   test("one changed offset refuses the bundle"):
     val moved = edited(atomAt(0, 2))(set("start", Json.fromInt(14)))
     assertEquals(reader.detail(moved), Left(Invalid.TextDoesNotSlice(11, 2)))

@@ -861,6 +861,33 @@ DETAIL_REPLIES = (
 )
 
 
+class BindingProtocol(Driver):
+    def test_framing_is_separate_from_atom_admission(self):
+        rule = run_export.acceptance(
+            {"replyProtocol": run_export.BINDING_PROTOCOL}, {"lo": 2, "hi": 3}
+        )
+        self.assertTrue(rule('{"bindings":[{"i":2,"invalid":true},{"i":3}]}'))
+        for bad in (
+            '{"bindings":[{"i":3},{"i":2}]}',
+            '{"bindings":[{"i":2},{"i":2}]}',
+            '{"bindings":[{"i":2.0},{"i":3}]}',
+            '{"bindings":[{"i":2,"i":2},{"i":3}]}',
+            '{"bindings":[{"i":2},{"i":3}],"accepted":true}',
+            '{"bindings":[{"i":2}]}',
+            '{"units":[]}', '{}', 'null', '[]',
+        ):
+            self.assertFalse(rule(bad), bad)
+
+    def test_binding_cannot_fall_through_to_scene_or_request_retries(self):
+        path = pathlib.Path(self.export) / "index.json"
+        index = json.loads(path.read_text())
+        index.update(schema=run_export.BINDING_SCHEMA, attempts=1)
+        for extra in ({}, {"replyProtocol": run_export.BINDING_PROTOCOL, "attempts": 2}):
+            path.write_text(json.dumps({**index, **extra}))
+            with self.assertRaises(run_export.ExportError):
+                run_export.load_export(self.export)
+
+
 class DetailProtocol(Driver):
     """A `detail-inventory/v1` export is driven by `DetailReply`'s chunk-level reading.
 

@@ -279,6 +279,14 @@ object SourceCastCli:
 
   /** Builds the record document from the pinned inputs; pure, so the courts run without I/O. */
   def record(annotation: Input, labelsInput: Input, partStarts: Vector[Int]): Result[Json] =
+    build(annotation, labelsInput, partStarts).map(_._1)
+
+  /** The exact checked DL2 construction, also consumed by the offline detail binder. */
+  private[pipeline] def build(
+      annotation: Input,
+      labelsInput: Input,
+      partStarts: Vector[Int]
+  ): Result[(Json, SourceCast, Vector[Timed], Vector[Cells])] =
     for
       _ <- validateStarts(partStarts)
       labels <- labels(new String(labelsInput.bytes, UTF_8))
@@ -322,7 +330,12 @@ object SourceCastCli:
             .map(_.message)
       }
       cast <- SourceCast.of(labels, sum, columns, members, timed.map(_.record)).left.map(_.message)
-    yield document(annotation, labelsInput, cast, timed, refusals, rows.size, partStarts)
+    yield (
+      document(annotation, labelsInput, cast, timed, refusals, rows.size, partStarts),
+      cast,
+      timed,
+      rows
+    )
 
   private def tagJson(t: RowTag): Json = t match
     case RowTag.Member(id, _, alias) =>

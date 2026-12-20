@@ -26,7 +26,7 @@ object StudyExecution:
   private def bytes(path: Path): Array[Byte] = Files.readAllBytes(path)
   private def read(path: Path): Json =
     io.circe.jawn.parse(Files.readString(path)).fold(e => throw Refused(e.message), identity)
-  private def required[A](value: Either[?, A]): A =
+  private[agentmapping] def required[A](value: Either[?, A]): A =
     value.fold(e => throw Refused(e.toString), identity)
   private final case class Refused(reason: String) extends RuntimeException(reason)
 
@@ -117,14 +117,17 @@ object StudyExecution:
     }
     p
 
-  private def render(
+  private val flat: (String, TimedSourceView, StudyBundle.Loaded, Json) => (String, String) =
+    (name, _, _, doc) => (name, doc.noSpaces + "\n")
+
+  private def render[A](
       p: Prepared,
       provider: String,
       serve: String => Either[ExchangeFailure, ModelReply],
       calls: () => Int,
       execution: Option[TextExecution.Profile],
       detail: Option[DetailBundle.Bound] = None
-  ): Vector[(String, String)] =
+  )(finish: (String, TimedSourceView, StudyBundle.Loaded, Json) => A): Vector[A] =
     p.sessions.zipWithIndex.map { case ((entry, s, recall), i) =>
       val before = calls()
       val (replies, _) = required(
@@ -224,16 +227,20 @@ object StudyExecution:
       if StudyBundle.Fields.exists(f => reread.records(f).digest != records(f).digest) ||
         reread.detail.isDefined != detail.isDefined
       then throw Refused("reloaded bundle differs")
-      s"${entry.name}.bundle.json" -> text
+      finish(s"${entry.name}.bundle.json", p.view, reread, doc)
     }
 
-  private def guard[A](body: => A): Either[String, A] =
+  private[agentmapping] def guard[A](body: => A): Either[String, A] =
     try Right(body)
     catch
       case Refused(reason) => Left(reason)
       case NonFatal(e)     => Left(s"study I/O failed (${e.getClass.getSimpleName})")
 
-  private def publish(out: Path, bundles: Vector[(String, String)], receipt: Option[Json]): Unit =
+  private[agentmapping] def publish(
+      out: Path,
+      bundles: Vector[(String, String)],
+      receipt: Option[Json]
+  ): Unit =
     if Files.exists(out) then throw Refused("output directory exists")
     val target = out.toAbsolutePath
     Files.createDirectories(target.getParent): Unit
@@ -268,6 +275,20 @@ object StudyExecution:
       detailExport: Option[Path] = None
   ): Either[String, Int] = guard {
     if Files.exists(out) then throw Refused("output directory exists")
+    val bundles = offline(source, parts, exportDir, recordingsDir, provider, detailExport)(flat)
+    publish(out, bundles, None)
+    bundles.size
+  }
+
+  /** The original recorded scene and detail replay. A consumer gets only read-back checked data. */
+  private[agentmapping] def offline[A](
+      source: Path,
+      parts: Path,
+      exportDir: Path,
+      recordingsDir: Path,
+      provider: String,
+      detailExport: Option[Path]
+  )(finish: (String, TimedSourceView, StudyBundle.Loaded, Json) => A): Vector[A] =
     val p = prepare(source, parts, exportDir)
     val detail = detailExport.map { dir =>
       required(
@@ -285,17 +306,14 @@ object StudyExecution:
       )
     }
     val recordings = required(Recordings.open(recordingsDir))
-    val bundles = render(
+    render(
       p,
       provider,
       prompt => TextExchange.replay(recordings, provider, p.index.model, p.index.system, prompt),
       () => 0,
       None,
       detail
-    )
-    publish(out, bundles, None)
-    bundles.size
-  }
+    )(finish)
 
   /** Execute a study against a recorded run descriptor. Live authorization is inspected only in
     * live mode. Failure receipts remain in the run directory even when no output is published.
@@ -385,7 +403,7 @@ object StudyExecution:
         },
         () => session.clientInvocations,
         Some(profile)
-      )
+      )(flat)
       session.close()
       outcome = "complete"
       val completed = receipt
