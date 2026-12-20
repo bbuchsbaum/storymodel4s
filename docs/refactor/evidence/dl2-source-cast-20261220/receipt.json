@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-20",
+  "ticket": "bd-01M7J5R9F8PGPSK1M0KHSR37JY",
+  "replayCode": "8bf8c41b3740a287dd377d777504b29b837c7359",
+  "sherlock": {
+    "reviewBy": "Codex, delegated by the owner",
+    "scenes": [
+      {
+        "first": 87,
+        "last": 97,
+        "decision": "accept",
+        "participantTags": 16,
+        "speakerTags": 6
+      },
+      {
+        "first": 314,
+        "last": 338,
+        "decision": "accept",
+        "participantTags": 37,
+        "speakerTags": 22
+      },
+      {
+        "first": 784,
+        "last": 804,
+        "decision": "accept",
+        "participantTags": 39,
+        "speakerTags": 16
+      }
+    ],
+    "sha256": {
+      "run-2/spotcheck.md": "a8197ac011fc6bd8210fc1c29be6089f9297c3d0fb9101cfa59922eaba8bbeb6",
+      "run-2/spotcheck-review.md": "44c2036883aef059a15bf847a3394c5b40a1f9cdc5f0a1017fcb19eaa0e99879",
+      "run-2/record.json": "f8bf0ba64f8b6c4a989070bc00108898aaf949b50727c357c7db1b224da540cd",
+      "run-3/sherlock-labels.json": "2e5a721a611e095acfa357684c6ceafc683a7bd7c647b9869206eb6d984515ac",
+      "run-3/inputs.json": "4c8803e2ed3cb435bc5dab4ecd42e6087d366814ddcae34c52595d0e4b576cf7",
+      "run-3/record.json": "192d5f54d36e6292d8a7ecf24737d4964c644b2141384e6df9fb35a9bf5a47b2",
+      "run-3/coverage.json": "dea6f4fc85322c970e108c30f1d63958013822eff55648aa58f4352be2cfe5aa"
+    },
+    "annotationSha256": "8c205826dcea8c58db24d7a17c71a3f99a9054e9379435e60b1dd0b987c2b296",
+    "wordTablesSha256": {
+      "1": "1aa7c874ed0acc3d16ec815c1e0cb8b5cf5259682d8ff2f21b5eee66f5e6eb2f",
+      "2": "c476eecb71bf73de6009114a3340e852e5112208205f14eac067126f54d62c44"
+    },
+    "recordSummary": {
+      "rows": 1000,
+      "recordedRows": 1000,
+      "refusedRows": 0,
+      "refusalsByReason": {},
+      "castByKind": {
+        "character": 16,
+        "designation": 1
+      },
+      "castCitations": 2194,
+      "roleLabelsUsed": 28,
+      "emptyRows": 32,
+      "rowsWithCastParticipant": 926,
+      "rowsWithUnnamedParticipant": 82,
+      "rowsWithAnyParticipant": 968,
+      "rowsWithSpeaker": 698,
+      "rowsWithOnlyUnnamedSpeakers": 34,
+      "rowsWithSpeakerOutsideParticipants": 3
+    },
+    "dialogueRows": 703,
+    "dialogueRowsWithSpeaker": 654,
+    "recordsAndCoverageIdenticalOnReplay": true
+  },
+  "filmfestival": {
+    "dataDirectory": "data/source-cast/filmfestival-20261220",
+    "sha256": {
+      "annotation.tsv": "3134c9f3c8e05feba55ce507035f7c99b2f56a824171b6d6eeb915fd7f18f83f",
+      "coverage.json": "c5e1827af7ce76dde76e4b781fae699860c30ce591e92f17dd4a66089dc7b93b",
+      "evidence.json": "dcf132f1861a4f3def17babeda21f3096bdcc82a873fea22a4a2f692f8d5acf0",
+      "inputs.json": "18265667dd52d106954467b2a7ae2d8656c7c1134fd22381ff8db86b366e638d",
+      "labels.json": "79958820382bd728cba1be978679972a2a15ad5a124a53d8b7475551718a82ea",
+      "record.json": "2a1753b5471380961c8213e5739f73a60e5cac8a29ca5fea079df65e3f18d6ab"
+    },
+    "coverage": {
+      "atEstablishedClock": {
+        "dialogueRows": 46,
+        "dialogueRowsWithCastSpeaker": 23,
+        "dialogueRowsWithSpeaker": 39,
+        "shareOfDialogueRowsWithSpeaker": 0.8478,
+        "shiftSeconds": 0.0
+      },
+      "clock": {
+        "C0": "534",
+        "a": "1",
+        "b": "0.3"
+      },
+      "film": "the_boyfriend",
+      "inputs": {
+        "annotationSha256": "f8b164c1cc81fa4627fb1237f37a4fe85ee9183752bcfc527349b8f9bc7485bc",
+        "clipSha256": "fa6b21a5f8dac72908cecfe6badc913964637eed7dcc1fc5c91c24db4313d0cc",
+        "evidenceSha256": "dcf132f1861a4f3def17babeda21f3096bdcc82a873fea22a4a2f692f8d5acf0",
+        "proposalsSha256": "6a1e1e19449702514a371c1d8165f923882be607ca3bc1ce29e2025978cb7ca3",
+        "recordSha256": "2a1753b5471380961c8213e5739f73a60e5cac8a29ca5fea079df65e3f18d6ab",
+        "transcriptSha256": "e4cb16ebe983e7cf5041bab3c1fd87bea2c5926551e74593007eeef404dc7299"
+      },
+      "proposals": 179,
+      "recordedRows": 102,
+      "recordedRowsWithAnyParticipant": 92,
+      "recordedRowsWithSpeaker": 42,
+      "refusedProposals": 5,
+      "refusedSegments": {
+        "219": "missing-end",
+        "220": "start-regresses"
+      },
+      "rowsWithCastParticipant": 72,
+      "sensitivity": [
+        {
+          "dialogueRows": 47,
+          "dialogueRowsWithCastSpeaker": 21,
+          "dialogueRowsWithSpeaker": 36,
+          "shareOfDialogueRowsWithSpeaker": 0.766,
+          "shiftSeconds": -1.5
+        },
+        {
+          "dialogueRows": 48,
+          "dialogueRowsWithCastSpeaker": 22,
+          "dialogueRowsWithSpeaker": 38,
+          "shareOfDialogueRowsWithSpeaker": 0.7917,
+          "shiftSeconds": -1.0
+        },
+        {
+          "dialogueRows": 46,
+          "dialogueRowsWithCastSpeaker": 23,
+          "dialogueRowsWithSpeaker": 39,
+          "shareOfDialogueRowsWithSpeaker": 0.8478,
+          "shiftSeconds": -0.5
+        },
+        {
+          "dialogueRows": 46,
+          "dialogueRowsWithCastSpeaker": 23,
+          "dialogueRowsWithSpeaker": 39,
+          "shareOfDialogueRowsWithSpeaker": 0.8478,
+          "shiftSeconds": 0.0
+        },
+        {
+          "dialogueRows": 43,
+          "dialogueRowsWithCastSpeaker": 22,
+          "dialogueRowsWithSpeaker": 37,
+          "shareOfDialogueRowsWithSpeaker": 0.8605,
+          "shiftSeconds": 0.5
+        },
+        {
+          "dialogueRows": 46,
+          "dialogueRowsWithCastSpeaker": 22,
+          "dialogueRowsWithSpeaker": 37,
+          "shareOfDialogueRowsWithSpeaker": 0.8043,
+          "shiftSeconds": 1.0
+        },
+        {
+          "dialogueRows": 47,
+          "dialogueRowsWithCastSpeaker": 22,
+          "dialogueRowsWithSpeaker": 37,
+          "shareOfDialogueRowsWithSpeaker": 0.7872,
+          "shiftSeconds": 1.5
+        }
+      ],
+      "shareOfRecordedRowsWithCastParticipant": 0.7059,
+      "shareOfSourceRowsWithCastParticipant": 0.6923,
+      "sourceRows": 104
+    },
+    "allSixFilesIdenticalOnReplay": true
+  }
+}

@@ -271,14 +271,37 @@ class SourceCastCliSuite extends FunSuite:
     }
   }
 
-  test("parts are declared: a reset at an undeclared row refuses that row") {
-    // Declared as one part, the reset at row 4 is a clock fall inside the part.
-    val j = ok(synthetic)
-    assertEquals(
-      summary(j, "refusalsByReason"),
-      Json.obj("clock-reset-inside-part" -> Json.fromInt(1))
-    )
-    assertEquals(j.hcursor.downField("refusals").downN(0).get[Int]("row"), Right(4))
+  test("an undeclared reset refuses the entire run before publishing later rows") {
+    val extended = synthetic + "5\t5\t10\tact-5\tOrrin Vale\t\r\n"
+    withDir { dir =>
+      val _ = Files.writeString(dir.resolve("a.tsv"), extended)
+      val _ = Files.writeString(dir.resolve("l.json"), labelsText)
+      val m = dir.resolve("inputs.json")
+      val dest = dir.resolve("record.json")
+      def run(starts: Int*) =
+        val text = manifestWith(
+          partsJson(starts*),
+          ("annotation", "a.tsv", Checksum.ofText(extended).hex),
+          ("labels", "l.json", Checksum.ofText(labelsText).hex)
+        )
+        val _ = Files.writeString(m, text)
+        SourceCastCli.run(Vector("build", m.toString, dest.toString))
+      assertEquals(run(1).left.toOption, Some("undeclared clock reset at row 4"))
+      assert(!Files.exists(dest))
+      assert(run(1, 4).isRight)
+      val saved = io.circe.parser.parse(Files.readString(dest)).toOption.get
+      assertEquals(saved.hcursor.downField("rows").downN(4).get[Int]("part"), Right(2))
+    }
+  }
+
+  test("record enforces the first row and strict order even without a manifest") {
+    for starts <- Vector(Vector.empty[Int], Vector(2, 4), Vector(1, 4, 4), Vector(1, 4, 3)) do
+      assertEquals(
+        build(synthetic, starts = starts).left.toOption,
+        Some("part 1 must start at row 1 and each later part at a higher row"),
+        starts
+      )
+    assert(build(synthetic, starts = Parts).isRight)
   }
 
   test("parts are declared: a declared boundary without a clock reset refuses the run") {
