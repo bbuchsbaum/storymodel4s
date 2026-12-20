@@ -20,6 +20,8 @@
   "outputs": {
     "recordSha256": "77853795bbda3e4961d90414a98c3b74cbae4b070c1dedd030dda6a16d119d33",
     "recordRerunIdentical": true,
+    "recordRebuiltAtCommit": "70fac841f",
+    "recordRebuiltIdentical": true,
     "coverageSha256": "26bff8afb68845071640e8624f3b3bd19d05b6778d28094f94bc2dc3a651c12c",
     "coverageRerunIdentical": true
   },

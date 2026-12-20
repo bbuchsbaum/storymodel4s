@@ -8,7 +8,8 @@ counts and hashes only, never annotation or recall text.
 
 1. `sbt 'pipeline/runMain storymodel4s.pipeline.SourceCastCli build INPUTS RECORD'`.
    `INPUTS` pins the annotation table and the reviewed labels file by SHA-256.
-2. The same command again into a second file. The two records are byte-identical.
+2. The same command again into a second file. The two records are byte-identical. A third
+   build at commit `70fac841f`, after formatting, gives the same bytes again.
 3. `python3 tools/source_cast/coverage.py` over the record and the two Whisper word tables.
    A second run is byte-identical too.
 
