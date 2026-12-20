@@ -2,7 +2,7 @@
 
 A reference to an episode can cover many annotation rows. It does not establish separate
 recall of every row. This walkthrough shows how to inspect that distinction in one small
-example, then reproduce the same analysis on two development sessions.
+example, then reproduce the same analysis on three development sessions.
 
 ## Run the public example
 
@@ -37,32 +37,64 @@ supported claim, a contradiction and a session with no citation. Only the first 
 supplies support. The [receipt](../refactor/evidence/dl4-coverage-20261220/README.md) has the
 complete comparison.
 
-## Replay the two private examples
+## Replay one session from each study
 
-These commands require the owner's local data root, including the recorded sessions. A new
-clone supplies the code. Set `DATA` to the absolute path of the existing ignored directory
-that holds the [DL3 recordings](../refactor/evidence/dl3-binding-20261220/README.md). Use a
-fresh output path for each invocation. On macOS the owner's data root is under the primary
-checkout. In a checkout with its own staged inputs the following default works.
+Each command uses one development session and saved model replies. It rebuilds the inputs,
+exports, account, common bundle and three analysis tables. The commands cannot make model
+calls. You need a standalone clone and access to the local data directory containing the
+[recordings](../refactor/evidence/dl3-binding-20261220/README.md) and workbooks. These
+files are private and excluded from Git. A fresh clone alone can run the ferry example.
+
+Set `DATA` to the absolute path of that existing directory. The example assumes the current
+checkout holds it. Use new output names on each run.
 
 ```sh
 DATA="$PWD/data"
+python3 tools/agentmapping/replay_detail_views.py friends "$DATA/friends-views" --data "$DATA"
 python3 tools/agentmapping/replay_detail_views.py sherlock "$DATA/sherlock-views" --data "$DATA"
 python3 tools/agentmapping/replay_detail_views.py filmfestival "$DATA/filmfestival-views" --data "$DATA"
 ```
 
-The program reads the session index of `preview/20261210` and selects the first eligible
-tuning pair under the committed split. It requires that single session in all three private
-exports. It reads the existing `detail-delivery/20261220/studies/<dataset>` directories
-and the DL2 manifests `source-cast/run-3/inputs.json` for Sherlock and
-`source-cast/filmfestival-20261220/inputs.json` for FilmFestival film 3. Each dataset uses
-the same Scala writer and Python reader. Neither command starts a model client.
+**Friends.** The [adapter](friends-study.md) checks the committed split before opening either
+workbook in `friends/`. It selects the first development ID in lexical order. The entire
+archives are hashed, and the XLSX reader uses the shared string table. It opens only the
+selected participant worksheet. From the two storyboards and that sheet it regenerates the
+52 event intervals, the cast record inputs and the transcript. Scala segments the transcript
+and checks its text and coordinates. The saved exports, account and replies live in
+`friends-delivery/20261220/study`. No human scoring column enters the prompts.
 
-Keep the accounts, bundles, tables, timing, staging area and adjacent `.logs` directory
-private. The bundle includes text, identifiers and evidence. A failed check stops publication.
-The log directory can contain diagnostics and paths. For a second run, choose a new output
-name. Compare the resulting `receipt.json` files to check identities and file hashes.
-The receipt hashes the deliverables and excludes the variable build logs.
+**Sherlock and FilmFestival.** The adapter selects the first eligible tuning pair from the
+`preview/20261210` index under the committed cohort. It excludes other sessions before
+reading session files, then rebuilds the pack from the timed descriptions and supplied
+transcript units. It uses `detail-delivery/20261220/studies/<dataset>` for the recorded
+study. The cast manifests are `source-cast/run-3/inputs.json` for Sherlock and
+`source-cast/filmfestival-20261220/inputs.json` for FilmFestival film 3. Only that film
+has a source packet here. Recall units from the full session remain in the denominator.
+
+**Checks and outputs.** The selected participant and session must agree in all three saved
+exports. The command checks the rebuilt exports byte for byte. Scala reconstructs the
+account and verifies the saved version before bundling it. A separate Python reader
+compares the embedded account with the newly reconstructed file and recalculates the views.
+A failed check stops publication. Keep the output directory and its sibling `.logs` directory
+private. They can contain text, identifiers and paths.
+
+Read `receipt.json` in each output directory. Under `availability`, `recall` reports units,
+their processing states, admitted details and both counting policies. `correspondence` gives
+reference, assessment, grade and actor counts. `source` reports eligibility, assessability,
+evidence, cast and speaker coverage. `recallTimeMatrix` gives the onset counts by layer when
+a study permits that projection. The `unavailable` entries explain the gaps. Compare two
+receipts to check the output hashes. The variable build logs are excluded. For observed
+counts and limitations see the [three-study results](../refactor/evidence/three-study-20261220/README.md).
+
+To recalculate just the tables from the saved Friends bundle, use the same reader as the
+ferry study. This step needs only Python and the private outputs.
+
+```sh
+OUT="$DATA/friends-views"
+python3 tools/agentmapping/detail_views.py "$OUT/bundles" "$DATA/friends-readback" \
+  --accounts "$OUT/accounts"
+cmp "$OUT/tables/receipt.json" "$DATA/friends-readback/receipt.json"
+```
 
 ## What the three views mean
 
@@ -162,6 +194,10 @@ scanner binding. The release definition does not independently verify acquisitio
 The [FilmFestival conversion](../../tools/corpus/filmfest_recall.py) interpolates words
 within utterances. The separate measured word files lack a documented participant crosswalk.
 The receipt marks this matrix unavailable. No estimated timestamp fills the gap.
+
+Friends repeats transcript text at successive seconds. The adapter preserves these labels
+and the original row spans. They cannot locate individual word onsets on the scan clock.
+Its matrix is also unavailable. An absent matrix is distinct from a measured empty bin.
 
 ## Three synthetic designs
 
