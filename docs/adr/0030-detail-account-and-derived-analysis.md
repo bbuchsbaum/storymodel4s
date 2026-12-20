@@ -1,9 +1,8 @@
 # ADR 0030 — Detail account and derived analysis projections
 
 **Status:** Accepted — owner decisions of 2026-11-16 (direction) and 2026-12-10 (placement of
-the account types, response frequency and producer wire). ADR 0031 decides held level. The
-account's runtime types are not yet implemented, except the recall detail atom and its
-inventory, which exist in `recall/detail.scala`.
+the account types, response frequency and producer wire). ADR 0031 decides held level.
+The [account guide](../guide/detail-account.md) describes the recorded engineering path.
 
 **Tracker:** bd-01M7J5Q5A9GXDK69JMZ2Q0FP7E. The measurement planning contract merged on main at
 cb1a0b97a. The owner accepted the separation of content, fidelity and analysis, distinct-claim
@@ -104,9 +103,7 @@ This ADR left four choices open on 2026-11-16.
 held-level allocation and the placement of reference measures. The owner decided the rest on
 2026-12-10: the placement of the account types, the response frequency and the producer wire.
 They bind the DL1-DL4 and contract implementation. ADR 0031's reference measures and onset
-projection already exist in `align`. The account types below do not exist yet, except the recall
-detail atom and its inventory (`recall/detail.scala`); each lands with the slice that implements
-it.
+projection already exist in `align`.
 
 ### Type placement (owner, 2026-12-10)
 
@@ -147,6 +144,18 @@ membership unresolved in both cases. They use no facet or probability inferred f
 
 Wire tokens for a reply protocol stay in `pipeline`, where the existing reply protocols keep
 theirs, and convert to these types on admission.
+
+The DL3 implementation places `DetailReference` and its checked source in `align`. Each
+admitted atom has one record. Each competing hypothesis has its own destination, cast decision,
+context, assessment and reason. The adapter to the existing ADR 0031 measures carries that
+structure without adding weights. Rejected was using a flat vector of source rows. That vector
+cannot distinguish joint evidence, alternatives and a broad reference to one episode.
+
+`detail-binding/v1` permits a single recorded attempt per question group. The answer has no
+authority to declare its own scope, evidence of absence or identity links. The annotation-only
+packet cannot establish invention. A proposed invention is refused. The grade remains in the
+vocabulary for a future independently adequate record. Rejected was interpreting silence in
+the current packet as evidence of absence.
 
 Rejected: a new `detail` module, which adds a compile unit and a release artifact for types
 that already have homes; the vocabulary in `pipeline`, which is JVM-only, so the portable view

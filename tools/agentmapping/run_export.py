@@ -4,7 +4,7 @@
 Usage:
     run_export.py EXPORT CACHE --model MODEL [--jobs N] [--receipt FILE]
 
-EXPORT is a study export directory (`storymodel4s.agentmapping.study-export/v1` or `/v2`), as
+EXPORT is a study or binding export directory (study-export/v1, v2 or binding-export/v1), as
 `agentStudyPrepare`, `agentMappingStudyExport` or `tools/filmfestival/ff_export_run.py` writes
 it: `index.json` (the model, the system prompt, the retry rule and every prompt's hash) and one
 file per participant-session holding its prompts. CACHE is a directory of recorded replies,
@@ -35,7 +35,9 @@ What it does and what it refuses:
   `detail-inventory/v1` export (`replyProtocol` in the index) it must pass `DetailReply`'s
   chunk-level reading (`detail_parsable`): the whole reply one JSON object and nothing else,
   no key given twice, no top-level key but `units`, `units` an array, the asked units in
-  order. An export that declares no rule gets the harnesses' rule, two retries. Every reply
+  order. The binding protocol permits one recorded attempt and requires exactly one ordered
+  item per question. The replay decides each item's meaning and admission independently.
+  An export that declares no rule gets the harnesses' rule, two retries. Every reply
   is recorded as it came, including one that did not parse. A chunk whose every try failed
   is reported as failed and nothing is repaired: the replay marks its units `unparsable-chunk`.
 - A record is keyed by its content (model, system prompt, prompt), so a run can be stopped and
@@ -73,7 +75,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import subscription_cli as client  # noqa: E402
 
+BINDING_SCHEMA = "storymodel4s.agentmapping.binding-export/v1"
+BINDING_PROTOCOL = "detail-binding/v1"
 SCHEMAS = (
+    BINDING_SCHEMA,
     "storymodel4s.agentmapping.study-export/v1",
     "storymodel4s.agentmapping.study-export/v2",
 )
@@ -139,6 +144,11 @@ def load_export(directory):
     index = parse(raw, "index.json")
     if not isinstance(index, dict) or index.get("schema") not in SCHEMAS:
         raise ExportError("not a study export")
+    binding = index["schema"] == BINDING_SCHEMA
+    if binding != (index.get("replyProtocol") == BINDING_PROTOCOL):
+        raise ExportError("binding schema and protocol disagree")
+    if binding and (not is_int(index.get("attempts")) or index["attempts"] != 1):
+        raise ExportError("one recorded attempt per binding chunk required")
     model, system, entries = (index.get(k) for k in ("model", "system", "sessions"))
     if not (isinstance(model, str) and model and isinstance(system, str)):
         raise ExportError("index.json names no model or no system prompt")
@@ -172,6 +182,12 @@ def load_export(directory):
             raise ExportError(f"{name} is not the session the index names")
         if [client.sha(c["prompt"]) for c in chunks] != entry.get("promptSha256"):
             raise ExportError(f"{name}: a prompt does not have its recorded hash")
+        if binding:
+            lo = 1
+            for c in chunks:
+                if c["lo"] != lo or not lo <= c["hi"] < lo + 12:
+                    raise ExportError("binding chunk bounds are invalid")
+                lo = c["hi"] + 1
         if detail(index):
             chunks = [dict(c, **{ASKED: asked_units(doc, c, name)}) for c in chunks]
         sessions.append((entry, chunks))
@@ -312,12 +328,33 @@ def detail_parsable(text, asked):
     return all(a < b for a, b in zip(order, order[1:]))
 
 
+def binding_parsable(text, lo, hi):
+    """Match the Scala framing check. Scala separately admits or refuses each proposal."""
+    try:
+        reply = json.loads(
+            text, object_pairs_hook=_distinct_keys, parse_constant=_refuse_constant,
+            parse_int=_integer,
+        )
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(reply, dict) or set(reply) != {"bindings"}:
+        return False
+    items = reply["bindings"]
+    return (
+        isinstance(items, list)
+        and len(items) == hi - lo + 1
+        and all(isinstance(item, dict) and _unit_number(item.get("i")) == i
+                for i, item in enumerate(items, lo))
+    )
+
+
 def acceptance(index, chunk):
     """The rule that decides whether a reply to this chunk is accepted, by the export's protocol.
 
-    A detail chunk's reply must be one `DetailReply` reads (`detail_parsable`); any other
-    export's, one the scene replay takes (`accepted`).
+    Inventory and binding chunks are checked for framing. Scene chunks use the scene replay.
     """
+    if index.get("replyProtocol") == BINDING_PROTOCOL:
+        return lambda text: binding_parsable(text, chunk["lo"], chunk["hi"])
     if detail(index):
         return lambda text: detail_parsable(text, chunk[ASKED])
     return accepted
