@@ -7,31 +7,56 @@
     "record": "sbt 'pipeline/runMain storymodel4s.pipeline.SourceCastCli build INPUTS RECORD'",
     "coverage": "python3 tools/source_cast/coverage.py --record R --words 1=W1 --words 2=W2 --out O"
   },
-  "dataRoot": "data/source-cast/run-1 (ignored; not in git)",
+  "dataRoot": "data/source-cast/run-2 (ignored; not in git); run-1 kept for comparison",
   "inputs": {
-    "inputsManifestSha256": "dbe3ee76adf1efaa207fc2e35b317a4fe49df33d33d9b01f242195a82b892eca",
+    "inputsManifestSha256": "ad55b8c5e56b311db45e8b12e6aaf718e67c1d28802f08caeda18f9291d979c4",
     "annotationSha256": "8c205826dcea8c58db24d7a17c71a3f99a9054e9379435e60b1dd0b987c2b296",
     "labelsSha256": "d5b410034392000f2cfa129279937c51b4003433da8122a73f3fb75bddb2428d",
     "asrWordsPart1Sha256": "1aa7c874ed0acc3d16ec815c1e0cb8b5cf5259682d8ff2f21b5eee66f5e6eb2f",
     "asrWordsPart2Sha256": "c476eecb71bf73de6009114a3340e852e5112208205f14eac067126f54d62c44",
     "asrMediaPart1Sha256": "eb0364748e4bc6f66f43a84ab53e82792ac27dda48e9958bd5ba652c82b3ecca",
-    "asrMediaPart2Sha256": "f6e2c839d355f86709379d74d28f24d89b919e45e0ac43771d197843ae694907"
+    "asrMediaPart2Sha256": "f6e2c839d355f86709379d74d28f24d89b919e45e0ac43771d197843ae694907",
+    "declaredParts": {
+      "1": {
+        "firstRow": 1
+      },
+      "2": {
+        "firstRow": 483
+      }
+    }
   },
   "outputs": {
-    "recordSha256": "77853795bbda3e4961d90414a98c3b74cbae4b070c1dedd030dda6a16d119d33",
+    "recordSha256": "f8bf0ba64f8b6c4a989070bc00108898aaf949b50727c357c7db1b224da540cd",
+    "recordBuiltAtCommit": "a0142fff0",
     "recordRerunIdentical": true,
-    "recordRebuiltAtCommit": "70fac841f",
-    "recordRebuiltIdentical": true,
-    "coverageSha256": "26bff8afb68845071640e8624f3b3bd19d05b6778d28094f94bc2dc3a651c12c",
-    "coverageRerunIdentical": true
+    "coverageSha256": "53efe5dc8206ac11742ea29a8c8cf11676807aadc4de5b71666f239327f25710",
+    "coverageRerunIdentical": true,
+    "run1RecordSha256": "77853795bbda3e4961d90414a98c3b74cbae4b070c1dedd030dda6a16d119d33",
+    "run1CoverageSha256": "26bff8afb68845071640e8624f3b3bd19d05b6778d28094f94bc2dc3a651c12c",
+    "changeFromRun1": {
+      "record": "three new summary counts; rows, cast and parts equal",
+      "coverage": "record hash only"
+    }
   },
   "record": {
     "rows": 1000,
     "recordedRows": 1000,
     "refusedRows": 0,
     "refusalsByReason": {},
-    "parts": {"1": {"firstRow": 1, "lastRow": 482}, "2": {"firstRow": 483, "lastRow": 1000}},
-    "castByKind": {"character": 16, "designation": 1},
+    "parts": {
+      "1": {
+        "firstRow": 1,
+        "lastRow": 482
+      },
+      "2": {
+        "firstRow": 483,
+        "lastRow": 1000
+      }
+    },
+    "castByKind": {
+      "character": 16,
+      "designation": 1
+    },
     "castCitations": 2194,
     "labelsWithoutRows": 0,
     "roleLabelsUsed": 28,
@@ -42,7 +67,8 @@
     "rowsWithSpeaker": 698,
     "rowsWithOnlyUnnamedSpeakers": 34,
     "rowsWithSpeakerOutsideParticipants": 3,
-    "aliasUses": 2
+    "aliasUses": 2,
+    "countsEmittedBy": "sourceCast build summary (all record counts)"
   },
   "coverage": {
     "shareWithCastParticipant": 0.926,

@@ -1,30 +1,38 @@
 # DL2 slice 1: the Sherlock cast and row record
 
 Run on 2026-12-19 on branch `claude/dl2-cast-20261219`. `receipt.json` holds the hashes and
-counts. The inputs and outputs stay under the ignored `data/source-cast/run-1/`. This file holds
+counts. The inputs and outputs stay under the ignored `data/source-cast/run-2/`. This file holds
 counts and hashes only, never annotation or recall text.
+
+Run 2 follows the cold review of `aa1fca48b`. The checked types now bind each citation to its
+column role and each alias to a license from the reviewed labels. The manifest declares the
+parts, and the command emits every count below. Run 1 (`data/source-cast/run-1/`) is kept for
+comparison. The record bytes changed: the summary gained three counts. Its rows, cast and parts
+are equal to run 1. The coverage bytes changed only in the record hash they cite.
 
 ## What ran
 
-1. `sbt 'pipeline/runMain storymodel4s.pipeline.SourceCastCli build INPUTS RECORD'`.
-   `INPUTS` pins the annotation table and the reviewed labels file by SHA-256.
-2. The same command again into a second file. The two records are byte-identical. A third
-   build at commit `70fac841f`, after formatting, gives the same bytes again.
+1. `sbt 'pipeline/runMain storymodel4s.pipeline.SourceCastCli build INPUTS RECORD'` at commit
+   `a0142fff0`. `INPUTS` pins the annotation table and the reviewed labels file by SHA-256 and
+   declares part 2 to start at row 483.
+2. The same command again into a second file. The two records are byte-identical.
 3. `python3 tools/source_cast/coverage.py` over the record and the two Whisper word tables.
    A second run is byte-identical too.
 
 ## The record
 
 - All 1,000 rows have a record; no row was refused.
-- The cast has 17 members: 16 named characters and 1 designation. Every labelled character has
-  at least one row.
+- The cast has 17 members: 16 named characters and 1 designation, with 2,194 citations. Every
+  labelled character has at least one row.
 - 28 role labels tag unnamed participants. They are not cast members (ADR 0027 §2).
 - 32 rows are explicitly empty: their only participant entry is the empty marker.
-- 926 rows (92.6%) have a cast participant; 968 (96.8%) have some participant.
+- 926 rows (92.6%) have a cast participant; 968 (96.8%) have some participant; 82 have an
+  unnamed participant.
 - 698 rows have a speaker; 34 of them have only unnamed speakers.
 - 3 rows have a speaker who is not in the row's participant list.
 - 2 speaker tags resolved through an alias. Each records the written form.
-- The clock resets at row 483: rows 1-482 are part 1 and rows 483-1000 are part 2.
+- The clock resets exactly at the declared boundary, row 483, and nowhere else: rows 1-482 are
+  part 1 and rows 483-1000 are part 2.
 
 ## Coverage against speech
 
