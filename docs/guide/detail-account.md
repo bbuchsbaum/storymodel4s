@@ -4,6 +4,9 @@ The account joins a checked scene study, its recall details, the cast and annota
 one film, and the evidence for each proposed binding. The [decision](../adr/0030-detail-account-and-derived-analysis.md)
 defines what the evidence permits. No step below invokes a model.
 
+For the complete offline demonstration, including source coverage and an independent
+recalculation of the three tables, use the [detail views guide](detail-views.md).
+
 ## Replay the synthetic example
 
 Use a standalone clone and run from its root. Use a fresh output path without spaces. The
