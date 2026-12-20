@@ -1,6 +1,6 @@
 # Friends recall and narrative source set
 
-This directory is the content-free admission record for a **proposed** Friends
+This directory is the content-free admission record for the Friends
 source set. The source is the two-part stimulus from season 1, episodes 16–17:
 “The One With Two Parts, Part 1” and “The One With Two Parts, Part 2”. The
 upstream analysis describes it as one concatenated and edited clip; the exact
@@ -38,10 +38,9 @@ Canonicalize that JSON with `jq -S -c` before digesting it.
   committed here.
 - The related fMRI release is OpenNeuro `ds008464`. No fMRI or video bytes are
   staged in this source set.
-- The raw `WhichEvent` values are not yet a canonical event identity. The
-  upstream `recallBehav.ipynb` applies a piecewise shift for removed interludes
-  and merged events. That mapping must become an explicit, tested contract
-  before a loader emits `storymodel4s` event IDs.
+- The [development adapter](../../guide/friends-study.md) checks the storyboard's 56-to-52
+  event mapping before emitting canonical event numbers. Four raw events have no target.
+  The adapter never uses the participants' scoring columns as model inputs.
 - `SecondsInMinuteTime` mixes string and Excel-date encodings. The numeric
   `SecondsOfRecall` field is the candidate local clock, but the raw field must
   be preserved for audit.
@@ -86,21 +85,13 @@ control flow, call order, requested IDs, or detect arbitrary dynamically constru
 guard binds cooperative callers; Python code can bypass it by ignoring the wrapper. These checks
 and their named mutation witnesses run in the baseline-integrity workflow.
 
-## Intended framework path
+## Development use
 
-The next work should be staged as separate contracts:
-
-1. define the raw-to-canonical 52-event mapping against the storyboard;
-2. normalize the recall timeline into `recall` units while preserving raw
-   scoring values and provenance;
-3. bind storyboard attributes and independent ratings as `features` sidecars;
-4. bind event-segmentation responses as a separately identified behavioral
-   track; and
-5. exercise `align` only after the event and time identities have passed those
-   gates.
-
-No Friends loader, normalized table, alignment result, or participant-bearing
-fixture is claimed by this intake.
+The [ordinary transcript adapter](../../guide/friends-study.md) prepares one authorized
+development sheet at a time. Source, run and cast evidence stays under ignored storage.
+The [receipt](../../refactor/evidence/friends-adapter-20261220/README.md) describes the
+single-session replay. Human scoring resolution, independent ratings, event-segmentation
+tracks and final test use remain separate.
 
 ## Primary sources
 
