@@ -899,9 +899,7 @@ class DetailBundleSuite extends FunSuite:
     assertEquals(entry.reasons.toVector, Vector("extra-key", "quote-not-found"))
 
   test("a scene session whose recall is another segmentation is refused"):
-    // Not reachable through agentStudyBundle today: a detail export is made only from a
-    // supplied-unit scene export, whose recall the same units determine. The guard binds a
-    // caller of `bind` that holds another recall.
+    // A caller of bind can present the same supplied units with a different recall inventory.
     withDir { dir =>
       val f = fixture(dir)
       val sessions = sceneSessions(f.scene)

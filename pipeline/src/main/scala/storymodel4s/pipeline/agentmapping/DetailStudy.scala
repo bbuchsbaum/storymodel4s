@@ -122,9 +122,10 @@ object DetailWire:
   *
   * Why from a scene export: a session's recall identity is its units (`StudyExport.unitsChecksum`),
   * so a detail inventory taken over the very units a scene mapping used can later be held beside
-  * that mapping. Nothing of the source is read or written: a detail inventory describes recall
-  * alone. No client is constructed and no reply is read here. The export holds recall text; keep it
-  * outside the repository.
+  * that mapping. Transcript inputs also require the original raw bytes and canonical spans. The
+  * source is checked for those inputs, but only recall appears in a detail prompt. No client is
+  * constructed and no reply is read here. The export holds recall text; keep it outside the
+  * repository.
   */
 object DetailStudy:
   /** The prompt's version. Recordings are keyed by exact prompt text, so `System`, `UnitLine`,
@@ -240,9 +241,7 @@ object DetailStudy:
     /** The directory is a study export, but not of scene mappings: it is itself a detail export. */
     case NotASceneExport(reason: StudyReplay.ReplyProtocol.NotSceneMapping)
 
-    /** A transcript export numbers and renders its units by its own recipe, and a unit may span
-      * lines; this export's one-line unit rendering cannot show it.
-      */
+    /** The transcript export is missing its original segmentation. */
     case TranscriptExport
 
     /** A unit's text holds one of `LineTerminators`, so the prompt could not show it on one line.
@@ -268,7 +267,7 @@ object DetailStudy:
       case NotASceneExport(why)    =>
         s"SCENE_EXPORT is not a scene export: its reply protocol ${why.protocol.name} " +
           "holds no scene judgements"
-      case TranscriptExport => "a transcript export cannot yet be the source of a detail export"
+      case TranscriptExport           => "a transcript export needs the original segmentation"
       case UnitSpansLines(name, u)    => s"$name: the text of unit $u holds a line break"
       case UnitsNotRising(name, a, b) =>
         s"$name: unit $b is told after unit $a, and unit numbers must rise as the units are told"
@@ -321,16 +320,28 @@ object DetailStudy:
       indexFile <- read("index.json")
       index <- StudyExport.parseIndex(indexFile._2).left.map(invalid)
       _ <- StudyExport.sceneProtocol(index).left.map(Refusal.NotASceneExport(_))
-      _ <- Either.cond(index.transcriptSource.isEmpty, (), Refusal.TranscriptExport)
       _ <- Either.cond(index.sessions.nonEmpty, (), invalid("it lists no session"))
-      sessions <- sequence(index.sessions) { entry =>
+      sessions <-
+        if index.transcriptSource.isDefined then
+          StudyExecution.transcriptSessions(dir, indexFile._1).left.map(invalid)
+        else
+          sequence(index.sessions) { entry =>
+            for
+              file <- read(entry.file)
+              session <- StudyExport.parseSession(file._2, entry).left.map(invalid)
+              _ <- StudyReplay
+                .validate(session.units, session.chunks, index.line, asks(index.chunkLine))
+                .left
+                .map(failure => invalid(s"${entry.name}: $failure"))
+            yield (entry, session)
+          }
+      _ <- sequence(sessions) { (entry, session) =>
         for
-          file <- read(entry.file)
-          session <- StudyExport.parseSession(file._2, entry).left.map(invalid)
-          _ <- StudyReplay
-            .validate(session.units, session.chunks, index.line, asks(index.chunkLine))
-            .left
-            .map(failure => invalid(s"${entry.name}: $failure"))
+          _ <- Either.cond(
+            session.transcript.isDefined == index.transcriptSource.isDefined,
+            (),
+            Refusal.TranscriptExport
+          )
           _ <- session.units
             .zip(session.units.drop(1))
             .collectFirst {
@@ -341,9 +352,35 @@ object DetailStudy:
             .find(_.text.exists(LineTerminators))
             .map(u => Refusal.UnitSpansLines(entry.name, u.u))
             .toLeft(())
-        yield (entry, session)
+        yield ()
       }
     yield SceneStudy(Checksum.ofBytes(indexFile._1).hex, sessions)
+
+  /** The inventory prompt uses ordinary one-line unit text. For an automatically segmented session,
+    * keep the original transcript descriptor in the private session file and its raw checksum in
+    * the detail index. A missing pin must never select a supplied-unit reconstruction of a session
+    * that carries a transcript.
+    */
+  private[agentmapping] def readSession(
+      dir: Path,
+      index: Json,
+      entry: StudyExport.Entry,
+      position: Int
+  ): Either[String, StudyExport.Session] =
+    val pin = index.hcursor.downField("sessions").downN(position).downField("rawSha256").focus
+    for
+      s <- StudyExport.session(dir, entry, transcript = pin.isDefined)
+      _ <- Either.cond(
+        pin == s.transcript.map(r => str(r.segmentation.artifactSha256.hex)),
+        (),
+        "detail transcript checksum differs"
+      )
+      _ <- Either.cond(
+        !s.units.exists(_.text.exists(LineTerminators)),
+        (),
+        "detail unit spans lines"
+      )
+    yield s
 
   /** The files of a detail export, by name, and the receipt of writing them. */
   private def build(
@@ -378,7 +415,10 @@ object DetailStudy:
           )
         )
       )
-      (s"session-$i.json", body, chunks, StudyExport.unitsChecksum(session.units).hex)
+      val stored = session.transcript.fold(body) { recall =>
+        body.mapObject(_.add("transcript", TranscriptStudy.exportDescriptor(recall)))
+      }
+      (s"session-$i.json", stored, chunks, StudyExport.unitsChecksum(session.units).hex)
     }
     val manifest = Json.obj(
       "schema" -> str(ManifestSchema),
@@ -411,13 +451,16 @@ object DetailStudy:
       "promptRecipe" -> str(PromptRecipe),
       "chunkSize" -> Json.fromInt(chunk),
       "manifestSha256" -> str(Checksum.ofText(manifestText).hex),
-      "sessions" -> Json.fromValues(scene.sessions.zip(rendered).map { case ((entry, _), r) =>
-        Json.obj(
+      "sessions" -> Json.fromValues(scene.sessions.zip(rendered).map { case ((entry, session), r) =>
+        val base = Json.obj(
           "participant" -> str(entry.participant),
           "session" -> str(entry.session),
           "file" -> str(r._1),
           "promptSha256" -> Json.fromValues(r._3.map(k => str(Checksum.ofText(k.prompt).hex)))
         )
+        session.transcript.fold(base) { recall =>
+          base.mapObject(_.add("rawSha256", str(recall.segmentation.artifactSha256.hex)))
+        }
       })
     )
     val indexText = index.spaces2 + "\n"
@@ -435,9 +478,12 @@ object DetailStudy:
       _ <- sequence(rendered.zip(checked.sessions).zip(scene.sessions)) {
         case ((r, entry), (_, source)) =>
           for
-            session <- StudyExport.parseSession(r._2, entry).left.map(Refusal.Inconsistent(_))
+            session <- StudyExport
+              .parseSession(r._2, entry, source.transcript.isDefined)
+              .left
+              .map(Refusal.Inconsistent(_))
             _ <- Either.cond(
-              session.units == source.units,
+              session.units == source.units && session.transcript == source.transcript,
               (),
               Refusal.Inconsistent(s"${entry.name}: units differ from the scene export's")
             )

@@ -47,9 +47,21 @@ object StudyExecution:
 
   /** All sessions, source data and prompt bounds are checked before opening a live client. */
   private def prepare(source: Path, parts: Path, dir: Path): Prepared =
+    prepare(source, parts, dir, bytes(dir.resolve("index.json")))
+
+  /** Detail extraction reuses the exact scene reader and the same bytes its receipt identifies. */
+  private[agentmapping] def transcriptSessions(
+      dir: Path,
+      indexBytes: Array[Byte]
+  ): Either[String, Vector[(StudyExport.Entry, StudyExport.Session)]] = guard {
+    val p = prepare(dir.resolve("source.csv"), dir.resolve("parts.json"), dir, indexBytes)
+    required(Either.cond(p.index.transcriptSource.isDefined, (), "expected a transcript export"))
+    p.sessions.map((entry, session, _) => entry -> session)
+  }
+
+  private def prepare(source: Path, parts: Path, dir: Path, indexBytes: Array[Byte]): Prepared =
     val sourceBytes = bytes(source)
     val partsBytes = bytes(parts)
-    val indexBytes = bytes(dir.resolve("index.json"))
     val index = required(
       io.circe.jawn.parseByteArray(indexBytes).left.map(_.message).flatMap(StudyExport.parseIndex)
     )
