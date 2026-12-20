@@ -71,6 +71,27 @@ descriptor against the export and mapping records. The Python reader checks cano
 UTF-16 slices, row keys and record spans; it does not rerun the Scala segmenter or authenticate
 the original file.
 
+## Extract details without changing offsets
+
+Use the scene export above with the [recorded detail commands](detail-account.md).
+The export and these outputs must stay in private storage. Preparation needs no model.
+
+```text
+sbt "pipeline/runMain storymodel4s.pipeline.agentmapping.agentDetailStudyExport EXPORT_DIR MODEL 10 DETAIL_DIR"
+```
+
+The command checks the source and parts against the scene index, regenerates the segmentation
+and checks each complete scene prompt. The private detail session carries the original
+transcript descriptor. Its index pins the raw transcript hash. Only the numbered units go
+into the inventory prompt. The `detail-inventory/v1` recipe renders each unit on one line.
+If any unit contains a line break, export stops and identifies the unit. A break **between**
+units is fine. The original scene commands still accept multiline units.
+
+When replaying, `agentStudyBundle` takes the detail directory as its final argument. It checks
+the original segmentation and word identities before binding details. Two byte sequences
+can give the same unit strings and different word identities. The reader keeps that
+distinction. See the [synthetic controls](../refactor/evidence/transcript-detail-20261220/README.md).
+
 ## Coordinates and interpretation
 
 Spans are **half-open canonical UTF-16 code-unit offsets**: `start` is included and

@@ -898,6 +898,25 @@ class DetailBundleSuite extends FunSuite:
     )
     assertEquals(entry.reasons.toVector, Vector("extra-key", "quote-not-found"))
 
+  test("the same supplied units with another input artifact cannot borrow a detail reading"):
+    withDir { dir =>
+      val f = fixture(dir)
+      val sessions = sceneSessions(f.scene)
+      val original = sessions.head.recall
+      val other = right(
+        PreparedRecall.supplied("p_trial", texts, Checksum.ofText("different unit artifact"))
+      ).inventory
+      assertEquals(other.segmentation, original.segmentation)
+      assertEquals(other.units.map(_.id), original.units.map(_.id))
+      assertNotEquals(other.idPolicy.artifact, original.idPolicy.artifact)
+      assert(DetailBundle.bind(f.detail, f.recordings, provider, sessions).isRight)
+      val swapped = sessions.map(_.copy(recall = other))
+      assertEquals(
+        DetailBundle.bind(f.detail, f.recordings, provider, swapped).left.toOption,
+        Some(Unbound.RecallDiffers("p/trial"))
+      )
+    }
+
   test("a scene session whose recall is another segmentation is refused"):
     // A caller of bind can present the same supplied units with a different recall inventory.
     withDir { dir =>

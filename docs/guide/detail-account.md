@@ -46,6 +46,12 @@ reference. The third retains a judgement of reviewer error and an unavailable as
 
 ## Use a recorded study
 
+Both supplied units and [ordinary transcripts](ordinary-transcripts.md#extract-details-without-changing-offsets)
+can provide the scene study. Keep the full scene export, including source and parts.
+The inventory uses the scene study's own coordinates. A v2 transcript must retain its raw
+identity and segmentation. Joining the units with newlines would give a different study.
+The [Friends input guide](friends-study.md) shows the workbook adapter.
+
 `agentDetailBinding` takes a mode followed by the paths to the study CSV, its parts, the scene
 export, the combined recordings, the provider name, the detail export and the DL2 inputs
 manifest. Its last three arguments are the film ordinal (`-` for a single-film study), binding
