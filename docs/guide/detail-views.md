@@ -88,8 +88,14 @@ python3 tools/agentmapping/check_detail_fixture.py data/ferry-readback
 | `source.jsonl` | One line per source row. Session entries keep the evidence and grade counts. The participant lists count a person at most once per row and grade across visits. |
 | `receipt.json` | The ordered accounts, counting denominators, assessment totals, selection rule, cohort sizes and hashes of all three tables. |
 
-The common keys include the packet digest, ordered input-set digest and policy. Unit,
-atom and row targets occupy separate address spaces. Within a session, use the atom
+The common keys include the packet digest, ordered input-set digest, producer digest and
+policy. The producer section of the receipt names the scene condition, segmentation, study
+manifest, protocols, models, instructions and search rule. Its hash uses compact UTF-8 JSON
+with sorted keys. The reader refuses to pool accounts that differ on any of these fields,
+even for the same annotation packet. This keeps whole-recall and content-local estimates
+separate under [ADR 0031](../adr/0031-reference-measures-and-held-level-projection.md).
+
+Unit, atom and row targets occupy separate address spaces. Within a session, use the atom
 identifier and member index to join a row citation to its correspondence and its recall unit.
 Join sessions by participant **and** session or by account digest. Source ordinals are the
 study's numbers. The one-based position in the packet gives the local film row.
@@ -126,8 +132,10 @@ candidate citations. `present` lists only people with definite support in at lea
 
 The eligible denominator includes unavailable rows. The assessable denominator leaves them
 and other `not-assessable` cases out. It retains uncertainty. The reported share of definite
-support uses this latter denominator, with a null result if it is empty. The binary design
-below omits uncertainty from its outcome and keeps the row with a null value.
+support uses this latter denominator, with a null result if it is empty. Every visit contributes
+its own row decisions to that rate. In contrast, the participant lists count a person once
+across visits. The receipt labels these rules separately. The binary design below omits
+uncertainty from its outcome and keeps the row with a null value.
 
 ## Speech time
 

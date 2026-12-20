@@ -137,6 +137,13 @@ A clean recompilation after restoration passed the 16 binding and coverage tests
 at `ef0844bb2` compiled against the new feature types at `e3f016fd9`. Its 520 tests passed,
 the JS app linked and formatting checks passed.
 
+The independent reader also refused two individually valid synthetic accounts with the
+same packet and different rendering conditions. Removing the compatibility check caused
+only `test_same_packet_cannot_pool_different_producer_conditions` to fail. The other eight
+reader tests passed, including the positive control with two visits and two people. The
+[receipt fields](../../../guide/detail-views.md) name the producer and the two aggregation
+rules. Adding that provenance left every original table value unchanged on all five accounts.
+
 The demonstration qualifies replay and the calculation on the declared inputs. Human
 agreement, fidelity of the proposed bindings, the other nine FilmFestival films and
 generalization to other participants remain untested here.

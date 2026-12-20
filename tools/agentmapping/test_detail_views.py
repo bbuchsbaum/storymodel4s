@@ -66,27 +66,78 @@ class IndependentViews(unittest.TestCase):
             b.update(referenceStatus="failed")
             b["members"][0].update(kind="no-outcome", actor="unresolved", rows=[],
                                    status="refused", grade=None)
-        _, v = views.decode(bundle(self.doc))
-        files = views.tables([v])
+        files = views.tables([views.decode(bundle(self.doc))])
         receipt = json.loads(files["receipt.json"])
         self.assertIsNone(receipt["presentPerAssessable"])
         self.assertEqual(receipt["assessableRowSessions"], 0)
         self.assertEqual(receipt["eligibleRowSessions"], 2)
         self.assertEqual(len(files["correspondence.jsonl"].splitlines()), 10)
 
+    def visit(self, participant, session, change=None):
+        other = copy.deepcopy(self.doc)
+        other["study"]["provenance"].update(participant=participant, session=session)
+        if change:
+            change(other)
+        other["studySha256"] = detail_account.sha(encoded(other["study"]) + b"\n")
+        return bundle(other)
+
     def test_separate_people_and_visits(self):
-        second = copy.deepcopy(self.v)
-        second["identity"]["session"] = "second"
-        third = copy.deepcopy(self.v)
-        third["identity"]["participant"] = "z"
-        items = [self.v, second, third]
-        first, last = list(views.by_source(items))
+        items = [views.decode(raw) for raw in
+                 (bundle(self.doc), self.visit("p", "second"), self.visit("z", "first"))]
+        tables = views.tables(items)
+        first, last = [json.loads(x) for x in tables["source.jsonl"].splitlines()]
+        receipt = json.loads(tables["receipt.json"])
+        self.assertEqual(receipt["participantAggregation"], "distinct-person-any-visit/v1")
+        self.assertEqual(receipt["rateAggregation"], "present-per-assessable-row-session/v1")
+        self.assertEqual(receipt["participants"], 2)
+        self.assertEqual(receipt["presentRowSessions"], 3)
+        self.assertEqual(receipt["assessableRowSessions"], 6)
+        self.assertEqual(receipt["presentPerAssessable"], 0.5)
+        digest = detail_account.sha(views.encoded(receipt["producer"]))
+        self.assertEqual(receipt["producerSha256"], digest)
+        for name in receipt["files"]:
+            for row in tables[name].splitlines():
+                self.assertEqual(json.loads(row)["producerSha256"], digest)
         self.assertEqual(first["present"], [])
         self.assertTrue(all(x["unbound"] for x in first["sessions"]))
         self.assertEqual(last["present"], ["p", "z"])
         self.assertEqual(last["citedByGrade"], {"supported": ["p", "z"]})
         self.assertEqual(len(last["sessions"]), 3)
         self.assertEqual(last["sessions"][0]["citationCounts"], {"supported": 10})
+
+    def test_same_packet_cannot_pool_different_producer_conditions(self):
+        def condition(d):
+            # Change both the condition and its dependent policy names. Each input is valid.
+            study = encoded(d["study"])
+            d["study"] = json.loads(study.replace(b"synthetic-scene", b"other-rendering"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original = bundle(self.doc)
+            (root / "one.detail.json").write_bytes(original)
+            second = root / "two.detail.json"
+            second.write_bytes(self.visit("q", "first"))
+            good = views.load_set(root)
+            self.assertEqual(len(good), 2)
+            self.assertEqual(json.loads(views.tables(good)["receipt.json"])["participants"], 2)
+            bad = self.visit("q", "first",
+                             lambda d: d["study"]["provenance"]["segmentation"].update(recipe="other"))
+            with self.assertRaisesRegex(ValueError, "segmentation"):
+                views.decode(bad)
+            for change in (condition,
+                           lambda d: d["study"]["provenance"].update(manifestSha256="a" * 64),
+                           lambda d: d["study"]["detail"]["provenance"].update(model="other"),
+                           lambda d: d["study"]["detail"]["provenance"].update(promptRecipe="other"),
+                           lambda d: d["provenance"].update(model="other"),
+                           lambda d: d["provenance"].update(systemSha256="b" * 64)):
+                raw = self.visit("q", "first", change)
+                second.write_bytes(raw)
+                pairs = [views.decode(original), views.decode(raw)]
+                self.assertEqual(pairs[0][1]["source"], pairs[1][1]["source"])
+                with self.assertRaisesRegex(ValueError, "incompatible producer"):
+                    views.load_set(root)
+                with self.assertRaisesRegex(ValueError, "incompatible producer"):
+                    views.tables(pairs)
 
     def test_unavailable_is_not_zero_and_true_is_not_one(self):
         for edit in (lambda v: v["recall"]["units"][3].update(admitted=0),
@@ -125,7 +176,7 @@ class IndependentViews(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "account set"):
                 views.load_set(d, a)
             (a / "a.account.json").write_bytes(encoded(self.doc) + b"\n")
-            outputs = views.tables([v for _, v in views.load_set(d, a)])
+            outputs = views.tables(views.load_set(d, a))
             views.publish(out, outputs)
             with self.assertRaisesRegex(ValueError, "output exists"):
                 views.publish(out, {"receipt.json": b"bad"})

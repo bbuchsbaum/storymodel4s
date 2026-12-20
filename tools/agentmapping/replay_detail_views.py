@@ -93,7 +93,7 @@ def report(root, dataset, pairs, timing):
 
 def finish(root, original):
     pairs = detail_views.load_set(root / "bundles", original)
-    files = detail_views.tables([v for _, v in pairs])
+    files = detail_views.tables(pairs)
     publish(root / "tables", files)
     return pairs, files
 

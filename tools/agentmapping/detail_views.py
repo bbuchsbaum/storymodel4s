@@ -151,6 +151,43 @@ def decode(raw, parent=None):
     return doc, views
 
 
+def producer(doc):
+    """One rendering and estimation method. Recording keys and input texts vary by session."""
+    def pick(obj, *fields):
+        require(all(isinstance(obj[k], str) and obj[k].strip() for k in fields),
+                "missing producer identity")
+        return {k: obj[k] for k in fields}
+
+    study = doc["study"]
+    base = study["provenance"]
+    detail = study["detail"]
+    return dict(scene=pick(base, "condition", "model", "provider", "protocol",
+                           "manifestSha256", "systemSha256"),
+                segmentation=pick(base["segmentation"], "kind", "recipe"),
+                inventory=dict(protocol=detail["protocol"], **pick(
+                    detail["provenance"], "promptRecipe", "model", "systemSha256")),
+                binding=pick(doc["provenance"], "protocol", "model", "provider", "search",
+                             "systemSha256", "interpretation", "grain"))
+
+
+def common_producer(pairs):
+    """ADR 0031 §4. Refuse incompatible series even if the annotation packet is identical."""
+    require(pairs, "empty set")
+    people = set()
+    expected = producer(pairs[0][0])
+    for doc, v in pairs:
+        source = doc["packetSha256"]
+        require(source == v["source"] == pairs[0][1]["source"], "different source packets")
+        person = doc["study"]["provenance"]
+        identity = (person["participant"], person["session"])
+        require(identity == (v["identity"]["participant"], v["identity"]["session"]),
+                "account identity mismatch")
+        require(identity not in people, "repeated participant and session")
+        people.add(identity)
+        require(producer(doc) == expected, "incompatible producer conditions")
+    return expected
+
+
 def load_set(root, originals=None):
     paths = sorted(root.iterdir())
     require(paths and all(p.is_file() and not p.is_symlink() and p.name.endswith(".detail.json")
@@ -159,15 +196,10 @@ def load_set(root, originals=None):
     if originals is not None:
         require({p.name for p in originals.iterdir()} == set(names), "account set mismatch")
     loaded = []
-    identities = set()
     for path, name in zip(paths, names):
         prior = None if originals is None else (originals / name).read_bytes()
-        doc, v = decode(path.read_bytes(), prior)
-        pair = v["identity"]["participant"], v["identity"]["session"]
-        require(pair not in identities, "repeated participant and session")
-        identities.add(pair)
-        loaded.append((doc, v))
-    require(len({v["source"] for _, v in loaded}) == 1, "different source packets")
+        loaded.append(decode(path.read_bytes(), prior))
+    common_producer(loaded)
     return sorted(loaded, key=lambda pair: (pair[1]["identity"]["participant"],
                                            pair[1]["identity"]["session"]))
 
@@ -178,7 +210,7 @@ def grade_key(link):
     return link["grade"] + ("/" + link["severity"] if link["severity"] else "")
 
 
-def by_source(views):
+def _by_source(views):
     """Retain session-specific states. Across visits count a participant at most once per row
     and grade. Presence means at least one qualifying visit. A citation alone grants no credit.
     """
@@ -220,11 +252,14 @@ def publish(out, files):
         stage.rename(out)
 
 
-def tables(views):
-    require(views, "empty set")
+def tables(pairs):
+    """Keep the verified parent accounts attached until the series has been checked."""
+    method = common_producer(pairs)
+    views = [v for _, v in pairs]
     inputs = [v["accountSha256"] for v in views]
     group = sha(encoded(inputs))
-    shared = dict(schema=READOUT, policy=POLICY, inputSetSha256=group, source=views[0]["source"])
+    shared = dict(schema=READOUT, policy=POLICY, inputSetSha256=group, source=views[0]["source"],
+                  producerSha256=sha(encoded(method)))
 
     def stream(name):
         for v in views:
@@ -237,7 +272,7 @@ def tables(views):
 
     files = {"recall.jsonl": lines(stream("recall")),
              "correspondence.jsonl": lines(stream("correspondence")),
-             "source.jsonl": lines(dict(**shared, **r) for r in by_source(views))}
+             "source.jsonl": lines(dict(**shared, **r) for r in _by_source(views))}
     sessions = [dict(**v["identity"], accountSha256=v["accountSha256"],
                      inventory={k: x for k, x in v["recall"].items() if k != "units"},
                      coverage={k: x for k, x in v["coverage"].items() if k != "rows"})
@@ -247,7 +282,9 @@ def tables(views):
     credited = sum(s["coverage"]["states"].get("present", 0) for s in sessions)
     report = dict(**shared, sessions=sessions, participants=len({s["participant"] for s in sessions}),
                   interpretation="referent", grain="annotation-row", modelCalls=0,
-                  selection="all-recorded/no-threshold", aggregation="distinct-person-any-visit/v1",
+                  producer=method, selection="all-recorded/no-threshold",
+                  participantAggregation="distinct-person-any-visit/v1",
+                  rateAggregation="present-per-assessable-row-session/v1",
                   eligibleRowSessions=n, assessableRowSessions=assessed, presentRowSessions=credited,
                   presentPerAssessable=credited / assessed if assessed else None,
                   timing="separate-onset-input-required", durationAllocation=None,
@@ -263,13 +300,13 @@ def main(argv=None):
     parser.add_argument("--accounts", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        views = [v for _, v in load_set(args.bundles, args.accounts)]
-        files = tables(views)
+        pairs = load_set(args.bundles, args.accounts)
+        files = tables(pairs)
         publish(args.out, files)
     except ERRORS:
         parser.error("inconsistent accounts, derived views or destination")
     print("verified sessions=%d rows=%d modelCalls=0" %
-          (len(views), len(views[0]["coverage"]["rows"])))
+          (len(pairs), len(pairs[0][1]["coverage"]["rows"])))
 
 
 if __name__ == "__main__":

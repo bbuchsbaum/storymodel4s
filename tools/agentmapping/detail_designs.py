@@ -98,11 +98,12 @@ def example_inputs(pairs):
 def design(pairs, files, external):
     """Join only after all three tables and the supplied clock declarations agree."""
     require(encoded(external) == encoded(example_inputs(pairs)), "different or unestablished clock link")
-    require(files == tables([v for _, v in pairs]), "different source, inventory or binding table")
+    require(files == tables(pairs), "different source, inventory or binding table")
     verify(files)
     receipt = json.loads(files["receipt.json"])
     meta = dict(schema="synthetic-detail-design/v1", inputSetSha256=receipt["inputSetSha256"],
                 externalSha256=sha(encoded(external) + b"\n"), policy=receipt["policy"],
+                producerSha256=receipt["producerSha256"],
                 selection=receipt["selection"], interpretation="referent", lagSeconds=0,
                 hemodynamicModel=None)
     encoding = {r["row"]: r for r in external["encoding"]}
