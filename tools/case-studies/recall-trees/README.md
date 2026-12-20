@@ -12,9 +12,11 @@ The leaves are the human utterance segmentation of Musz & Chen (2022): 3,452 utt
 17 participants. A tree is a nested family of contiguous utterance ranges. The idea comes from
 the random tree model of Zhong et al. (arXiv 2412.01806). That model is not fitted here.
 
-Results and limits are in two evidence READMEs:
-[trees](../../../docs/refactor/evidence/recall-trees-20261218/README.md) (2026-12-18) and
-[node measures](../../../docs/refactor/evidence/recall-nodes-20261219/README.md) (2026-12-19).
+Results and limits are in three evidence READMEs:
+[trees](../../../docs/refactor/evidence/recall-trees-20261218/README.md) (2026-12-18),
+[node measures](../../../docs/refactor/evidence/recall-nodes-20261219/README.md) and
+[recall-blind film mapping](../../../docs/refactor/evidence/recall-filmmap-20261219/README.md)
+(both 2026-12-19).
 
 ## Arms
 
@@ -46,8 +48,12 @@ it makes trees more reliable (see the evidence README).
 | `receipt.py` | numbers-and-hashes receipt for `docs/refactor/evidence/` |
 | `nodes.py` | per-person recall, compression and order on a pooled scaffold (tuning six) |
 | `receipt_nodes.py` | receipt for the 2026-12-19 run |
+| `film_map_input.py` | P1 episode lines and film annotation, the only input the film mappers see |
+| `filmmap.py` | residual consistency on recall-blind extents, against a mapping-error null |
+| `receipt_filmmap.py` | receipt and README table for the film-mapping run |
 | `test_trees.py` | known-answer tests on hand-built trees |
 | `test_nodes.py` | known-answer tests for `nodes.py`, including the ratio circularity |
+| `test_filmmap.py` | known-answer tests and null calibration for `filmmap.py` |
 
 ## Data and privacy
 
@@ -76,6 +82,10 @@ python3 $T/receipt.py docs/refactor/evidence/recall-trees-20261218/receipt.json
 python3 $T/compare.py results-20261219.json        # adds the level metric
 python3 $T/nodes.py nodes-20261219.json
 python3 $T/receipt_nodes.py docs/refactor/evidence/recall-nodes-20261219/receipt.json
+python3 $T/film_map_input.py
+# mappers: fill prompts/film_map.txt ({DIR} = the map dir, {OUT} = A/map.txt or B/map.txt)
+python3 $T/filmmap.py filmmap-20261219.json
+python3 $T/receipt_filmmap.py docs/refactor/evidence/recall-filmmap-20261219/receipt.json
 bash tools/ci/python-tool-tests.sh $T
 ```
 
