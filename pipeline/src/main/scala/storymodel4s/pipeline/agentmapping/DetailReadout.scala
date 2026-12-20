@@ -48,7 +48,7 @@ private[agentmapping] object DetailReadout:
     val provenance = TrackProvenance(Provenance.deterministic(Protocol, digest), None)
     required(FeatureTrack.validated(FeatureTrack.raw(space, observations, provenance)))
 
-  private def state(s: DetailBundle.State): String = s match
+  private[agentmapping] def state(s: DetailBundle.State): String = s match
     case DetailBundle.State.Answered(_)   => "answered"
     case DetailBundle.State.Partial(_, _) => "partial"
     case DetailBundle.State.Omitted       => "omitted"

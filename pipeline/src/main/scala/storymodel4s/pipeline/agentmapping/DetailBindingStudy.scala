@@ -19,7 +19,7 @@ object DetailBindingStudy:
   val Schema = "storymodel4s.detail-account/v1"
   val ExportSchema = "storymodel4s.agentmapping.binding-export/v1"
   val Usage =
-    "agentDetailBinding export|replay|verify|bundle SOURCE PARTS SCENE_EXPORT RECORDINGS PROVIDER DETAIL_EXPORT DL2_INPUTS COLLECTION_OR_DASH MODEL [VERIFIED_ACCOUNTS for bundle] OUT"
+    "agentDetailBinding export|replay|verify|bundle|onsets SOURCE PARTS SCENE_EXPORT RECORDINGS PROVIDER DETAIL_EXPORT DL2_INPUTS COLLECTION_OR_DASH MODEL [VERIFIED_ACCOUNTS for bundle or onsets] [CLOCK_DIR for onsets] OUT"
   private val Search = "referent-scene-or-small-film/v1"
   private val Size = 12
 
@@ -109,6 +109,10 @@ object DetailBindingStudy:
   private final class Resolved(plan: Plan, account: Json, references: Vector[DetailReference]):
     private val stem = plan.name.stripSuffix(".bundle.json")
     def original = stem + ".account.json" -> line(account)
+    def onsets(clock: Path) =
+      "onsets.json" -> line(
+        DetailOnsets.read(clock, plan.detail, plan.study, Checksum.ofText(original._2))
+      )
     def bundle = stem + ".detail.json" -> line(
       DetailReadout.bundle(account, plan.detail, plan.packet.source, references)
     )
@@ -198,7 +202,7 @@ object DetailBindingStudy:
   def command(args: Seq[String]): Either[String, String] = args match
     case Seq(mode, source, parts, scene, dir, provider, details, inputs, film, model, path, tail*)
         if ((Set("export", "replay", "verify")(mode) && tail.isEmpty) ||
-          (mode == "bundle" && tail.size == 1)) && model.trim.nonEmpty && provider.trim.nonEmpty =>
+          (mode == "bundle" && tail.size == 1) || (mode == "onsets" && tail.size == 2)) && model.trim.nonEmpty && provider.trim.nonEmpty =>
       guard {
         val collection =
           if film == "-" then None
@@ -210,7 +214,7 @@ object DetailBindingStudy:
                   .toRight("expected a positive film ordinal or -")
               )
             )
-        val out = Path.of(tail.headOption.getOrElse(path))
+        val out = Path.of(tail.lastOption.getOrElse(path))
         val recordings = Path.of(dir)
         var packet = Option.empty[DetailSourcePacket]
         val plans = StudyExecution.offline(
@@ -235,9 +239,15 @@ object DetailBindingStudy:
             val indexSha = digest(exportFiles.head._2)
             val resolved = plans.map(p => resolve(p, provider, model, recorded, indexSha))
             val originals = resolved.map(_.original)
-            if mode == "bundle" then
+            if mode == "bundle" || mode == "onsets" then
               verify(originals, Path.of(path))
-              resolved.map(_.bundle)
+              if mode == "bundle" then resolved.map(_.bundle)
+              else
+                check(
+                  resolved.size == 1 && collection.isEmpty,
+                  "expected one single-film timing session"
+                )
+                Vector(resolved.head.onsets(Path.of(tail.head)))
             else originals
         check(files.map(_._1).distinct.size == files.size, "repeated output name")
         if mode == "verify" then verify(files, out) else StudyExecution.publish(out, files, None)
