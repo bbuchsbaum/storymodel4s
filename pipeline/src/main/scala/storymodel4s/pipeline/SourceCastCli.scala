@@ -72,8 +72,8 @@ object SourceCastCli:
     def input(role: String): Result[Input] =
       inputs.find(_.role == role).toRight(s"input role $role is missing")
 
-  /** Parts are declared as `[{"part": 1, "firstRow": 1}, ...]`: numbered from 1 in order, the
-    * first starting at row 1 and each later one at a higher row.
+  /** Parts are declared as `[{"part": 1, "firstRow": 1}, ...]`: numbered from 1 in order, the first
+    * starting at row 1 and each later one at a higher row.
     */
   private def parts(c: ACursor): Result[Vector[Int]] =
     for
@@ -98,7 +98,8 @@ object SourceCastCli:
       )
     yield starts
 
-  /** Reads the manifest's inputs relative to `base`, checks each byte hash and the declared parts. */
+  /** Reads the manifest's inputs relative to `base`, checks each byte hash and the declared parts.
+    */
   def inputs(text: String, base: Path): Result[Manifest] =
     for
       doc <- io.circe.parser.parse(text).left.map(_.message)
@@ -264,7 +265,9 @@ object SourceCastCli:
     val resets = timed.zip(timed.drop(1)).collect { case ((_, a), (row, b)) if b < a => row }.toSet
     starts.drop(1).find(s => !resets(s)) match
       case Some(s) =>
-        Left(s"a part is declared to start at row $s, but the annotation clock does not reset there")
+        Left(
+          s"a part is declared to start at row $s, but the annotation clock does not reset there"
+        )
       case None => Right(resets -- starts)
 
   /** Builds the record document from the pinned inputs; pure, so the courts run without I/O. */

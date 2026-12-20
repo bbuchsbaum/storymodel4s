@@ -92,7 +92,8 @@ class SourceCastSuite extends FunSuite:
 
   test("a row tag citing another row or another annotation is refused") {
     assertEquals(
-      RowRecord.of(sum, columns, 3, Vector(tag("Zelda Quill", 4)), Vector.empty, cite(3, Action), None),
+      RowRecord
+        .of(sum, columns, 3, Vector(tag("Zelda Quill", 4)), Vector.empty, cite(3, Action), None),
       Left(SourceCastError.ForeignRow(3, 4))
     )
     val foreign = RowTag.Member(idOf("Zelda Quill"), cite(3, All, other), None)
@@ -118,7 +119,8 @@ class SourceCastSuite extends FunSuite:
       Left(SourceCastError.WrongColumn(3, "action", All))
     )
     assertEquals(
-      RowRecord.of(sum, columns, 3, Vector.empty, Vector.empty, cite(3, Action), Some(cite(3, "End"))),
+      RowRecord
+        .of(sum, columns, 3, Vector.empty, Vector.empty, cite(3, Action), Some(cite(3, "End"))),
       Left(SourceCastError.WrongColumn(3, "empty marker", "End"))
     )
     // Control: the same tags in their own columns are admitted.
@@ -167,7 +169,9 @@ class SourceCastSuite extends FunSuite:
     )
     // Control: no participants and no marker is an untagged row, not an empty one.
     assertEquals(
-      RowRecord.of(sum, columns, 5, Vector.empty, Vector.empty, cite(5, Action), None).map(_.isEmpty),
+      RowRecord
+        .of(sum, columns, 5, Vector.empty, Vector.empty, cite(5, Action), None)
+        .map(_.isEmpty),
       Right(false)
     )
   }
@@ -183,13 +187,15 @@ class SourceCastSuite extends FunSuite:
       Vector(Some(label("Zelda Quil")))
     )
     assertEquals(r.speakersNotParticipating, Vector(alias))
-    val zelda = CastMember.of(film, character("Zelda Quill"), Vector(cite(2, Speaking))).toOption.get
+    val zelda =
+      CastMember.of(film, character("Zelda Quill"), Vector(cite(2, Speaking))).toOption.get
     val cast = castOf(Vector(member("Orrin Vale", 2), zelda), Vector(r))
     assert(cast.isRight, cast)
   }
 
   test("an alias naming another member, or licensed by other labels, is refused") {
-    val zelda = CastMember.of(film, character("Zelda Quill"), Vector(cite(2, Speaking))).toOption.get
+    val zelda =
+      CastMember.of(film, character("Zelda Quill"), Vector(cite(2, Speaking))).toOption.get
     def withAlias(license: AliasLicense) =
       val tag = RowTag.Member(idOf("Zelda Quill"), cite(2, Speaking), Some(license))
       val r = RowRecord.of(sum, columns, 2, Vector.empty, Vector(tag), cite(2, Action), None)

@@ -295,7 +295,10 @@ class SourceCastCliSuite extends FunSuite:
         Vector("3", "9", "12", "act-3", "Orrin Vale", "")
       )
     )
-    assertEquals(summary(j, "refusalsByReason"), Json.obj("field-count-mismatch" -> Json.fromInt(2)))
+    assertEquals(
+      summary(j, "refusalsByReason"),
+      Json.obj("field-count-mismatch" -> Json.fromInt(2))
+    )
     assertEquals(summary(j, "recordedRows"), Json.fromInt(1))
   }
 

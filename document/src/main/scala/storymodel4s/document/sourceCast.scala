@@ -185,7 +185,11 @@ final class CastColumns private (
 
 object CastColumns:
   /** Refuses a blank column name and two roles sharing one column; names are kept trimmed. */
-  def of(participants: String, speaking: String, action: String): Either[SourceCastError, CastColumns] =
+  def of(
+      participants: String,
+      speaking: String,
+      action: String
+  ): Either[SourceCastError, CastColumns] =
     val names = Vector(participants, speaking, action).map(_.trim)
     if names.exists(_.isEmpty) then Left(SourceCastError.InvalidColumns("a column name is blank"))
     else if names.distinct.size != 3 then
@@ -207,9 +211,9 @@ final class AliasLicense private[document] (val written: CastLabel, val target: 
 
 /** The reviewed labels of one film: every entry the annotation may use, each in exactly one class.
   *
-  * Why validated: the labels decide what is cast, what is a role label and what repairs a
-  * spelling. A label in two classes, two cast labels folding together, or an alias with no cast
-  * target would let one entry mean two things.
+  * Why validated: the labels decide what is cast, what is a role label and what repairs a spelling.
+  * A label in two classes, two cast labels folding together, or an alias with no cast target would
+  * let one entry mean two things.
   */
 final class CastLabels private (
     val film: StoryId,
@@ -291,8 +295,8 @@ object CastLabels:
 /** One participant or speaker tag on one row, with the cell that supports it.
   *
   * Why two cases: a role label ("policeman") never joins by name (ADR 0027 §2), so it stays an
-  * unnamed tag and is never turned into a cast member. An alias carries its reviewed license, so
-  * no spelling repair is silent and none is invented.
+  * unnamed tag and is never turned into a cast member. An alias carries its reviewed license, so no
+  * spelling repair is silent and none is invented.
   */
 enum RowTag:
   /** A cast member; `alias` is the license used when the cell spelled the label differently. */
@@ -347,10 +351,10 @@ final class RowRecord private (
     s"RowRecord($row, ${participants.size} participants, ${speakers.size} speakers)"
 
 object RowRecord:
-  /** Refuses: a citation to another annotation or another row, a citation outside its role's
-    * column (participants and the empty marker in the participant column, speakers in the
-    * speaking column, the action in the action column), the same referent twice in one list, and
-    * an empty marker beside participants.
+  /** Refuses: a citation to another annotation or another row, a citation outside its role's column
+    * (participants and the empty marker in the participant column, speakers in the speaking column,
+    * the action in the action column), the same referent twice in one list, and an empty marker
+    * beside participants.
     */
   def of(
       annotation: Checksum,
@@ -401,8 +405,8 @@ object RowRecord:
 
 /** The recall-blind cast and row record of one film's annotation (ADR 0030, DL2).
   *
-  * Why validated as a whole: a member is only meaningful against the labels that license it and
-  * the rows that cite it. The factory proves that every member and role label is in the reviewed
+  * Why validated as a whole: a member is only meaningful against the labels that license it and the
+  * rows that cite it. The factory proves that every member and role label is in the reviewed
   * labels, that every alias is one of their licenses and names its tagged member, that every tag
   * names a member of this cast, that every member's citations are exactly the cells that tag it,
   * and that everything cites this one annotation in these columns.

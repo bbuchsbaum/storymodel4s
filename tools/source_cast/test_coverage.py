@@ -77,7 +77,11 @@ class CoverageTest(unittest.TestCase):
         # Speaker rows (0.3 s long) sit 2 s before their words; only +2 s makes them overlap.
         rows = [row(i, 1, 10 * i, 10 * i + 0.3, [CAST], [CAST] if i % 2 else []) for i in range(10)]
         words = [(10 * i + 2.1, 10 * i + 2.4) for i in range(10) if i % 2]
-        record = {"schemaVersion": "source-cast-record/v1", "annotationSha256": "0" * 64, "rows": rows}
+        record = {
+            "schemaVersion": "source-cast-record/v1",
+            "annotationSha256": "0" * 64,
+            "rows": rows,
+        }
         part = coverage.coverage(record, {1: words})["clockAlignment"]["1"]
         self.assertEqual(part["bestOffsetSeconds"], 2.0)
         self.assertEqual(part["bestAgreement"], 1.0)
