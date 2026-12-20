@@ -2,6 +2,7 @@ package storymodel4s.features
 
 import cats.Order
 import storymodel4s.core.*
+import storymodel4s.core.detail.RecallUnitId
 
 /** Shape of the values a feature space holds. Kept as runtime data because spaces are open and
   * versioned, while the Scala type parameter of a track prevents mixing scalars with vectors.
@@ -48,6 +49,9 @@ enum FeatureTarget:
     * normalization between the two is performed.
     */
   case SurfaceUnit(unit: SurfaceUnitId)
+  case RecallUnit(id: RecallUnitId)
+  case DetailAtom(id: DetailId)
+  case SourceRow(id: SourceRowId)
 
 object FeatureTarget:
   private def rank(t: FeatureTarget): Int = t match
@@ -59,6 +63,9 @@ object FeatureTarget:
     case _: Situation   => 5
     case _: Segment     => 6
     case _: SurfaceUnit => 7
+    case _: RecallUnit  => 8
+    case _: DetailAtom  => 9
+    case _: SourceRow   => 10
 
   private def key(t: FeatureTarget): (Int, Int, Int, String) = t match
     case Token(i)       => (0, i.value, 0, "")
@@ -69,6 +76,9 @@ object FeatureTarget:
     case Situation(i)   => (5, 0, 0, i.value)
     case Segment(i)     => (6, 0, 0, i.value)
     case SurfaceUnit(u) => (7, 0, 0, u.value)
+    case RecallUnit(i)  => (8, 0, 0, i.value)
+    case DetailAtom(i)  => (9, 0, 0, i.value)
+    case SourceRow(i)   => (10, 0, 0, i.value)
 
   given Order[FeatureTarget] = Order.by(key)
   given Ordering[FeatureTarget] = Order[FeatureTarget].toOrdering
@@ -83,7 +93,10 @@ final case class SupportResolver(
     sequence: SurfaceSequence,
     situation: SituationId => Option[SpanSet] = _ => None,
     segment: SegmentId => Option[SpanSet] = _ => None,
-    turn: TurnId => Option[SpanSet] = _ => None
+    turn: TurnId => Option[SpanSet] = _ => None,
+    recallUnit: RecallUnitId => Option[SpanSet] = _ => None,
+    detailAtom: DetailId => Option[SpanSet] = _ => None,
+    sourceRow: SourceRowId => Option[SpanSet] = _ => None
 ):
   def support(target: FeatureTarget): Option[SpanSet] = target match
     case FeatureTarget.Token(i)  => sequence.at(i).map(t => SpanSet.one(t.span))
@@ -102,6 +115,9 @@ final case class SupportResolver(
     case FeatureTarget.Segment(i)     => segment(i)
     case FeatureTarget.Turn(i)        => turn(i)
     case FeatureTarget.SurfaceUnit(u) => sequence.atlas.byId.get(u).map(s => SpanSet.one(s.span))
+    case FeatureTarget.RecallUnit(i)  => recallUnit(i)
+    case FeatureTarget.DetailAtom(i)  => detailAtom(i)
+    case FeatureTarget.SourceRow(i)   => sourceRow(i)
 
   /** Discourse position (start offset) of a target, when its support is known. */
   def position(target: FeatureTarget): Option[Int] = support(target).map(_.minSpan.start)

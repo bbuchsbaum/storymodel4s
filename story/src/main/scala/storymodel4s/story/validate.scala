@@ -626,6 +626,9 @@ object StoryValidator:
         case FeatureTarget.SurfaceUnit(u) =>
           if !surface.exists(_.byId.contains(u)) then
             err("feature.target-exists", path, s"unknown surface unit ${u.value}")
+        case FeatureTarget.RecallUnit(_) | FeatureTarget.DetailAtom(_) |
+            FeatureTarget.SourceRow(_) =>
+          err("feature.target-exists", path, "detail targets require a detail account")
         case FeatureTarget.Token(_) | FeatureTarget.Window(_) | FeatureTarget.Turn(_) => ()
     }
     m.sidecars.foreach { (id, manifest) =>

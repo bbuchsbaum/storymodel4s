@@ -3,6 +3,7 @@ package storymodel4s.laws
 import cats.data.{NonEmptySet, NonEmptyVector}
 import org.scalacheck.{Arbitrary, Gen}
 import storymodel4s.core.*
+import storymodel4s.core.detail.RecallUnitId
 import storymodel4s.features.{FeatureAddress, FeatureTarget}
 import storymodel4s.proposition.ParticipantRole
 import storymodel4s.story.*
@@ -164,7 +165,10 @@ object AddressGens:
     id.map(s => FeatureTarget.Boundary(SurfaceUnitId.unsafe(s))),
     id.map(s => FeatureTarget.Turn(TurnId.unsafe(s))),
     tokenRange.map(FeatureTarget.Window.apply),
-    id.map(s => FeatureTarget.SurfaceUnit(SurfaceUnitId.unsafe(s)))
+    id.map(s => FeatureTarget.SurfaceUnit(SurfaceUnitId.unsafe(s))),
+    id.map(s => FeatureTarget.RecallUnit(RecallUnitId.unsafe(s))),
+    id.map(s => FeatureTarget.DetailAtom(DetailId.unsafe(s))),
+    id.map(s => FeatureTarget.SourceRow(SourceRowId.unsafe(s)))
   )
 
   val featureAddress: Gen[FeatureAddress] = Gen.oneOf(

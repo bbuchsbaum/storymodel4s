@@ -2,6 +2,7 @@ package storymodel4s.features
 
 import org.scalacheck.{Arbitrary, Gen}
 import storymodel4s.core.*
+import storymodel4s.core.detail.RecallUnitId
 
 /** Shared test fixtures: a neutral synthetic paragraph and a fake imageability lexicon. */
 object Fixtures:
@@ -149,7 +150,10 @@ object Fixtures:
       a <- Gen.chooseNum(0, 5000)
       n <- Gen.chooseNum(0, 100)
     yield FeatureTarget.Window(TokenRange.unsafe(a, a + n)),
-    validId.map(s => FeatureTarget.SurfaceUnit(SurfaceUnitId.unsafe(s)))
+    validId.map(s => FeatureTarget.SurfaceUnit(SurfaceUnitId.unsafe(s))),
+    validId.map(s => FeatureTarget.RecallUnit(RecallUnitId.unsafe(s))),
+    validId.map(s => FeatureTarget.DetailAtom(DetailId.unsafe(s))),
+    validId.map(s => FeatureTarget.SourceRow(SourceRowId.unsafe(s)))
   )
 
   given Arbitrary[FeatureTarget] = Arbitrary(featureTarget)

@@ -90,6 +90,7 @@ enum Eligibility:
   */
 enum TargetFamily:
   case Token, Window, Sentence, Boundary, Turn, Situation, Segment, SurfaceUnit
+  case RecallUnit, DetailAtom, SourceRow
 
 object TargetFamily:
   def of(t: FeatureTarget): TargetFamily = t match
@@ -101,6 +102,9 @@ object TargetFamily:
     case _: FeatureTarget.Situation   => Situation
     case _: FeatureTarget.Segment     => Segment
     case _: FeatureTarget.SurfaceUnit => SurfaceUnit
+    case _: FeatureTarget.RecallUnit  => RecallUnit
+    case _: FeatureTarget.DetailAtom  => DetailAtom
+    case _: FeatureTarget.SourceRow   => SourceRow
 
 /** Content identity of the ordered target axis on which a derivation ran.
   *

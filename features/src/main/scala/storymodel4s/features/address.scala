@@ -2,6 +2,7 @@ package storymodel4s.features
 
 import cats.data.NonEmptyVector
 import storymodel4s.core.*
+import storymodel4s.core.detail.RecallUnitId
 
 /** `features`' typed references (ADR 0002 §4): a feature space, one observation on a target, or a
   * derivation recipe. A view colours text by observations and audits them by derivation id, so both
@@ -24,6 +25,9 @@ object FeatureTargetKey:
     case FeatureTarget.Window(r)    =>
       Vector("window", r.start.value.toString, r.endExclusive.value.toString)
     case FeatureTarget.SurfaceUnit(u) => Vector("unit", u.value)
+    case FeatureTarget.RecallUnit(i)  => Vector("recall-unit", i.value)
+    case FeatureTarget.DetailAtom(i)  => Vector("detail-atom", i.value)
+    case FeatureTarget.SourceRow(i)   => Vector("source-row", i.value)
 
   /** Only the canonical decimal rendering is accepted (no sign, no leading zeros), so that every
     * accepted key renders back to itself.
@@ -45,7 +49,11 @@ object FeatureTargetKey:
         r <- TokenRange.of(a, b).toOption
       yield FeatureTarget.Window(r)
     case Vector("unit", u) => SurfaceUnitId.from(u).toOption.map(FeatureTarget.SurfaceUnit.apply)
-    case _                 => None
+    case Vector("recall-unit", i) =>
+      RecallUnitId.from(i).toOption.map(FeatureTarget.RecallUnit.apply)
+    case Vector("detail-atom", i) => DetailId.from(i).toOption.map(FeatureTarget.DetailAtom.apply)
+    case Vector("source-row", i)  => SourceRowId.from(i).toOption.map(FeatureTarget.SourceRow.apply)
+    case _                        => None
 
 object FeatureAddress:
   val Tag: ModuleTag = ModuleTag.unsafe("features")

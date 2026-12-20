@@ -453,6 +453,31 @@ class ValidatorSuite extends ScalaCheckSuite:
     )
   }
 
+  test("a story alone cannot establish a detail account target") {
+    val b = Small.build(1, 1)
+    val space = FeatureSpaceId.unsafe("fs:account")
+    val spaces: Map[FeatureSpaceId, FeatureSpace[?]] = Map(
+      space ->
+        FeatureSpace[Double](
+          space,
+          "amount",
+          FeatureValueSchema.Scalar(None),
+          None,
+          Small.fp,
+          normalized = false
+        )
+    )
+    def check(t: FeatureTarget) =
+      laws(b.draft(featureSpaces = spaces, featureRefs = Vector(FeatureRef.unsafe(t, space, 0))))
+    assertEquals(check(FeatureTarget.Situation(b.situations(0))), Set.empty[String])
+    val targets = Vector(
+      FeatureTarget.RecallUnit(storymodel4s.core.detail.RecallUnitId.unsafe("u")),
+      FeatureTarget.DetailAtom(DetailId.unsafe("d")),
+      FeatureTarget.SourceRow(SourceRowId.unsafe("s"))
+    )
+    targets.foreach(t => assertEquals(check(t), Set("feature.target-exists")))
+  }
+
   test("entity.mentions-unique") {
     val b = Small.build(1, 2)
     val e0 = b.graph.entities(b.entities(0))
