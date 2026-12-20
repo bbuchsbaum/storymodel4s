@@ -79,3 +79,16 @@ class IdsSuite extends ScalaCheckSuite:
       (c.calibrated.nonEmpty == c.calibrationModel.nonEmpty) &&
       (c.calibrated.isEmpty || c.rawScore.nonEmpty)
     }
+
+  test("cast and source-row identifiers are derived deterministically from their content"):
+    val film = StoryId.unsafe("film-a")
+    val sum = Checksum.ofText("annotation-a")
+    assertEquals(CastId.derive(film, "zelda"), CastId.derive(film, "zelda"))
+    assertNotEquals(CastId.derive(film, "zelda"), CastId.derive(film, "zeld"))
+    assertNotEquals(CastId.derive(film, "zelda"), CastId.derive(StoryId.unsafe("film-b"), "zelda"))
+    assert(CastId.derive(film, "zelda").value.startsWith("cast:"))
+    assertEquals(SourceRowId.derive(sum, 7), SourceRowId.derive(sum, 7))
+    assertNotEquals(SourceRowId.derive(sum, 7), SourceRowId.derive(sum, 8))
+    assertNotEquals(SourceRowId.derive(sum, 7), SourceRowId.derive(Checksum.ofText("b"), 7))
+    // The separator keeps (12, 3) and (1, 23)-shaped part boundaries apart.
+    assertNotEquals(CastId.derive(StoryId.unsafe("a"), "bc"), CastId.derive(StoryId.unsafe("ab"), "c"))
