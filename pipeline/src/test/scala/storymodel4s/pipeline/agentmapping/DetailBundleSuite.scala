@@ -499,6 +499,21 @@ class DetailBundleSuite extends FunSuite:
     assertEquals(block.inventory.size, 3 + 2 + 0 + 2)
     assertEquals(reader.detail(doc), Right(block))
 
+  test("both policies account for partial admissions in the replayed bundle"):
+    import storymodel4s.recall.{DetailBucket, DetailCountingPolicy, DetailCounts}
+    val block = right(reader.decode(doc)).detail.getOrElse(fail("no detail block"))
+    assertEquals(block.inventory.size, 7)
+    assertEquals(block.admitted.size, 10)
+    assertEquals(block.admitted.inventoried, block.units.filter(_.covered.isDefined).map(_.unit))
+    val accepted = block.units.flatMap(_.atoms).map(_.id)
+    val results = DetailCountingPolicy.values.toVector.map { policy =>
+      val tally = right(DetailCounts.of(block.admitted, block.target, policy))
+      assertEquals(tally.contributions.map(_._1.id).toSet, accepted.toSet)
+      assertEquals(tally.contributions.size, accepted.size)
+      DetailBucket.values.toVector.map(tally.count)
+    }
+    assertEquals(results, Vector(Vector(6, 2, 0, 2), Vector(2, 1, 0, 7)))
+
   test("one changed offset refuses the bundle"):
     val moved = edited(atomAt(0, 2))(set("start", Json.fromInt(14)))
     assertEquals(reader.detail(moved), Left(Invalid.TextDoesNotSlice(11, 2)))
