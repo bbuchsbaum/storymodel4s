@@ -100,3 +100,27 @@ supports observations about annotated actions including the act of speaking. It 
 establish the truth of a reported claim or prove that something never happened.
 The grades are recorded proposals that passed the deterministic checks. Establishing their
 accuracy requires independent human coding.
+
+## Select instructions for a new binding experiment
+
+The original commands above still use the exact instructions for the frozen three-study
+demonstration. Keep these commands for its recorded replies. To prepare a **new** experiment,
+insert `--recipe detail-binding-prompt/v2` immediately after `agentDetailBinding` in every
+command for that experiment. For example, after the inventory step above, use a new export
+directory.
+
+```sh
+sbt -batch "${MAIN}agentDetailBinding --recipe detail-binding-prompt/v2 export $INPUTS $OUT/new-binding-export"
+```
+
+The flag also applies to `replay`, `verify`, `bundle` and `onsets`. Export alone makes no model
+calls. Replaying it needs new recordings under the new system prompt. Do not relabel old
+answers. The [synthetic rehearsal](../refactor/evidence/detail-binding-prompt-20261227/README.md)
+exercises this path without any model.
+
+The reply grammar remains `detail-binding/v1`. The new instructions enumerate the exact
+context tokens and the row rules for each destination. An observed act of speaking is one
+claim. What the speaker asserts is another. With evidence only of the report, the example
+leaves its content unresolved in the Speech context. The resolver still checks every
+citation and refuses an invalid answer on its own atom. A model can still misinterpret
+the claim. The recorded prompt name and system digest distinguish the two experiments.

@@ -14,6 +14,8 @@ from pathlib import Path
 import study_bundle
 
 SCHEMA = "storymodel4s.detail-account/v1"
+CLOSED_RECIPE = "detail-binding-prompt/v2"
+CLOSED_SYSTEM = "de12d87d05ab00d29105cc3ad692a973c47a63a926f0ad7511a5dd9d47431e3d"
 SEARCH = "referent-scene-or-small-film/v1"
 ROLES = {"participant": "participants", "speaker": "speakers"}
 EXTERNAL = {"external-commentary", "external-association", "external-inference"}
@@ -170,12 +172,20 @@ def check_member(m, allowed, joined, atom, competing, reference):
         require(severity is None, "stray severity")
 
 
+def recipe_matches(fields):
+    """Older binding exports and accounts are unnamed. The v2 system always needs its name."""
+    if fields.get("systemSha256") == CLOSED_SYSTEM:
+        return fields.get("promptRecipe") == CLOSED_RECIPE
+    return "promptRecipe" not in fields
+
+
 def check(doc):
     study = study_bundle.check(doc["study"])
     packet = doc["packet"]
     joined, scenes = source_table(packet, study["source"])
     known = sorted(n for ns in scenes.values() for n in ns)
     prov = doc["provenance"]
+    require(recipe_matches(prov), "binding prompt recipe and system differ")
     require(prov["protocol"] == "detail-binding/v1" and prov["interpretation"] == "referent"
             and prov["grain"] == "annotation-row" and prov["search"] == SEARCH
             and is_digest(prov["systemSha256"]) and is_digest(prov["indexSha256"])

@@ -4,7 +4,6 @@ import argparse
 import contextlib
 import hashlib
 from html import escape
-import io
 import json
 import os
 from pathlib import Path
@@ -139,6 +138,21 @@ It does not tell us whether an assignment is correct.</p>
 """
 
 
+@contextlib.contextmanager
+def diagnostics(tmp, out):
+    """Retain only private runner and build logs after a failed build or replay."""
+    try:
+        with ((Path(tmp) / "runner.log").open("x", encoding="utf-8") as log,
+              contextlib.redirect_stdout(log), contextlib.redirect_stderr(log)):
+            yield
+    except Exception:
+        folder = Path(tempfile.mkdtemp(prefix=out.name + "-diagnostics-", dir=out.parent))
+        for index, path in enumerate(sorted(Path(tmp).rglob("*.log"))):
+            if path.is_file() and not path.is_symlink():
+                path.rename(folder / f"{index}-{path.name}")
+        raise
+
+
 def run(dataset, data, out):
     require(not out.is_symlink() and not out.exists(), "output exists")
     data, out = data.resolve(), out.resolve()
@@ -152,8 +166,7 @@ def run(dataset, data, out):
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".owner-") as tmp:
         root = Path(tmp) / "result"
         # The generic runner can print paths and session names. Keep the console count-only.
-        with (scratch(tmp), contextlib.redirect_stdout(io.StringIO()),
-              contextlib.redirect_stderr(io.StringIO())):
+        with scratch(tmp), diagnostics(tmp, out):
             status = run_study.main([str(pack), str(root), "--offline"])
             require(status in (run_study.COMPLETE, run_study.FINDINGS), "offline run failed")
             require(run_study.main([str(pack), "--verify", str(root)]) == run_study.COMPLETE,

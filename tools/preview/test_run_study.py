@@ -44,6 +44,7 @@ TOOLS = (
     "run_export",
     "subscription_cli",
     "messages_api",
+    "detail_account",
     "bundle_table",
     "study_bundle",
     "compare_bundles",
@@ -444,6 +445,7 @@ class Workspace:
         self.root = pathlib.Path(self.temp.name)
         self.checkout = self.root / "checkout"
         self.script = self.copy_tool("tools/preview/run_study.py")
+        self.copy_tool("tools/preview/installed_runtime.py")
         for name in TOOLS:
             self.copy_tool(f"tools/agentmapping/{name}.py")
         (self.checkout / "build.sbt").write_text("")

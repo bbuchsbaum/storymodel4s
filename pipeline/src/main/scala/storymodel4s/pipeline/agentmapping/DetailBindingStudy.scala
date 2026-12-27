@@ -13,13 +13,13 @@ import storymodel4s.recall.RecallDetailAtom
   * prevents older scene-only readers from silently accepting an unchecked extension.
   */
 object DetailBindingStudy:
-  import DetailBindingReply.{Question, Protocol, SystemText}
+  import DetailBindingReply.{Question, Protocol, Recipe}
   import StudyExecution.{guard, required}
 
   val Schema = "storymodel4s.detail-account/v1"
   val ExportSchema = "storymodel4s.agentmapping.binding-export/v1"
   val Usage =
-    "agentDetailBinding export|replay|verify|bundle|onsets SOURCE PARTS SCENE_EXPORT RECORDINGS PROVIDER DETAIL_EXPORT DL2_INPUTS COLLECTION_OR_DASH MODEL [VERIFIED_ACCOUNTS for bundle or onsets] [CLOCK_DIR for onsets] OUT"
+    "agentDetailBinding [--recipe detail-binding-prompt/v2] export|replay|verify|bundle|onsets SOURCE PARTS SCENE_EXPORT RECORDINGS PROVIDER DETAIL_EXPORT DL2_INPUTS COLLECTION_OR_DASH MODEL [VERIFIED_ACCOUNTS for bundle or onsets] [CLOCK_DIR for onsets] OUT"
   private val Search = "referent-scene-or-small-film/v1"
   private val Size = 12
 
@@ -91,20 +91,24 @@ object DetailBindingStudy:
     )
     def session = identity.deepMerge(Json.obj("chunks" -> Json.fromValues(chunks.map(_.json))))
 
-  private def requests(plans: Vector[Plan], model: String): Vector[(String, String)] =
+  private def requests(
+      plans: Vector[Plan],
+      model: String,
+      recipe: Recipe
+  ): Vector[(String, String)] =
     val files = plans.zipWithIndex.map((p, i) => (s"session-$i.json", p))
     val index = Json.obj(
       "schema" -> str(ExportSchema),
       "model" -> str(model),
-      "system" -> str(SystemText),
-      "systemSha256" -> str(digest(SystemText)),
+      "system" -> str(recipe.system),
+      "systemSha256" -> str(digest(recipe.system)),
       "replyProtocol" -> str(Protocol),
       "attempts" -> Json.fromInt(1),
       "retrySuffix" -> str(" {attempt}"),
       "search" -> str(Search),
       "sessions" -> Json.fromValues(files.map((file, p) => p.index(file)))
     )
-    ("index.json" -> line(index)) +: files.map((file, p) => file -> line(p.session))
+    ("index.json" -> line(recipe.stamp(index))) +: files.map((file, p) => file -> line(p.session))
 
   private final class Resolved(plan: Plan, account: Json, references: Vector[DetailReference]):
     private val stem = plan.name.stripSuffix(".bundle.json")
@@ -122,7 +126,8 @@ object DetailBindingStudy:
       provider: String,
       model: String,
       recordings: Recordings,
-      indexSha: String
+      indexSha: String,
+      recipe: Recipe
   ): Resolved =
     val inv = plan.detail.admitted
     val source = plan.packet.source
@@ -130,7 +135,7 @@ object DetailBindingStudy:
     val replies = plan.chunks.map { chunk =>
       val reply = required(
         TextExchange
-          .replay(recordings, provider, model, SystemText, chunk.prompt)
+          .replay(recordings, provider, model, recipe.system, chunk.prompt)
           .left
           .map(_ => "unavailable or invalid binding recording for prompt " + chunk.sha)
       )
@@ -141,7 +146,7 @@ object DetailBindingStudy:
         "hi" -> Json.fromInt(chunk.hi),
         "promptSha256" -> str(chunk.sha),
         "replySha256" -> str(digest(reply.text)),
-        "key" -> str(TextExchange.key(provider, model, SystemText, chunk.prompt).checksum.hex)
+        "key" -> str(TextExchange.key(provider, model, recipe.system, chunk.prompt).checksum.hex)
       )
       references -> receipt
     }
@@ -164,7 +169,7 @@ object DetailBindingStudy:
       "search" -> str(Search),
       "model" -> str(model),
       "provider" -> str(provider),
-      "systemSha256" -> str(digest(SystemText)),
+      "systemSha256" -> str(digest(recipe.system)),
       "indexSha256" -> str(indexSha),
       "modelCalls" -> Json.fromInt(0),
       "chunks" -> Json.fromValues(replies.map(_._2))
@@ -175,7 +180,7 @@ object DetailBindingStudy:
       "study" -> plan.study,
       "packetSha256" -> str(plan.packet.id),
       "packet" -> plan.packet.json,
-      "provenance" -> provenance,
+      "provenance" -> recipe.stamp(provenance),
       "bindings" -> Json.fromValues(
         all.map(r => DetailBindingReply.encode(r, plan.byAtom.get(r.atom.id)))
       )
@@ -200,6 +205,10 @@ object DetailBindingStudy:
     * refuse existing directories. A missing recording cannot publish a partial run.
     */
   def command(args: Seq[String]): Either[String, String] = args match
+    case Seq("--recipe", DetailBindingReply.ClosedName, more*) => execute(more, Recipe.Closed)
+    case _                                                     => execute(args, Recipe.Original)
+
+  private def execute(args: Seq[String], recipe: Recipe): Either[String, String] = args match
     case Seq(mode, source, parts, scene, dir, provider, details, inputs, film, model, path, tail*)
         if ((Set("export", "replay", "verify")(mode) && tail.isEmpty) ||
           (mode == "bundle" && tail.size == 1) || (mode == "onsets" && tail.size == 2)) && model.trim.nonEmpty && provider.trim.nonEmpty =>
@@ -231,13 +240,13 @@ object DetailBindingStudy:
           new Plan(name, loaded, doc, fixed)
         }
         check(plans.nonEmpty, "no sessions")
-        val exportFiles = requests(plans, model)
+        val exportFiles = requests(plans, model, recipe)
         val files =
           if mode == "export" then exportFiles
           else
             val recorded = required(Recordings.open(recordings))
             val indexSha = digest(exportFiles.head._2)
-            val resolved = plans.map(p => resolve(p, provider, model, recorded, indexSha))
+            val resolved = plans.map(p => resolve(p, provider, model, recorded, indexSha, recipe))
             val originals = resolved.map(_.original)
             if mode == "bundle" || mode == "onsets" then
               verify(originals, Path.of(path))

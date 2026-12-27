@@ -73,6 +73,7 @@ class Walkthrough(unittest.TestCase):
         previous = tempfile.tempdir
         self.assertEqual(self.execute(), self.receipt)
         self.assertEqual(tempfile.tempdir, previous)
+        self.assertFalse(list(self.out.parent.glob("fresh-diagnostics-*")))
         self.members.assert_called_once_with(self.cohort, "tuning")
         root = self.runner.call_args_list[0].args[0][1]
         self.assertEqual(self.runner.call_args_list, [
@@ -132,6 +133,27 @@ class Walkthrough(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "verification failed"):
             self.execute()
         self.assertFalse(self.out.exists())
+
+    def test_failed_build_keeps_private_logs_only(self):
+        def failure(args):
+            print("private session marker")
+            work = Path(args[1] + ".partial")
+            work.mkdir()
+            (work / "sbt.log").write_text("private build marker")
+            (work / "unfinished.tsv").write_text("unfinished")
+            return owner.run_study.FAILED
+
+        self.runner.side_effect = failure
+        console = io.StringIO()
+        with (contextlib.redirect_stderr(console), contextlib.redirect_stdout(console),
+              self.assertRaises(SystemExit), patch.object(owner.os, "umask")):
+            owner.main([self.dataset, str(self.out), "--data", str(self.data)])
+        self.assertNotIn("marker", console.getvalue())
+        self.assertFalse(self.out.exists())
+        folder, = self.out.parent.glob("fresh-diagnostics-*")
+        self.assertEqual(folder.stat().st_mode & 0o077, 0)
+        self.assertCountEqual([p.read_text().strip() for p in folder.iterdir()],
+                              ["private session marker", "private build marker"])
 
     def test_unexpected_call(self):
         self.receipt["modelCalls"] = 1

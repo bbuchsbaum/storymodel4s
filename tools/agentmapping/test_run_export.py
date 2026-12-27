@@ -878,6 +878,32 @@ class BindingProtocol(Driver):
         ):
             self.assertFalse(rule(bad), bad)
 
+    def test_binding_recipe_is_checked_before_either_transport(self):
+        path = pathlib.Path(self.export) / "index.json"
+        original = json.loads(path.read_text())
+        original.update(schema=run_export.BINDING_SCHEMA, attempts=1,
+                        replyProtocol=run_export.BINDING_PROTOCOL)
+        text = SYSTEM + " Additional synthetic instructions."
+        # This fixture needs two different, correctly hashed systems without a copy of the prompt.
+        self.patch(run_export.detail_account, "CLOSED_SYSTEM", client.sha(text))
+        named = dict(original, system=text, systemSha256=client.sha(text),
+                     promptRecipe="detail-binding-prompt/v2")
+        for valid in (original, named):
+            write_json(path, valid)
+            self.assertEqual(run_export.load_export(self.export)[0], valid)
+
+        stub = self.stub()
+        self.patch(run_export.messages_api, "authorize", lambda env: self.fail("API access"))
+        missing = dict(named)
+        del missing["promptRecipe"]
+        for bad in (missing, dict(named, promptRecipe="other"), dict(original, promptRecipe=None),
+                    dict(original, promptRecipe=named["promptRecipe"])):
+            write_json(path, bad)
+            for provider in run_export.PROVIDERS:
+                self.assertEqual(self.drive("--provider", provider),
+                                 (2, "", "refused: binding prompt recipe and system differ\n"))
+        self.assertEqual(stub.starts, 0)
+        self.assertFalse(os.path.exists(self.cache))
     def test_binding_cannot_fall_through_to_scene_or_request_retries(self):
         path = pathlib.Path(self.export) / "index.json"
         index = json.loads(path.read_text())

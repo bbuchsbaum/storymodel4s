@@ -228,3 +228,71 @@ class DetailBindingSuite extends FunSuite:
       Vector("not-attempted", "search-limited", "attempted")
     )
     assertEquals(unresolved.members.head.destination, Unresolved)
+
+  test("the original and closed prompts have distinct, frozen system identities"):
+    import DetailBindingReply.Recipe
+    assertEquals(
+      Checksum.ofText(Recipe.Original.system).hex,
+      "fe3d47094eba7d37858b17350486cf8d65ff4630cb6a3e21cd3643628420971b"
+    )
+    assertEquals(
+      Checksum.ofText(Recipe.Closed.system).hex,
+      "de12d87d05ab00d29105cc3ad692a973c47a63a926f0ad7511a5dd9d47431e3d"
+    )
+
+  test("only the closed recipe labels the export and the account"):
+    import DetailBindingReply.Recipe
+    val payload = Json.obj("source" -> Json.fromInt(1))
+    assertEquals(Recipe.Original.stamp(payload), payload)
+    val named = Recipe.Closed.stamp(payload).hcursor
+    assertEquals(named.get[String]("promptRecipe").toOption, Some("detail-binding-prompt/v2"))
+    assertEquals(named.get[Int]("source").toOption, Some(1))
+
+  test("closed prompt lists the context vocabulary exactly and the destination forms"):
+    val lines = DetailBindingReply.Recipe.Closed.system.linesIterator.toVector
+    val vocabulary = lines.filter(_.startsWith("context: "))
+    assertEquals(vocabulary, Vector("context: " + ContextTag.values.mkString(", ") + "."))
+    val forms = lines.dropWhile(_ != "kind and rows:").drop(1).take(5)
+    assertEquals(
+      forms.flatMap(_.takeWhile(_ != ':').split(", ").toVector),
+      Vector(
+        "single",
+        "joint",
+        "broad",
+        "external-commentary",
+        "external-association",
+        "external-inference",
+        "unresolved",
+        "search-limited"
+      )
+    )
+
+  test("unknown context stays local and the valid adjacent item survives"):
+    failFirst(reply(first.replace("NarratedWorld", "Dialogue")), "unknown context")
+
+  test("unknown kinds and wrong row arity stay local while joint and broad retain their rows"):
+    val arity = "unknown meaning or wrong evidence arity"
+    failFirst(reply(first.replace("single", "supported")), arity)
+    failFirst(reply(first.replace("[1]", "[1,2]")), arity)
+    failFirst(reply(first.replace("single", "external-association")), arity)
+    failFirst(reply(first.replace("single", "joint")), "joint needs distinct ordered rows")
+    val pair = first.replace("[1]", "[1,2]")
+    assertEquals(
+      read(reply(pair.replace("single", "joint"))).head.members.head.destination,
+      Joint(Vector(1, 2))
+    )
+    assertEquals(
+      read(reply(pair.replace("single", "broad"))).head.members.head.destination,
+      Broad(Vector(1, 2))
+    )
+
+  test("a speech act and the claim it reports can have different assessments"):
+    val report = DetailBindingReply.Recipe.Closed.system.linesIterator.toVector.last
+    val refs = read(reply(first, report))
+    assertEquals(refs.head.singleRow, source.rowId(1))
+    assertEquals(refs.head.members.head.assessment, Completed(Grade.Supported))
+    val embedded = refs.last.members.head
+    assertEquals(embedded.context, ContextTag.Speech)
+    assertEquals(embedded.destination, Unresolved)
+    assertEquals(embedded.assessment, Unavailable)
+    failFirst(reply(first.replace("NarratedWorld", "Speech")), "cross-context citation")

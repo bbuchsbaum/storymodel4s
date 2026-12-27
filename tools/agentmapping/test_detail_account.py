@@ -55,6 +55,23 @@ def fixture():
 
 
 class IndependentReader(unittest.TestCase):
+    def test_closed_recipe_and_system_are_inseparable(self):
+        original = fixture()
+        reader.check(original)
+        new = copy.deepcopy(original)
+        new["provenance"].update(promptRecipe="detail-binding-prompt/v2",
+                                 systemSha256="de12d87d05ab00d29105cc3ad692a973c47a63a926f0ad7511a5dd9d47431e3d")
+        reader.check(new)
+        for field, value in (("promptRecipe", "unknown"), ("systemSha256", "1" * 64),
+                             ("promptRecipe", None)):
+            bad = copy.deepcopy(new)
+            if value is None:
+                del bad["provenance"][field]
+            else:
+                bad["provenance"][field] = value
+            with self.assertRaisesRegex(ValueError, "recipe"):
+                reader.check(bad)
+
     def test_all_partial_atoms_and_cast_citations(self):
         d = fixture()
         with tempfile.TemporaryDirectory() as tmp:

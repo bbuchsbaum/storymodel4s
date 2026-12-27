@@ -1,0 +1,47 @@
+# Exercise the distributed files on the minimum supported interpreters. Private packs and
+# live providers have no role here. The temporary ZIP never leaves the runner.
+name: Study preview installation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }} @ ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Offline install (Linux, Java 17, Python 3.10)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: sbt/setup-sbt@v1
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: sbt
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - name: Build from this clean checkout and exercise the extracted ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 10)'
+          sbt -batch -Dsbt.supershell=false pipeline/stageCliDistribution
+          set -- pipeline/target/cli-distribution/storymodel4s-*/manifest.json
+          test "$#" -eq 1
+          out=$(mktemp -d)
+          python3 -B tools/preview/build_preview.py "$(dirname "$1")" "$out/preview"
+          python3 -B docs/refactor/evidence/install-preview-20261227/rehearse.py "$out"/preview/*.zip

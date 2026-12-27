@@ -2,7 +2,9 @@
 
 This guide takes you from a fresh clone to a table of mapped recall units and a check that the
 table reproduces. First on a small invented study that ships with the repository, offline, with
-no model call; then on your own study, with model calls through your subscription client.
+no model call. For a prepared study, choose a subscription or the [API-key
+transport](messages-api.md). For the prebuilt ZIP, start with the
+[installation guide](install-preview.md). The source instructions below use sbt.
 
 > This is pre-release development software. APIs, semantics, and package boundaries may change.
 > No stable support or binary-compatibility promise should be inferred unless the package
@@ -28,8 +30,8 @@ for the fresh-checkout usability test.
 - **sbt**, any launcher. It reads `project/build.properties` and fetches sbt 1.12.14 itself.
 - **Python 3**, 3.10 or newer. The tools use the standard library only.
 - **git**, to clone.
-- **The Claude Code client, `claude`, logged in to a subscription**, for live runs only. The
-  offline path never starts it.
+- **The Claude Code client, `claude`, logged in to a subscription**, only for live
+  subscription runs. The API route uses an environment key. Offline runs need neither.
 
 Check them:
 
@@ -37,7 +39,7 @@ Check them:
 java -version
 sbt --script-version
 python3 --version
-claude --version    # live runs only
+claude --version    # subscription runs only
 ```
 
 Clone the repository and work from its root:
@@ -195,8 +197,9 @@ The command refuses to start while `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`,
 the subscription, and it removes `ANTHROPIC_API_KEY` from the client's environment. A run that
 stops part-way keeps the replies already recorded; the next run asks only for the rest.
 
-`run_study.py`'s own status line says that no live client call has yet been made through it: its
-live path is tested only with a stub client. Expect to be among its first users.
+The offline run has also been rehearsed on recorded development sessions. The live paths
+through this command have been checked with simulated clients. See the [API-key
+guide](messages-api.md) for the separate billing and recovery rules on that route.
 
 ### Cost and run time
 

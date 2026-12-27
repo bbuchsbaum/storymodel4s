@@ -192,6 +192,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools", "agentmapping"))
 
+import installed_runtime  # noqa: E402
 import bundle_table  # noqa: E402
 import compare_bundles  # noqa: E402
 import run_export as driver  # noqa: E402
@@ -397,9 +398,22 @@ def walk(index, sessions, attempts, suffix, cache, provider=driver.PROVIDER):
     return found
 
 
+def installation():
+    """The bundled JVM, or an explicitly selected installation for this exact checkout."""
+    try:
+        return installed_runtime.discover(ROOT, repository)
+    except installed_runtime.INVALID:
+        raise Refusal("check the preview checksum, installation path and checkout revision") from None
+
+
 def sbt_program(given):
     """The sbt to run, or a refusal where sbt cannot build this checkout."""
     if given is None:
+        installed = installation()
+        if installed is not None:
+            if shutil.which("java") is None and not os.environ.get("JAVA_HOME"):
+                raise Refusal("the installed preview requires Java 17 or newer")
+            return installed
         if os.path.isfile(os.path.join(ROOT, ".git")):
             raise Refusal(
                 "this checkout is a linked git worktree (its .git is a file), where sbt "
@@ -517,6 +531,8 @@ def sbt_string(argument):
 
 def sbt_commands(cache, recordings, export, bundles, provider=driver.PROVIDER):
     """The two commands of one sbt session: import the cache, then build the bundles."""
+    if provider not in driver.PROVIDERS:
+        raise Refusal("unknown study provider")
     source, parts = (
         os.path.join(export, name) for name in ("source.csv", "parts.json")
     )
@@ -536,6 +552,9 @@ def run_sbt(program, commands, log):
     started = time.monotonic()
     with open(log, "wb") as handle:
         try:
+            if isinstance(program, installed_runtime.Runtime):
+                code = program.run(commands, handle, client.child_environment(os.environ))
+                return code, time.monotonic() - started
             done = subprocess.run(
                 [program, "-batch", *commands],
                 env=client.child_environment(os.environ),
@@ -643,21 +662,22 @@ def build(args, state):
     recordings, bundles = os.path.join(work, "recordings"), os.path.join(stage, BUNDLES)
     log = os.path.join(stage, LOG)
     checkout = repository()
-    say(f"sbt: importing the cache and building bundles, sessions={len(sessions)}")
-    say(f"sbt: log {log}")
+    backend = "JVM" if isinstance(program, installed_runtime.Runtime) else "sbt"
+    say(f"{backend}: importing the cache and building bundles, sessions={len(sessions)}")
+    say(f"{backend}: log {log}")
     status, seconds = run_sbt(
         program, sbt_commands(cache, recordings, export, bundles, provider), log
     )
-    say(f"sbt: exit {status} after {seconds:.1f} s")
+    say(f"{backend}: exit {status} after {seconds:.1f} s")
     if status != 0:
-        raise Failure(f"sbt exited {status}; {log} says why")
+        raise Failure(f"{backend} exited {status}; {log} says why")
     if not os.path.isdir(recordings):
-        raise Failure("sbt exited 0 and imported no recordings")
+        raise Failure(f"{backend} exited 0 and imported no recordings")
     names = [name_of(entry) + ".bundle.json" for entry, _ in sessions]
     absent = [n for n in names if not os.path.isfile(os.path.join(bundles, n))]
     if absent:
         raise Failure(
-            f"sbt exited 0 and wrote {len(names) - len(absent)} of {len(names)} bundles; "
+            f"{backend} exited 0 and wrote {len(names) - len(absent)} of {len(names)} bundles; "
             f"none for {', '.join(n[: -len('.bundle.json')] for n in absent)}"
         )
 
