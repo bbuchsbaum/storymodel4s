@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 
 import messages_api as api
@@ -137,6 +139,34 @@ class Direct(unittest.TestCase):
         self.assertEqual(self.drive(), 1)
         self.assertFalse(self.path.exists())
         self.assertEqual(self.http.call_count, 1)
+
+    def test_concurrent_writers_send_one_request_between_them(self):
+        self.cache.mkdir()
+        ready = threading.Barrier(2, timeout=10)
+        refused = threading.Event()
+        check = driver.checker(MODEL, fixture.SYSTEM, self.prompt, PROFILE)
+
+        def answer(*_):
+            self.assertTrue(refused.wait(10), "the second writer must stop before sending")
+            return reply()
+
+        sender = Mock(side_effect=answer)
+
+        def write():
+            ready.wait()
+            try:
+                return api.call(MODEL, self.prompt, fixture.SYSTEM, self.cache, sender, check=check)
+            except cli.ProtocolFailure as exc:
+                self.assertIn("uncertain delivery", str(exc))
+                refused.set()
+                return None
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(write) for _ in range(2)]
+            results = [f.result() for f in futures]
+        self.assertEqual(sender.call_count, 1)
+        self.assertCountEqual(results, [None, json.loads(self.path.read_text())])
+        self.assertEqual(list(self.cache.iterdir()), [self.path])
 
     def test_uncertain_delivery_is_not_automatically_charged_again(self):
         self.response.read.side_effect = OSError(SECRET)

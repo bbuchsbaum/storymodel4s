@@ -62,7 +62,9 @@ verified filmfestival rows=325 unresolved=0 failedChunks=0 modelCalls=0
 
 A refusal means the run did not pass. Keep the message. An existing output needs a new
 `OUT` from the setup step. A missing, changed or redirected pack needs the original inputs.
-Do not widen the selection or fetch new replies to fill a gap.
+Do not widen the selection or fetch new replies to fill a gap. If a build or verification
+fails, look for a new `sherlock-diagnostics-*` or `filmfestival-diagnostics-*` directory in
+`$OUT`. The runner and any build logs there can contain private text. Keep them local.
 
 ## Inspect all assignments
 
