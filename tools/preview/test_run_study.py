@@ -43,6 +43,7 @@ FIXTURE = REPO / "pipeline/src/test/resources/agentmapping/run-export"
 TOOLS = (
     "run_export",
     "subscription_cli",
+    "messages_api",
     "bundle_table",
     "study_bundle",
     "compare_bundles",
@@ -158,6 +159,9 @@ def log(entry):
     with open(plan["log"], "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
+
+if plan.get("refuseKey") and "ANTHROPIC_API_KEY" in os.environ:
+    sys.exit(2)
 
 given = sys.argv[1:]
 commands = [words(a) for a in given if not a.startswith("-")]
@@ -614,6 +618,66 @@ class Scenario(unittest.TestCase):
         cls.prepare(cls.ws)
         cls.before = cls.ws.cache_bytes()
         cls.done = cls.ws.run(*cls.arguments)
+
+
+class MessagesReplay(Case):
+    provider = "anthropic-messages-v1"
+
+    def setUp(self):
+        super().setUp()
+        # A missing exchange in these subprocess tests must never see a real credential.
+        self.ws.variables["ANTHROPIC_API_KEY"] = ""
+        self.ws.variables["ANTHROPIC_BASE_URL"] = "https://invalid.invalid"
+
+    def api_pack(self):
+        for path in list(self.ws.cache.glob("*.json")):
+            rec = read_json(path)
+            path.unlink()
+            rec.pop("cliVersion", None)
+            rec.update(provider=self.provider, apiVersion="2026-10-21", maxTokens=8192,
+                       responseText=rec.pop("result"), stopReason="end_turn", modelUsage=[MODEL])
+            name = run_export.messages_api.key_from_hashes(MODEL, rec["systemSha"], rec["promptSha"])
+            write_json(self.ws.cache / (name + ".json"), rec)
+        write_json(self.ws.pack / "pack-receipt.json", {"provider": self.provider})
+
+    def test_api_replay_binds_provider_and_verifies_without_credentials(self):
+        self.api_pack()
+        result = self.ws.run("--offline", "--provider", self.provider)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        receipt = self.ws.receipt()
+        self.assertEqual((receipt["provider"], receipt["modelCalls"]), (self.provider, 0))
+        self.assertEqual(self.ws.run(verify=self.ws.out).returncode, 0)
+        self.assertEqual(self.ws.client_starts(), [])
+        self.assertEqual([item["commands"][-1][-2] for item in self.ws.sbt_starts()],
+                         [self.provider, self.provider])
+
+    def test_missing_api_record_does_not_switch_to_subscription(self):
+        self.api_pack()
+        for p in self.ws.cache.glob("*.json"):
+            p.unlink()
+        self.assertRefused(self.ws.run(),
+            "select the provider named in pack-receipt.json with --provider")
+
+    def test_api_selection_refuses_subscription_cache(self):
+        done = self.ws.run("--provider", self.provider)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("recorded provider", done.stderr)
+        self.assertEqual((self.ws.client_starts(), self.ws.sbt_starts()), ([], []))
+
+    def test_api_record_under_wrong_name_cannot_shadow_an_exchange(self):
+        self.api_pack()
+        path = next(self.ws.cache.glob("*.json"))
+        shutil.copyfile(path, self.ws.cache / "extra.json")
+        done = self.ws.run("--provider", self.provider)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("file name differs", done.stderr)
+        self.assertEqual((self.ws.client_starts(), self.ws.sbt_starts()), ([], []))
+
+    def test_offline_sbt_child_has_no_api_key(self):
+        self.ws.variables["ANTHROPIC_API_KEY"] = "invented-key"
+        self.ws.sbt_plan["refuseKey"] = True
+        self.assertEqual(self.ws.run("--offline").returncode, 0)
+        self.assertEqual(len(self.ws.sbt_starts()), 1)
 
 
 class OfflineWithEveryReplyRecorded(Scenario):
@@ -2209,12 +2273,12 @@ class CommandLine(Case):
         ]
         self.assertEqual((done.returncode, named), (0, [True] * 4))
 
-    def test_help_says_no_live_call_and_no_real_corpus_has_been_run(self):
+    def test_help_distinguishes_rehearsed_replay_from_simulated_live_calls(self):
         said = " ".join(self.ws.run("--help").stdout.split())
         named = [
             "no live client call has yet been made through this command" in said,
             "tested only with a stub client" in said,
-            "No real corpus has yet been run through it" in said,
+            "offline path has been rehearsed on recorded development sessions" in said,
         ]
         self.assertEqual(named, [True] * 3)
 

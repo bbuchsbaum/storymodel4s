@@ -54,3 +54,7 @@ Notes:
   later recorded as "accepted direction, with amendments" (line ~598). The owner should confirm.
 - The NMP proposal profile (planned ADR 0029, [plan](../plans/2026-10-24-nmp-integration.md)) is
   the intended wire format for LLM-proposed events. It is not yet decided.
+- [Direct Messages transport](../guide/messages-api.md) is proposed for the preview under
+  the existing text-exchange contract. Reusing the subscription provider label was rejected
+  because identical prompts would then share recordings across billing paths. The owner
+  decides whether to retain this profile for the release.

@@ -685,6 +685,22 @@ class ExcludedFilesThatCannotBeRead(Case):
         self.assertEqual(self.ws.receipt()["export"]["manifest"], "left-out")
 
 
+class MessagesPack(Case):
+    def test_uncertain_delivery_does_not_get_packed_as_a_fresh_miss(self):
+        prompt = self.ws.chunks()[0]["prompt"]
+        key = make_pack.driver.messages_api.cache_key(MODEL, self.ws.index()["system"], prompt)
+        (self.ws.cache / (key + ".pending")).touch()
+        self.assertRefused(f"CACHE cannot be used: check uncertain delivery before retrying {key}.pending",
+                           "--provider", "anthropic-messages-v1")
+
+    def test_no_subscription_records_are_copied_for_the_api(self):
+        self.assertBuilt("--provider", "anthropic-messages-v1")
+        receipt = self.ws.receipt()
+        self.assertEqual(receipt["provider"], "anthropic-messages-v1")
+        self.assertEqual(receipt["promptsWithoutRecording"], 2)
+        self.assertEqual(self.ws.packed(), [])
+
+
 class TheCache(Case):
     def others(self):
         """Put in the cache what a shared cache holds beside this study's records."""
@@ -1504,6 +1520,14 @@ class OtherFilesOfAnExcludedSession(Case):
         self.ws.run(*extra, *self.EXCLUDE, watch=True)
         opened = [str(name) in Watch.opened for name in (path, self.sealed)]
         self.assertEqual(opened, [False, False])
+
+    def test_api_record_linked_to_an_excluded_session_is_never_opened(self):
+        prompt = self.ws.chunks()[0]["prompt"]
+        key = make_pack.driver.messages_api.cache_key(MODEL, self.ws.index()["system"], prompt)
+        path = self.ws.cache / (key + ".json")
+        os.link(self.sealed, path)
+        self.assertRefusedUnopened("a cache record a kept prompt keys to is an excluded session's file",
+                                   path, "--provider", "anthropic-messages-v1")
 
     def test_a_given_source_table_that_links_to_an_excluded_sessions_file_is_refused(self):
         extra, path = self.given("source.csv", os.symlink)
