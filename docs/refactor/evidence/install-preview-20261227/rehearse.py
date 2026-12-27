@@ -31,10 +31,12 @@ def run(archive, base):
     # Use the same Java and Python as the caller, with neither sbt nor a model client.
     bindir = base / "bin"
     bindir.mkdir()
-    for name, tool in (("python3", sys.executable), ("java", shutil.which("java"))):
-        require(tool, "Java 17 and Python 3.10 or newer required")
+    # A hosted worker may already have sbt in /usr/bin. Admit only these executables.
+    for name in ("python3", "java", "sh", "cat", "dirname", "unzip"):
+        tool = sys.executable if name == "python3" else shutil.which(name)
+        require(tool, f"missing installation prerequisite: {name}")
         (bindir / name).symlink_to(Path(tool).resolve())
-    env = {"PATH": f"{bindir}:/usr/bin:/bin", "HOME": str(base), "TMPDIR": str(base),
+    env = {"PATH": str(bindir), "HOME": str(base), "TMPDIR": str(base),
            "LC_ALL": "C", "PYTHONUTF8": "1"}
     for name in ("sbt", "claude"):
         require(shutil.which(name, path=env["PATH"]) is None, "use a minimal PATH")
