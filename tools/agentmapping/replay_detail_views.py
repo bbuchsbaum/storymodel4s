@@ -41,7 +41,7 @@ def task(main, *args):
 
 
 def build(log, commands):
-    code, _ = run_study.run_sbt("sbt", commands, log)
+    code, _ = run_study.run_sbt(run_study.installation() or "sbt", commands, log)
     require(code == 0, "offline build failed")
 
 
@@ -303,6 +303,8 @@ def main(argv=None):
     parser.add_argument("--data", type=Path, default=detail_onsets.REPO / "data")
     args = parser.parse_args(argv)
     os.umask(0o077)
+    if args.dataset != "ferry" and (detail_onsets.REPO / "PREVIEW.json").exists():
+        parser.error("private replays require the matching Git checkout. See the install guide")
     try:
         r = run(args.dataset, args.data, args.out)
     except detail_views.ERRORS + (run_study.Failure, run_study.Refusal, make_pack.Failure,
