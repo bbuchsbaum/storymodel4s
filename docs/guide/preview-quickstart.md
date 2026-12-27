@@ -17,6 +17,9 @@ file came from. A result on it shows that the software runs, not that a mapping 
 For an experimental reader that separates the opening from the main referent and compares
 competing scenes, see [Try the same mapper on an annotated film or collection](cross-film-mapping.md).
 
+The [owner walkthrough](owner-preview.md) uses the private Sherlock and FilmFestival packs
+for the fresh-checkout usability test.
+
 ## Install
 
 - **A JDK**, 17 or newer. Hosted CI uses JDK 17 and 21. Every run needs it, because sbt runs
