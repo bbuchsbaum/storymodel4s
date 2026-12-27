@@ -2,7 +2,7 @@
 """Make a data pack for run_study.py from a study export and a cache of recorded replies.
 
 Usage:
-    make_pack.py EXPORT CACHE PACK [--source FILE] [--parts FILE]
+    make_pack.py EXPORT CACHE PACK [--source FILE] [--parts FILE] [--provider NAME]
                  [--exclude-participant ID]... [--allow-absent-exclusion ID]...
 
 EXPORT is a study export: `index.json` and the session files it names (see run_study.py).
@@ -230,25 +230,26 @@ class Barred:
 
 
 @contextlib.contextmanager
-def barring(barred):
+def barring(barred, provider=driver.PROVIDER):
     """While inside, a cache record that is an excluded session's file is refused unopened.
 
     The client's own `call` opens a record; it is wrapped, and the record's path is made by the
     client's own `cache_key`, so no key rule is restated here.
     """
-    call = client.call
+    selected = driver.transport(provider)
+    call = selected.call
 
     def checked(model, prompt, system, cache_dir, version, **settings):
-        path = os.path.join(cache_dir, client.cache_key(model, system, prompt) + ".json")
+        path = os.path.join(cache_dir, selected.cache_key(model, system, prompt) + ".json")
         if barred.holds(path):
             raise Refusal("a cache record a kept prompt keys to is an excluded session's file")
         return call(model, prompt, system, cache_dir, version, **settings)
 
-    client.call = checked
+    selected.call = checked
     try:
         yield
     finally:
-        client.call = call
+        selected.call = call
 
 
 def decide(export, entries, excluded, absent_allowed):
@@ -323,7 +324,7 @@ def copy(origin, target):
     shutil.copyfile(origin, target)
 
 
-def recorded_tries(index, chunk, attempts, suffix, cache, turns):
+def recorded_tries(index, chunk, attempts, suffix, cache, turns, provider=driver.PROVIDER):
     """(the cache keys of a prompt's recorded tries, whether the replay has all it reads).
 
     The keys and the tries are the driver's (`run_export.run_chunk`): the walk is run for one
@@ -346,6 +347,7 @@ def recorded_tries(index, chunk, attempts, suffix, cache, turns):
                 run_study.refuse_to_be_asked,
                 turns,
                 driver.acceptance(index, chunk),
+                provider,
             )
         except Unrecorded:
             return keys, False
@@ -359,7 +361,7 @@ def recorded_tries(index, chunk, attempts, suffix, cache, turns):
     return keys, True
 
 
-def checked_cache(index, sessions, attempts, suffix, packed, found):
+def checked_cache(index, sessions, attempts, suffix, packed, found, provider=driver.PROVIDER):
     """Per session, the prompts of the pack that lack a recording, as run_study.py counts.
 
     The pack's own cache is checked and walked by `run_study.py`'s functions, and the walk
@@ -367,8 +369,8 @@ def checked_cache(index, sessions, attempts, suffix, packed, found):
     tries. Otherwise a record that was found was not packed, and the build fails.
     """
     try:
-        run_study.check_cache(packed)
-        counted = run_study.recorded_chunks(index, sessions, attempts, suffix, packed)
+        run_study.check_cache(packed, provider)
+        counted = run_study.recorded_chunks(index, sessions, attempts, suffix, packed, provider)
     except Refusal as refusal:
         raise Failure(
             f"the cache that was packed is not one run_study.py takes: {refusal}"
@@ -440,10 +442,11 @@ def build(args, state):
     turns = driver.Turns()
     # No process can be started during the walk: a record that vanishes between the driver's
     # check that it exists and its reading is then a try that is not recorded, never a call.
-    with run_study.no_process(), barring(barred):
+    provider = args.provider
+    with run_study.no_process(), barring(barred, provider):
         found = [
             [
-                recorded_tries(index, chunk, attempts, suffix, cache, turns)
+                recorded_tries(index, chunk, attempts, suffix, cache, turns, provider)
                 for chunk in chunks
             ]
             for _, chunks in sessions
@@ -454,7 +457,7 @@ def build(args, state):
     os.mkdir(packed)
     for name in records:
         copy(os.path.join(cache, name), os.path.join(packed, name))
-    lacking = checked_cache(index, sessions, attempts, suffix, packed, found)
+    lacking = checked_cache(index, sessions, attempts, suffix, packed, found, provider)
 
     clock = os.path.join(staged, CLOCK)
     prompts = sum(len(chunks) for _, chunks in sessions)
@@ -498,6 +501,8 @@ def build(args, state):
     }
     if os.path.lexists(pack):
         raise Failure("PACK appeared during the build")
+    if provider != driver.PROVIDER:
+        receipt["provider"] = provider
     # The receipt is written last, so that only a pack whose every step succeeded has one.
     text = json.dumps(receipt, indent=1) + "\n"
     with open(os.path.join(stage, RECEIPT), "w", encoding="utf-8") as handle:
@@ -553,6 +558,8 @@ def arguments(argv):
         default=[],
         help="an excluded ID that may name no session; may repeat",
     )
+    parser.add_argument("--provider", choices=driver.PROVIDERS, default=driver.PROVIDER,
+                        help="only copy records from this provider. This makes no calls")
     return parser.parse_args(argv)
 
 

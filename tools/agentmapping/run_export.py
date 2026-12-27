@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Send a study export's prompts through the subscription client and record the replies.
+"""Record a study export using an explicit provider.
 
 Usage:
-    run_export.py EXPORT CACHE --model MODEL [--jobs N] [--receipt FILE]
+    run_export.py EXPORT CACHE --model MODEL [--jobs N] [--receipt FILE] [--provider NAME]
 
 EXPORT is a study or binding export directory (study-export/v1, v2 or binding-export/v1), as
 `agentStudyPrepare`, `agentMappingStudyExport` or `tools/filmfestival/ff_export_run.py` writes
@@ -10,8 +10,10 @@ it: `index.json` (the model, the system prompt, the retry rule and every prompt'
 file per participant-session holding its prompts. CACHE is a directory of recorded replies,
 created if absent. Both hold study text; keep them outside the repository.
 
-The driver sends every prompt of the export to `claude -p` on the owner's subscription and
-records each reply in CACHE, in the cache format the Scala import reads. It knows nothing about
+The default uses the owner's subscription via `claude -p`. To use the billed Messages API,
+explicitly select `--provider anthropic-messages-v1` and supply ANTHROPIC_API_KEY only
+for that process. See docs/guide/messages-api.md before sending any data. Replay with the
+same provider label. The driver stores each reply in the cache format the Scala import reads. It knows nothing about
 a corpus: the prompts, the system prompt and the retry rule are the export's. Afterwards:
 
     agentHarnessImport CACHE RECORDINGS
@@ -24,7 +26,7 @@ What it does and what it refuses:
   model. A reply from another model, or one that reports no model, stops the run and is not
   recorded. The first call is made alone, so a client that answers as another model costs one
   call, and the line that says so names the model asked for and the models reported.
-- It refuses to start while a variable that would route calls away from the subscription is
+- The subscription client refuses to start while a variable that would route calls away from the subscription is
   set (ANTHROPIC_AUTH_TOKEN, ANTHROPIC_BASE_URL, CLAUDE_CODE_USE_BEDROCK,
   CLAUDE_CODE_USE_VERTEX). The API key is removed from the client's environment.
 - The export is checked before the first call: the system prompt and every prompt must have
@@ -73,6 +75,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import messages_api  # noqa: E402
 import subscription_cli as client  # noqa: E402
 
 BINDING_SCHEMA = "storymodel4s.agentmapping.binding-export/v1"
@@ -91,6 +94,7 @@ DETAIL_REPLY_KEYS = ("units",)
 ASKED = "_asked"
 # The provider label the Scala import gives these records (TextExchange.SubscriptionCliProvider).
 PROVIDER = "claude-code-cli"
+PROVIDERS = (PROVIDER, messages_api.PROVIDER)
 # The largest token count the import reads (a Scala Long).
 LONG_MAX = 2**63 - 1
 
@@ -379,7 +383,15 @@ def finite(doc):
     return True
 
 
-def import_refusal(record):
+def transport(provider):
+    if provider == messages_api.PROVIDER:
+        return messages_api
+    if provider == PROVIDER:
+        return client
+    raise ExportError("unknown transport")
+
+
+def import_refusal(record, provider=PROVIDER):
     """Why `agentHarnessImport` would refuse a cache record, or None.
 
     Rule by rule as `HarnessCacheImport.record` (provider-agent's `TextExchange.scala`) reads a
@@ -400,7 +412,13 @@ def import_refusal(record):
         value = record.get(name)
         if not (isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value)):
             return f"its {name} is not 64 lowercase hexadecimal digits"
-    if not isinstance(record.get("result"), str):
+    if provider == messages_api.PROVIDER:
+        problem = messages_api.metadata_error(record)
+        if problem:
+            return problem
+    elif provider != PROVIDER or messages_api.MARKERS.intersection(record):
+        return "its provider differs"
+    elif not isinstance(record.get("result"), str):
         return "it has no reply text"
     seconds = record.get("seconds")
     timed = isinstance(seconds, (int, float)) and not isinstance(seconds, bool)
@@ -419,7 +437,7 @@ def import_refusal(record):
     return None
 
 
-def checker(model, system, prompt):
+def checker(model, system, prompt, provider=PROVIDER):
     """The check every record passes before it is used, whether new or read back.
 
     The record must be one the import will take, and must be the record of this exchange: the
@@ -432,11 +450,11 @@ def checker(model, system, prompt):
     }
 
     def check(record):
-        why = import_refusal(record)
+        why = import_refusal(record, provider)
         if why is None and any(record.get(k) != v for k, v in stated.items()):
             why = "it records another exchange"
         if why is not None:
-            key = client.cache_key(model, system, prompt)
+            key = transport(provider).cache_key(model, system, prompt)
             raise client.ProtocolFailure(f"the record {key}.json is unusable: {why}")
 
     return check
@@ -472,30 +490,34 @@ class Turns:
             return self._turns.setdefault(key, threading.Lock())
 
 
-def exchange(model, system, prompt, cache_dir, version, turns):
+def exchange(model, system, prompt, cache_dir, version, turns, provider=PROVIDER):
     """(record, whether a call was made) for one exchange.
 
     A recorded exchange is read back and never asked for again; it then needs no client version
     either, so a run that finds everything recorded does not start the client.
     """
-    key = client.cache_key(model, system, prompt)
-    check = checker(model, system, prompt)
+    selected = transport(provider)
+    key = selected.cache_key(model, system, prompt)
+    check = checker(model, system, prompt, provider)
     with turns(key):
         recorded = os.path.exists(os.path.join(cache_dir, f"{key}.json"))
+        if (not recorded and provider == messages_api.PROVIDER
+                and os.path.lexists(os.path.join(cache_dir, key + ".pending"))):
+            raise client.ProtocolFailure(f"check uncertain delivery before retrying {key}.pending")
         stamp = None if recorded else version()
         try:
-            record = client.call(model, prompt, system, cache_dir, stamp, check=check)
+            record = selected.call(model, prompt, system, cache_dir, stamp, check=check)
         except ValueError:
             if not recorded:
                 raise
             raise client.ProtocolFailure(f"the record {key}.json is not JSON") from None
-    if recorded:
-        check(record)
+    check(record)
     return record, not recorded
 
 
 def run_chunk(
-    model, system, prompt, attempts, suffix, cache_dir, version, turns, accept=accepted
+    model, system, prompt, attempts, suffix, cache_dir, version, turns, accept=accepted,
+    provider=PROVIDER,
 ):
     """One prompt's tries, as the replay repeats them: (cache keys used, accepted, calls made).
 
@@ -506,15 +528,15 @@ def run_chunk(
     keys, calls = [], 0
     for attempt in range(attempts):
         asked = prompt + (suffix.replace("{attempt}", str(attempt)) if attempt else "")
-        record, called = exchange(model, system, asked, cache_dir, version, turns)
-        keys.append(client.cache_key(model, system, asked))
+        record, called = exchange(model, system, asked, cache_dir, version, turns, provider)
+        keys.append(transport(provider).cache_key(model, system, asked))
         calls += called
-        if accept(record["result"]):
+        if accept(record["responseText" if provider == messages_api.PROVIDER else "result"]):
             return keys, True, calls
     return keys, False, calls
 
 
-def run(index, sessions, attempts, suffix, cache_dir, jobs):
+def run(index, sessions, attempts, suffix, cache_dir, jobs, provider=PROVIDER, environ=None):
     """Every chunk's outcome, in the export's order, per session.
 
     Each chunk's replies are judged by the rule for the export's protocol (`acceptance`).
@@ -528,7 +550,13 @@ def run(index, sessions, attempts, suffix, cache_dir, jobs):
     stopping of a later one, because results are read in the order the chunks were started.
     """
     model, system = index["model"], index["system"]
-    version, turns = Version(), Turns()
+    turns = Turns()
+    # This callback supplies either the CLI stamp or the in-process API sender on a miss.
+    if provider == messages_api.PROVIDER:
+        def version():
+            return messages_api.authorize(os.environ if environ is None else environ)
+    else:
+        version = Version()
     failed = threading.Event()
     every = [chunk for _, chunks in sessions for chunk in chunks]
 
@@ -546,6 +574,7 @@ def run(index, sessions, attempts, suffix, cache_dir, jobs):
                 version,
                 turns,
                 acceptance(index, chunk),
+                provider,
             )
         except BaseException:
             failed.set()
@@ -563,11 +592,11 @@ def run(index, sessions, attempts, suffix, cache_dir, jobs):
     return [[next(each) for _ in chunks] for _, chunks in sessions]
 
 
-def receipt(index, index_sha, sessions, outcomes, attempts, suffix, declared):
+def receipt(index, index_sha, sessions, outcomes, attempts, suffix, declared, provider=PROVIDER):
     """What the run took, without any prompt or reply text."""
     return {
         "schema": RECEIPT_SCHEMA,
-        "provider": PROVIDER,
+        "provider": provider,
         "model": index["model"],
         "indexSha256": index_sha,
         "systemSha256": client.sha(index["system"]),
@@ -600,6 +629,8 @@ def arguments(argv):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
+    parser.add_argument("--provider", choices=PROVIDERS, default=PROVIDER,
+                        help="subscription by default. Messages API use is billed separately")
     parser.add_argument("export", metavar="EXPORT", help="the study export directory")
     parser.add_argument(
         "cache", metavar="CACHE", help="the directory of recorded replies"
@@ -629,7 +660,7 @@ def main(argv, environ=None):
         return code
 
     routed = client.routing_refusal(os.environ if environ is None else environ)
-    if routed:
+    if args.provider == PROVIDER and routed:
         return stop("refused", 2, routed)
     try:
         index, index_sha, sessions = load_export(args.export)
@@ -648,7 +679,10 @@ def main(argv, environ=None):
         )
     try:
         os.makedirs(args.cache, exist_ok=True)
-        outcomes = run(index, sessions, attempts, suffix, args.cache, args.jobs)
+        outcomes = run(index, sessions, attempts, suffix, args.cache, args.jobs,
+                       args.provider, environ)
+    except messages_api.MissingKey as error:
+        return stop("refused", 2, error)
     except client.ProtocolFailure as error:
         return stop("failed", 1, error)
     except subprocess.TimeoutExpired:
@@ -659,7 +693,7 @@ def main(argv, environ=None):
         # Its message could quote what it failed on, so only its kind is said.
         kind = type(error).__name__
         return stop("failed", 1, f"cannot read what the client printed ({kind})")
-    doc = receipt(index, index_sha, sessions, outcomes, attempts, suffix, declared)
+    doc = receipt(index, index_sha, sessions, outcomes, attempts, suffix, declared, args.provider)
     if args.receipt:
         try:
             with open(args.receipt, "w", encoding="utf-8") as handle:

@@ -62,7 +62,8 @@ object TextExchange:
   * harness's own hashes, because the harness kept no prompt text; a replay is only served when the
   * library's freshly rendered prompt hashes to the same value, so a wrong hash can make a reply
   * unreachable but never attach it to a different prompt. The harness did not record a stop reason,
-  * so it is imported as `unrecorded`, never as a guessed `end_turn`.
+  * so it is imported as `unrecorded`, never as a guessed `end_turn`. Direct Messages records use a
+  * separate provider, profile and reply field. They require an explicit natural stop.
   */
 object HarnessCacheImport:
   /** Why one cache record was refused. */
@@ -91,6 +92,39 @@ object HarnessCacheImport:
       .map(_ => Refusal.MissingField(file, s"usage.$field"))
       .flatMap(n => Either.cond(n >= 0L, n, Refusal.Negative(file, s"usage.$field")))
 
+  private val Messages = "anthropic-messages-v1"
+  private val Markers = Set("provider", "apiVersion", "maxTokens", "stopReason", "responseText")
+
+  private def response(
+      c: HCursor,
+      file: String,
+      model: String,
+      reported: Option[String]
+  ): Either[Refusal, (String, String, ModelStopReason)] =
+    val fields = c.keys.fold(Set.empty[String])(_.toSet)
+    if fields.intersect(Markers).isEmpty then
+      c.get[String]("result")
+        .left
+        .map(_ => Refusal.MissingField(file, "result"))
+        .map(text =>
+          (TextExchange.SubscriptionCliProvider, text, ModelStopReason.Other("unrecorded"))
+        )
+    else
+      val profile =
+        !fields("result") && !fields("cliVersion") &&
+          c.get[String]("provider").contains(Messages) &&
+          c.get[String]("apiVersion").contains("2026-10-21") &&
+          c.downField("maxTokens").focus.exists(_.asNumber.exists(_.toString == "8192")) &&
+          c.get[String]("stopReason").contains("end_turn") &&
+          reported.contains(model)
+      c.get[String]("responseText")
+        .toOption
+        .filter(text =>
+          profile && text.trim.nonEmpty && StandardCharsets.UTF_8.newEncoder().canEncode(text)
+        )
+        .map(text => (Messages, text, ModelStopReason.EndTurn))
+        .toRight(Refusal.Unreadable(file))
+
   /** One cache record as a recording key and a captured reply. */
   private[agent] def record(
       file: String,
@@ -102,18 +136,28 @@ object HarnessCacheImport:
       model <- c.get[String]("model").left.map(_ => Refusal.MissingField(file, "model"))
       system <- hash(c, file, "systemSha")
       prompt <- hash(c, file, "promptSha")
-      text <- c.get[String]("result").left.map(_ => Refusal.MissingField(file, "result"))
       seconds <- c.get[Double]("seconds").left.map(_ => Refusal.MissingField(file, "seconds"))
       _ <- Either.cond(seconds >= 0.0 && seconds.isFinite, (), Refusal.Negative(file, "seconds"))
       input <- count(c, file, "input_tokens")
       output <- count(c, file, "output_tokens")
       cacheRead = c.downField("usage").get[Long]("cache_read_input_tokens").toOption
       reported = c.get[Vector[String]]("modelUsage").toOption.collect { case Vector(one) => one }
-    yield TextExchange.keyOfHashes(TextExchange.SubscriptionCliProvider, model, system, prompt) ->
+      answer <- response(c, file, model, reported)
+      (provider, text, stop) = answer
+      _ <- Either.cond(
+        provider != Messages || !c
+          .downField("usage")
+          .downField("cache_read_input_tokens")
+          .succeeded ||
+          cacheRead.exists(_ >= 0L),
+        (),
+        Refusal.Unreadable(file)
+      )
+    yield TextExchange.keyOfHashes(provider, model, system, prompt) ->
       ModelReply(
         model,
         text,
-        ModelStopReason.Other("unrecorded"),
+        stop,
         ReplyEvidence.Captured(
           reported,
           ModelUsage(input, output, cacheRead),

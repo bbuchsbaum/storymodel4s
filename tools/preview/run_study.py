@@ -2,12 +2,15 @@
 """Take a study's data pack to its bundles and its table of units, in one command.
 
 Usage:
-    run_study.py PACK OUT [--offline] [--jobs N] [--sbt CMD]
+    run_study.py PACK OUT [--offline] [--jobs N] [--sbt CMD] [--provider NAME]
     run_study.py PACK --verify SAVED [--sbt CMD]
 
-Status: no live client call has yet been made through this command; its live path is tested
-only with a stub client that calls no model. No real corpus has yet been run through it: it
-has been run with the real sbt only on packs made from the committed synthetic fixture.
+By default a missing prompt uses the subscription client. Explicitly selecting
+--provider anthropic-messages-v1 uses the separately billed Messages API with
+ANTHROPIC_API_KEY. Only use live mode for approved inputs. See docs/guide/messages-api.md.
+Status: no live client call has yet been made through this command. Its live path has been
+tested only with a stub client and simulated HTTPS responses. The offline path has been
+rehearsed on recorded development sessions. Verification infers the provider from the saved run.
 
 A data pack is a directory that holds a study export and the replies recorded for it:
 
@@ -45,7 +48,7 @@ What the command does, in order:
    retries included.
 3. With `--offline`, refuses if any reply is missing: it says how many, and in which sessions.
 4. Without `--offline`, runs the driver for the export when a reply is missing. The model is
-   the export's, the calls go through the subscription client (`claude -p`), and the driver's
+   the export's, the calls go through the chosen provider, and the driver's
    own refusals apply. New replies are recorded in PACK/cache. When nothing is missing the
    driver is not run and the client is not started, not even for its version.
 5. In one sbt session, imports the cache (`agentHarnessImport`) and builds one bundle per
@@ -290,7 +293,7 @@ def refuse_constant(name):
     raise ValueError(f"{name} is not JSON")
 
 
-def check_cache(cache):
+def check_cache(cache, provider=driver.PROVIDER):
     """Refuse a cache the import would refuse: every `*.json` file in it must be a record.
 
     The import reads every file whose name ends in `.json`, as UTF-8, and refuses them all if
@@ -306,10 +309,16 @@ def check_cache(cache):
             continue
         try:
             with open(os.path.join(cache, name), encoding="utf-8") as handle:
-                record = json.load(handle, parse_constant=refuse_constant)
+                record = json.load(handle, parse_constant=refuse_constant,
+                                   object_pairs_hook=driver.messages_api.distinct)
         except (OSError, ValueError, RecursionError):
             raise Refusal(f"the cache file {name} cannot be read as JSON") from None
-        why = driver.import_refusal(record)
+        why = driver.import_refusal(record, provider)
+        if why is None and provider == driver.messages_api.PROVIDER:
+            key = driver.messages_api.key_from_hashes(
+                record["model"], record["systemSha"], record["promptSha"])
+            if name != key + ".json":
+                why = "its file name differs from the exchange identity"
         if why is not None:
             raise Refusal(
                 f"the cache file {name} is not a record the import takes: {why}"
@@ -342,7 +351,7 @@ def no_process():
             setattr(owner, name, value)
 
 
-def recorded_chunks(index, sessions, attempts, suffix, cache):
+def recorded_chunks(index, sessions, attempts, suffix, cache, provider=driver.PROVIDER):
     """Per session, per chunk: (tries the replay reads, whether one was accepted), or None.
 
     None is a chunk with a reply the cache does not hold. This is the driver's own walk over a
@@ -354,10 +363,10 @@ def recorded_chunks(index, sessions, attempts, suffix, cache):
     client is started. No process can be started during the walk.
     """
     with no_process():
-        return walk(index, sessions, attempts, suffix, cache)
+        return walk(index, sessions, attempts, suffix, cache, provider)
 
 
-def walk(index, sessions, attempts, suffix, cache):
+def walk(index, sessions, attempts, suffix, cache, provider=driver.PROVIDER):
     turns = driver.Turns()
     found = []
     for _, chunks in sessions:
@@ -374,6 +383,7 @@ def walk(index, sessions, attempts, suffix, cache):
                     refuse_to_be_asked,
                     turns,
                     driver.acceptance(index, chunk),
+                    provider,
                 )
                 row.append((len(keys), accepted))
             except Unrecorded:
@@ -442,6 +452,7 @@ def repository():
         try:
             done = subprocess.run(
                 ["git", "-C", ROOT, *args],
+                env=client.child_environment(os.environ),
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
@@ -466,7 +477,7 @@ def repository():
     return {"commit": commit, "dirty": bool(changed), "state": "git"}
 
 
-def drive(export, cache, model, jobs):
+def drive(export, cache, model, jobs, provider=driver.PROVIDER):
     """Run the driver for the export: the model calls it made. Its own lines are passed on.
 
     The driver's lines hold no prompt or reply text (its `NothingQuoted` tests). Its receipt
@@ -476,6 +487,8 @@ def drive(export, cache, model, jobs):
     with tempfile.TemporaryDirectory(prefix="run-study-") as scratch:
         path = os.path.join(scratch, "driver-receipt.json")
         argv = [export, cache, "--model", model, "--jobs", str(jobs), "--receipt", path]
+        if provider != driver.PROVIDER:
+            argv.extend(["--provider", provider])
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = driver.main(argv)
         for line in out.getvalue().splitlines():
@@ -502,7 +515,7 @@ def sbt_string(argument):
     return '"' + argument.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def sbt_commands(cache, recordings, export, bundles):
+def sbt_commands(cache, recordings, export, bundles, provider=driver.PROVIDER):
     """The two commands of one sbt session: import the cache, then build the bundles."""
     source, parts = (
         os.path.join(export, name) for name in ("source.csv", "parts.json")
@@ -514,7 +527,7 @@ def sbt_commands(cache, recordings, export, bundles):
         COMMANDS
         + "agentStudyBundle "
         + " ".join(map(sbt_string, bundling))
-        + f" {driver.PROVIDER} {sbt_string(bundles)}",
+        + f" {provider} {sbt_string(bundles)}",
     ]
 
 
@@ -525,6 +538,7 @@ def run_sbt(program, commands, log):
         try:
             done = subprocess.run(
                 [program, "-batch", *commands],
+                env=client.child_environment(os.environ),
                 cwd=ROOT,
                 stdin=subprocess.DEVNULL,
                 stdout=handle,
@@ -590,11 +604,13 @@ def build(args, state):
     export, cache = os.path.join(pack, "export"), os.path.join(pack, "cache")
     index, index_sha, sessions, attempts, suffix = read_export(export)
     source = read_source(export, index)
-    check_cache(cache)
+    provider = getattr(args, "provider", None) or driver.PROVIDER
+    check_pack_provider(pack, provider)
+    check_cache(cache, provider)
     program = sbt_program(args.sbt)
     model = index["model"]
 
-    before = recorded_chunks(index, sessions, attempts, suffix, cache)
+    before = recorded_chunks(index, sessions, attempts, suffix, cache, provider)
     prompts = sum(len(row) for row in before)
     lacking = [sum(1 for found in row if found is None) for row in before]
     missing = sum(lacking)
@@ -614,8 +630,9 @@ def build(args, state):
             "for them"
         )
     if missing:
-        calls = drive(export, cache, model, args.jobs)
-        after = recorded_chunks(index, sessions, attempts, suffix, cache)
+        calls = drive(export, cache, model, args.jobs, provider)
+        check_cache(cache, provider)
+        after = recorded_chunks(index, sessions, attempts, suffix, cache, provider)
         if any(found is None for row in after for found in row):
             raise Failure("the driver finished and a reply is still not recorded")
 
@@ -629,7 +646,7 @@ def build(args, state):
     say(f"sbt: importing the cache and building bundles, sessions={len(sessions)}")
     say(f"sbt: log {log}")
     status, seconds = run_sbt(
-        program, sbt_commands(cache, recordings, export, bundles), log
+        program, sbt_commands(cache, recordings, export, bundles, provider), log
     )
     say(f"sbt: exit {status} after {seconds:.1f} s")
     if status != 0:
@@ -660,7 +677,7 @@ def build(args, state):
         "schema": RECEIPT_SCHEMA,
         "offline": args.offline,
         "model": model,
-        "provider": driver.PROVIDER,
+        "provider": provider,
         "export": {
             "schema": index["schema"],
             "condition": index["condition"],
@@ -768,16 +785,30 @@ def read_saved(saved):
     return doc
 
 
-def check_pack_against(saved, pack):
+def check_pack_provider(pack, provider):
+    """Never switch a pack created for the API back to the subscription on a miss."""
+    path = os.path.join(pack, "pack-receipt.json")
+    if os.path.lexists(path):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                doc = json.load(handle, object_pairs_hook=driver.messages_api.distinct)
+        except (OSError, ValueError, RecursionError):
+            raise Refusal("unreadable pack receipt") from None
+        if not isinstance(doc, dict) or doc.get("provider", provider) != provider:
+            raise Refusal("select the provider named in pack-receipt.json with --provider")
+
+
+def check_pack_against(saved, pack, provider=driver.PROVIDER):
     """Refuse a pack that is not the one the saved receipt names, or that lacks a reply."""
     export, cache = os.path.join(pack, "export"), os.path.join(pack, "cache")
     index, index_sha, sessions, attempts, suffix = read_export(export)
     source = read_source(export, index)
-    check_cache(cache)
+    check_pack_provider(pack, provider)
+    check_cache(cache, provider)
     recorded = saved.get("export") if isinstance(saved.get("export"), dict) else {}
     found = {
         "model": (saved.get("model"), index["model"]),
-        "provider": (saved.get("provider"), driver.PROVIDER),
+        "provider": (saved.get("provider"), provider),
         "export schema": (recorded.get("schema"), index["schema"]),
         "export condition": (recorded.get("condition"), index["condition"]),
         "index.json": (recorded.get("indexSha256"), index_sha),
@@ -790,7 +821,7 @@ def check_pack_against(saved, pack):
             "the pack is not the one SAVED's receipt names; these differ from the "
             f"receipt: {', '.join(differ)}"
         )
-    walked = recorded_chunks(index, sessions, attempts, suffix, cache)
+    walked = recorded_chunks(index, sessions, attempts, suffix, cache, provider)
     lacking = [
         name_of(entry) for (entry, _), row in zip(sessions, walked) if None in row
     ]
@@ -870,14 +901,18 @@ def verify(args, state):
         raise Refusal(f"SAVED holds no {BUNDLES} directory: it is not a completed run")
     if not os.path.isfile(os.path.join(saved, TABLE)):
         raise Refusal(f"SAVED holds no {TABLE}: it is not a completed run")
-    check_pack_against(receipt, pack)
+    provider = args.provider or receipt.get("provider")
+    if provider not in driver.PROVIDERS:
+        raise Refusal("the pack is not the one SAVED's receipt names; these differ from the receipt: provider")
+    check_pack_against(receipt, pack, provider)
     sbt_program(args.sbt)
     scratch = tempfile.mkdtemp(prefix="run-study-verify-")
     keep = False
     try:
         out = os.path.join(scratch, "run")
         again = argparse.Namespace(
-            pack=pack, out=out, offline=True, jobs=1, sbt=args.sbt, verifying=True
+            pack=pack, out=out, offline=True, jobs=1, sbt=args.sbt, verifying=True,
+            provider=provider,
         )
         try:
             build(again, state)
@@ -938,6 +973,8 @@ def arguments(argv):
         metavar="SAVED",
         help="make the run SAVED holds again, offline, and compare it byte for byte",
     )
+    parser.add_argument("--provider", choices=driver.PROVIDERS,
+                        help="select the billed API explicitly or use the default subscription")
     args = parser.parse_args(argv)
     if args.jobs is not None and args.jobs <= 0:
         parser.error("--jobs must be positive")

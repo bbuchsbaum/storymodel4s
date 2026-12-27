@@ -97,7 +97,7 @@ def log(entry):
 
 args = sys.argv[1:]
 if args == ["--version"]:
-    log({"version": True})
+    log({"version": True, "apiKey": "ANTHROPIC_API_KEY" in os.environ})
     print("stub-claude 0.0")
     sys.exit(0)
 prompt = sys.stdin.buffer.read().decode("utf-8")
@@ -1377,6 +1377,7 @@ class CommandLine(unittest.TestCase):
         starts = self.starts()
         asked = [s for s in starts if "promptSha" in s]
         self.assertEqual(len(starts) - len(asked), 1)
+        self.assertFalse(any(item["apiKey"] for item in starts))
         self.assertEqual(
             sorted(s["promptSha"] for s in asked),
             sorted(client.sha(p) for p in self.replies),

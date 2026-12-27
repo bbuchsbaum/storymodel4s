@@ -120,7 +120,8 @@ def client_error(doc, returncode):
 
 def cli_version():
     done = subprocess.run(
-        ["claude", "--version"], capture_output=True, text=True, timeout=60
+        ["claude", "--version"], capture_output=True, text=True, timeout=60,
+        env=child_environment(os.environ),
     )
     if done.returncode or not done.stdout.strip():
         raise ProtocolFailure("cannot read the CLI version")
