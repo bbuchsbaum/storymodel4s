@@ -44,6 +44,7 @@ TOOLS = (
     "run_export",
     "subscription_cli",
     "messages_api",
+    "detail_account",
     "bundle_table",
     "study_bundle",
     "compare_bundles",
