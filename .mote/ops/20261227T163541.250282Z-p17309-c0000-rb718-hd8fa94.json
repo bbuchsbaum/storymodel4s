@@ -1,0 +1,1 @@
+{"actor":"codex-release-20261227","entity":"bd-01MAW5HVKSK41X6XP6C612E40B","kind":"reserve_open","mode":"exclusive","op":"20261227T163541.250282Z-p17309-c0000-rb718-hd8fa94","paths":["tools/agentmapping/run_export.py","tools/agentmapping/test_run_export.py"],"reservation_id":"rv-01MAW5Q722W19ZSB8664TCRZP9","ts":"2026-12-27T16:35:41.250282Z","ttl_s":65000,"v":2}

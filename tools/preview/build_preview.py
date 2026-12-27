@@ -86,10 +86,22 @@ def archive(target, commit, sources, stage):
             write(z, target.stem, name, item)
             rows.append(dict(path=name, bytes=size, sha256=checksum))
         manifest = dict(schema=runtime.SCHEMA, source=commit, files=rows)
-        write(z, target.stem, runtime.MARKER,
-              (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
+        encoded = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+        write(z, target.stem, runtime.MARKER, encoded)
+    # A concurrent rebuild can replace a staged file after its first hash. Verify the
+    # actual archived bytes, including their CRC, before this ZIP can leave scratch.
     with ZipFile(target) as z:
-        require(z.testzip() is None and len(z.infolist()) == len(rows) + 1, "corrupt archive")
+        prefix = target.stem + "/"
+        names = [prefix + row["path"] for row in rows]
+        require(z.namelist() == names + [prefix + runtime.MARKER]
+                and z.read(prefix + runtime.MARKER) == encoded, "corrupt archive")
+        for name, row in zip(names, rows):
+            with z.open(name) as f:
+                actual = hashlib.sha256()
+                for block in iter(lambda: f.read(1024 * 1024), b""):
+                    actual.update(block)
+                require(f.tell() == row["bytes"] and actual.hexdigest() == row["sha256"],
+                        "archived bytes differ from manifest")
     return len(rows)
 
 

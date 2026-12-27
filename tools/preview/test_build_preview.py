@@ -85,6 +85,22 @@ class Archive(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed staged JVM"):
             build.archive(self.zip, COMMIT, scripts(), self.staged)
 
+    def test_jar_changed_between_validation_and_copy_is_not_published(self):
+        original = build.write
+
+        def replace_jar(archive, base, name, item):
+            if name == "runtime/lib/0000.jar":
+                write(item, b"changed")
+            return original(archive, base, name, item)
+
+        out = self.root / "deliver"
+        with patch.object(build, "write", side_effect=replace_jar), \
+                patch.object(build, "git", side_effect=[b"", COMMIT.encode(), COMMIT.encode(), b""]), \
+                patch.object(build, "source_files", return_value=scripts()):
+            with self.assertRaisesRegex(ValueError, "archived bytes differ"):
+                build.build(self.staged, out)
+        self.assertFalse(out.exists())
+
     def test_path_escape(self):
         for name in ("/tmp", "a//b", "a/../b", r"a\b"):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "unsafe ZIP"):

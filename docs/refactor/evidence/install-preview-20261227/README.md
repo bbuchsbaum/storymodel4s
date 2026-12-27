@@ -40,10 +40,14 @@ The standalone installer also refused a private study before producing logs. Cha
 byte in the extracted first JAR caused both the integrity check and the offline study
 command to refuse the damaged installation.
 
-All seven builder and 12 runtime tests passed. Removing the checkout revision comparison
+After review, the builder also checks each extracted byte count and digest by reading
+through the finished ZIP before making it available. A synthetic test replaced one
+seven-byte JAR between validation and copying. With the previous CRC and count check,
+only `test_jar_changed_between_validation_and_copy_is_not_published` failed. The fixed
+builder refused publication, and all eight builder and 12 runtime tests passed. Removing the checkout revision comparison
 failed only `test_external_runtime_checks_revision_and_cleanliness`. Skipping the script
 digest comparison for `run_study.py` failed only `test_same_length_script_edit`.
-Both mutations compiled and the other 11 runtime tests passed each time. The full Python
+Both mutations compiled and the other 11 runtime tests passed each time. The first build's Python
 tool command passed 1,143 tests and skipped two. The seven separate Friends guard tests passed.
 
 ## Separate private check
@@ -66,3 +70,9 @@ These runs check software and replay fidelity. They leave the owner's [usability
 test](../../../guide/owner-preview.md), live API access and scientific accuracy untested.
 The [new instructions](../detail-binding-prompt-20261227/README.md) are opt-in. The
 11 Friends refusals in the original record remain unchanged. No tag or release was created.
+
+The transport now checks this recipe pairing before either provider starts. The public
+synthetic exports for both versions loaded, each with three sessions. Removing the new
+check failed only `test_binding_recipe_is_checked_before_either_transport`. The other two
+binding driver tests passed. The [Linux installation check](../../../../.github/workflows/install-preview.yml)
+runs on Java 17 and Python 3.10 using the same ZIP rehearsal.

@@ -75,6 +75,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import detail_account  # noqa: E402
 import messages_api  # noqa: E402
 import subscription_cli as client  # noqa: E402
 
@@ -158,6 +159,8 @@ def load_export(directory):
         raise ExportError("index.json names no model or no system prompt")
     if client.sha(system) != index.get("systemSha256"):
         raise ExportError("the system prompt does not have its recorded hash")
+    if binding and not detail_account.recipe_matches(index):
+        raise ExportError("binding prompt recipe and system differ")
     if not isinstance(entries, list):
         raise ExportError("index.json lists no sessions")
     sessions = []

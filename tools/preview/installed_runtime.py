@@ -62,13 +62,19 @@ def inventory(root, entries):
 
 def runtime_files(root, revision):
     """Cross-check the staged distribution, class path and attribution before using any JAR."""
-    manifest = read(root, "manifest.json")
-    origins = read(root, "dependency-provenance.json")
+    manifest_bytes = member(root, "manifest.json").read_bytes()
+    manifest = json.loads(manifest_bytes, object_pairs_hook=distinct)
+    origins_bytes = member(root, "dependency-provenance.json").read_bytes()
+    origins = json.loads(origins_bytes, object_pairs_hook=distinct)
     require(manifest["schemaVersion"] == "storymodel4s-cli-distribution/v1"
             and origins["schemaVersion"] == "storymodel4s-cli-dependencies/v1"
             and manifest["source"] == origins["source"] == revision, "foreign JVM build")
     files = inventory(root, manifest["files"])
-    jars = member(root, "classpath.txt").read_text(encoding="utf-8").splitlines()
+    classpath = member(root, "classpath.txt").read_bytes()
+    require(hashlib.sha256(origins_bytes).hexdigest() == files["dependency-provenance.json"]
+            and hashlib.sha256(classpath).hexdigest() == files["classpath.txt"],
+            "JVM metadata differs")
+    jars = classpath.decode("utf-8").splitlines()
     require(jars and jars == manifest["classpath"] == [f"{i:04d}.jar" for i in range(len(jars))]
             and len(jars) == len(origins["classpath"]), "invalid class path")
     names = {"LICENSE", "README.txt", "bin/storymodel4s", "classpath.txt",
@@ -84,7 +90,7 @@ def runtime_files(root, revision):
                     and files[name] == notice["sha256"], "notice provenance differs")
             names.add(name)
     require(names == set(files), "unexpected JVM member list")
-    files["manifest.json"] = sha(root / "manifest.json")
+    files["manifest.json"] = hashlib.sha256(manifest_bytes).hexdigest()
     return files
 
 

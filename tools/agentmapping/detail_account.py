@@ -172,17 +172,20 @@ def check_member(m, allowed, joined, atom, competing, reference):
         require(severity is None, "stray severity")
 
 
+def recipe_matches(fields):
+    """Older binding exports and accounts are unnamed. The v2 system always needs its name."""
+    if fields.get("systemSha256") == CLOSED_SYSTEM:
+        return fields.get("promptRecipe") == CLOSED_RECIPE
+    return "promptRecipe" not in fields
+
+
 def check(doc):
     study = study_bundle.check(doc["study"])
     packet = doc["packet"]
     joined, scenes = source_table(packet, study["source"])
     known = sorted(n for ns in scenes.values() for n in ns)
     prov = doc["provenance"]
-    # Earlier accounts have no promptRecipe. The named recipe and its actual system
-    # instructions must travel together, even when a reader sees only the saved account.
-    if "promptRecipe" in prov or prov.get("systemSha256") == CLOSED_SYSTEM:
-        require(prov.get("promptRecipe") == CLOSED_RECIPE and prov.get("systemSha256") == CLOSED_SYSTEM,
-                "binding prompt recipe and system differ")
+    require(recipe_matches(prov), "binding prompt recipe and system differ")
     require(prov["protocol"] == "detail-binding/v1" and prov["interpretation"] == "referent"
             and prov["grain"] == "annotation-row" and prov["search"] == SEARCH
             and is_digest(prov["systemSha256"]) and is_digest(prov["indexSha256"])
