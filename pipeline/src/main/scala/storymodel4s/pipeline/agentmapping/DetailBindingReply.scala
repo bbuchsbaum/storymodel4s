@@ -42,6 +42,37 @@ private[agentmapping] object DetailBindingReply:
       |made, use status pending, refused or unavailable with null grade and severity. Always give
       |a short reason. No probabilities, authority fields, coverage or count labels.""".stripMargin
 
+  /** The reply grammar stays fixed. Only a new, explicitly selected instruction can change keys. */
+  enum Recipe:
+    case Original, Closed
+
+    def system: String = this match
+      case Original => SystemText
+      case Closed   => SystemText + "\n" + Grammar
+
+    def stamp(doc: Json): Json = this match
+      case Original => doc
+      case Closed   => doc.mapObject(_.add("promptRecipe", Json.fromString(ClosedName)))
+
+  val ClosedName = "detail-binding-prompt/v2"
+  private val Grammar =
+    """Closed vocabulary for detail-binding-prompt/v2. Spelling and case are exact.
+      |context: NarratedWorld, Speech, Belief, Desire, Intention, Hypothetical, Counterfactual, Memory, Imagination.
+      |For every cited row copy its context. Here an observed act of speaking is NarratedWorld.
+      |It establishes only that someone spoke. Treat what they claim separately. If you can
+      |identify no independent source for reported content, use unresolved, rows [], context
+      |Speech and status unavailable with null grade and severity. Never change context just to
+      |allow a citation. Use a speaker only if the row supplies that speaker.
+      |kind and rows:
+      |single: exactly one allowed row.
+      |joint: at least two distinct allowed rows in increasing order, all needed.
+      |broad: one or more consecutive allowed rows in increasing order, the whole interval.
+      |external-commentary, external-association, external-inference: [].
+      |unresolved, search-limited: [] and no alternative members.
+      |Never use a grade or context as a kind. Give each item at least one member.
+      |Example for a report without independent evidence of its content:
+      |{"kind":"unresolved","rows":[],"context":"Speech","actor":"none","status":"unavailable","grade":null,"severity":null,"reason":"Only the report is observed."}""".stripMargin
+
   /** An index is local to one session's prompt stream, never a cross-session identity. */
   final case class Question(i: Int, atom: RecallDetailAtom, allowed: Vector[Int])
 

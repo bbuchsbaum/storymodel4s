@@ -14,6 +14,8 @@ from pathlib import Path
 import study_bundle
 
 SCHEMA = "storymodel4s.detail-account/v1"
+CLOSED_RECIPE = "detail-binding-prompt/v2"
+CLOSED_SYSTEM = "de12d87d05ab00d29105cc3ad692a973c47a63a926f0ad7511a5dd9d47431e3d"
 SEARCH = "referent-scene-or-small-film/v1"
 ROLES = {"participant": "participants", "speaker": "speakers"}
 EXTERNAL = {"external-commentary", "external-association", "external-inference"}
@@ -176,6 +178,11 @@ def check(doc):
     joined, scenes = source_table(packet, study["source"])
     known = sorted(n for ns in scenes.values() for n in ns)
     prov = doc["provenance"]
+    # Earlier accounts have no promptRecipe. The named recipe and its actual system
+    # instructions must travel together, even when a reader sees only the saved account.
+    if "promptRecipe" in prov or prov.get("systemSha256") == CLOSED_SYSTEM:
+        require(prov.get("promptRecipe") == CLOSED_RECIPE and prov.get("systemSha256") == CLOSED_SYSTEM,
+                "binding prompt recipe and system differ")
     require(prov["protocol"] == "detail-binding/v1" and prov["interpretation"] == "referent"
             and prov["grain"] == "annotation-row" and prov["search"] == SEARCH
             and is_digest(prov["systemSha256"]) and is_digest(prov["indexSha256"])
